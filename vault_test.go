@@ -10,7 +10,6 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
-	"github.com/webtor-io/web-ui/services/notification"
 )
 
 // --- Mock implementations ---
@@ -88,43 +87,12 @@ func (m *mockReaperVault) RemoveResource(_ context.Context, resourceID string) e
 	return m.removeResourceErr
 }
 
-type notificationCall struct {
-	email      string
-	resourceID string
-	action     string
-}
-
-type mockReaperNotification struct {
-	sendTransferTimeoutErr error
-	sendExpiredErr         error
-	calls                  []notificationCall
-}
-
-func (m *mockReaperNotification) SendTransferTimeout(to string, _ uuid.UUID, r *vaultModels.Resource) error {
-	m.calls = append(m.calls, notificationCall{
-		email:      to,
-		resourceID: r.ResourceID,
-		action:     "transfer_timeout",
-	})
-	return m.sendTransferTimeoutErr
-}
-
-func (m *mockReaperNotification) SendExpired(to string, _ uuid.UUID, r *vaultModels.Resource) error {
-	m.calls = append(m.calls, notificationCall{
-		email:      to,
-		resourceID: r.ResourceID,
-		action:     "expired",
-	})
-	return m.sendExpiredErr
-}
-
 // --- Test helpers ---
 
-func newTestReaper(store reaperStore, v reaperVault, n reaperNotification) *reaper {
+func newTestReaper(store reaperStore, v reaperVault) *reaper {
 	return &reaper{
 		store:                 store,
 		vault:                 v,
-		notification:          n,
 		expirePeriod:          7 * 24 * time.Hour,
 		abandonedExpirePeriod: 24 * time.Hour,
 		transferTimeoutPeriod: 7 * 24 * time.Hour,
@@ -162,8 +130,7 @@ func timePtr(t time.Time) *time.Time {
 func TestRun_NoExpiredResources(t *testing.T) {
 	store := &mockReaperStore{expiredResources: []vaultModels.Resource{}}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -175,8 +142,7 @@ func TestRun_NoExpiredResources(t *testing.T) {
 func TestRun_GetExpiredResourcesError(t *testing.T) {
 	store := &mockReaperStore{expiredResourcesErr: fmt.Errorf("db error")}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -195,8 +161,7 @@ func TestRun_MultipleResources(t *testing.T) {
 		pledgesWithUsers: map[string][]vaultModels.Pledge{},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -224,8 +189,7 @@ func TestProcessResource_Expired(t *testing.T) {
 		},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.processResource(context.Background(), resource)
 
@@ -238,15 +202,6 @@ func TestProcessResource_Expired(t *testing.T) {
 	}
 
 	// Should send expiration notification (not transfer timeout)
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification, got %d", len(n.calls))
-	}
-	if n.calls[0].action != "expired" {
-		t.Errorf("expected 'expired' action, got %q", n.calls[0].action)
-	}
-	if n.calls[0].email != "user@example.com" {
-		t.Errorf("expected email 'user@example.com', got %q", n.calls[0].email)
-	}
 
 	// Should remove resource
 	if len(v.removeResourceIDs) != 1 {
@@ -274,18 +229,11 @@ func TestProcessResource_TransferTimeout(t *testing.T) {
 		},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.processResource(context.Background(), resource)
 
 	// Should send transfer timeout notification
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification, got %d", len(n.calls))
-	}
-	if n.calls[0].action != "transfer_timeout" {
-		t.Errorf("expected 'transfer_timeout' action, got %q", n.calls[0].action)
-	}
 }
 
 func TestProcessResource_NoPledges(t *testing.T) {
@@ -298,8 +246,7 @@ func TestProcessResource_NoPledges(t *testing.T) {
 		},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.processResource(context.Background(), resource)
 
@@ -309,9 +256,6 @@ func TestProcessResource_NoPledges(t *testing.T) {
 	}
 
 	// No notifications
-	if len(n.calls) != 0 {
-		t.Errorf("expected no notifications, got %d", len(n.calls))
-	}
 
 	// Resource should still be removed
 	if len(v.removeResourceIDs) != 1 {
@@ -329,8 +273,7 @@ func TestProcessResource_GetPledgesError(t *testing.T) {
 		},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.processResource(context.Background(), resource)
 
@@ -350,8 +293,7 @@ func TestProcessResource_RemoveResourceError(t *testing.T) {
 		},
 	}
 	v := &mockReaperVault{removeResourceErr: fmt.Errorf("api error")}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.processResource(context.Background(), resource)
 
@@ -384,293 +326,18 @@ func TestProcessResource_MultiplePledges(t *testing.T) {
 		},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.processResource(context.Background(), resource)
 
 	if len(v.removePledgeCalls) != 2 {
 		t.Fatalf("expected 2 pledges removed, got %d", len(v.removePledgeCalls))
 	}
-	if len(n.calls) != 2 {
-		t.Fatalf("expected 2 notifications, got %d", len(n.calls))
-	}
-
-	emails := map[string]bool{}
-	for _, call := range n.calls {
-		emails[call.email] = true
-	}
-	if !emails["user1@example.com"] || !emails["user2@example.com"] {
-		t.Errorf("expected notifications for both users, got %v", n.calls)
-	}
 }
 
 // --- Tests for removePledgeAndNotify ---
 
-func TestRemovePledgeAndNotify_Success(t *testing.T) {
-	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
-	resource := makeResource("res1", expired)
-	userID := uuid.NewV4()
-	pledgeID := uuid.NewV4()
-	pledge := makePledge(pledgeID, "res1", userID, 1.0, &models.User{
-		UserID: userID,
-		Email:  "user@example.com",
-	})
-
-	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(nil, v, n)
-
-	r.removePledgeAndNotify(context.Background(), pledge, resource, false)
-
-	if len(v.removePledgeCalls) != 1 {
-		t.Fatalf("expected 1 pledge removed, got %d", len(v.removePledgeCalls))
-	}
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification, got %d", len(n.calls))
-	}
-	if n.calls[0].action != "expired" {
-		t.Errorf("expected 'expired' action, got %q", n.calls[0].action)
-	}
-}
-
-func TestRemovePledgeAndNotify_TransferTimeout(t *testing.T) {
-	resource := makeResource("res1", nil)
-	userID := uuid.NewV4()
-	pledge := makePledge(uuid.NewV4(), "res1", userID, 1.0, &models.User{
-		UserID: userID,
-		Email:  "user@example.com",
-	})
-
-	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(nil, v, n)
-
-	r.removePledgeAndNotify(context.Background(), pledge, resource, true)
-
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification, got %d", len(n.calls))
-	}
-	if n.calls[0].action != "transfer_timeout" {
-		t.Errorf("expected 'transfer_timeout' action, got %q", n.calls[0].action)
-	}
-}
-
-func TestRemovePledgeAndNotify_RemovePledgeError(t *testing.T) {
-	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
-	resource := makeResource("res1", expired)
-	userID := uuid.NewV4()
-	pledge := makePledge(uuid.NewV4(), "res1", userID, 1.0, &models.User{
-		UserID: userID,
-		Email:  "user@example.com",
-	})
-
-	v := &mockReaperVault{removePledgeErr: fmt.Errorf("remove error")}
-	n := &mockReaperNotification{}
-	r := newTestReaper(nil, v, n)
-
-	r.removePledgeAndNotify(context.Background(), pledge, resource, false)
-
-	// Should not send notification if pledge removal fails
-	if len(n.calls) != 0 {
-		t.Errorf("expected no notifications on pledge removal error, got %d", len(n.calls))
-	}
-}
-
-func TestRemovePledgeAndNotify_NilUser(t *testing.T) {
-	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
-	resource := makeResource("res1", expired)
-	pledge := makePledge(uuid.NewV4(), "res1", uuid.NewV4(), 1.0, nil)
-
-	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(nil, v, n)
-
-	r.removePledgeAndNotify(context.Background(), pledge, resource, false)
-
-	// Pledge should be removed
-	if len(v.removePledgeCalls) != 1 {
-		t.Fatalf("expected 1 pledge removed, got %d", len(v.removePledgeCalls))
-	}
-
-	// No notification for nil user
-	if len(n.calls) != 0 {
-		t.Errorf("expected no notifications for nil user, got %d", len(n.calls))
-	}
-}
-
-// An address nothing can be mailed to is still notified. The reaper is
-// destroying something the user spent points on, and Service.Send writes a
-// feed entry for exactly this case -- when there is no mailbox, that entry
-// IS the notification. An early return here would take the entry with it,
-// which is why removePledgeAndNotify carries no deliverability check.
-func TestRemovePledgeAndNotify_UndeliverableAddressStillNotified(t *testing.T) {
-	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
-	resource := makeResource("res1", expired)
-	userID := uuid.NewV4()
-	pledge := makePledge(uuid.NewV4(), "res1", userID, 1.0, &models.User{
-		UserID: userID,
-		Email:  "admin", // the self-hosted admin sentinel
-	})
-
-	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(nil, v, n)
-
-	r.removePledgeAndNotify(context.Background(), pledge, resource, false)
-
-	// Pledge should be removed
-	if len(v.removePledgeCalls) != 1 {
-		t.Fatalf("expected 1 pledge removed, got %d", len(v.removePledgeCalls))
-	}
-
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification for the undeliverable address, got %d", len(n.calls))
-	}
-	if n.calls[0].email != "admin" {
-		t.Errorf("notification address: got %q, want the account's own %q", n.calls[0].email, "admin")
-	}
-}
-
-// The same for an account with no address at all. public."user" declares
-// email NOT NULL, so this is a shape fixtures produce rather than one
-// production does -- but the rule is identical, and the old guard treated
-// the two cases together, so both are pinned.
-func TestRemovePledgeAndNotify_EmptyEmailStillNotified(t *testing.T) {
-	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
-	resource := makeResource("res1", expired)
-	userID := uuid.NewV4()
-	pledge := makePledge(uuid.NewV4(), "res1", userID, 1.0, &models.User{
-		UserID: userID,
-		Email:  "",
-	})
-
-	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(nil, v, n)
-
-	r.removePledgeAndNotify(context.Background(), pledge, resource, false)
-
-	if len(v.removePledgeCalls) != 1 {
-		t.Fatalf("expected 1 pledge removed, got %d", len(v.removePledgeCalls))
-	}
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification for the addressless account, got %d", len(n.calls))
-	}
-}
-
-// The same claim as TestRemovePledgeAndNotify_UndeliverableAddressStillNotified,
-// made against the real notification.Service over a real journal instead of
-// a recording mock. The mock proves only that sendNotification was reached;
-// what has to hold is that a row lands in the user's feed, and that is
-// Service.Send's decision, not the reaper's.
-func TestRemovePledgeAndNotify_UndeliverableAddressReachesTheFeed(t *testing.T) {
-	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
-	resource := makeResource("res1", expired)
-	userID := uuid.NewV4()
-	pledge := makePledge(uuid.NewV4(), "res1", userID, 1.0, &models.User{
-		UserID: userID,
-		Email:  "admin",
-	})
-
-	mail := &recordingMailer{}
-	ns := notification.NewWith(&memJournal{}, mail, nil, "https://webtor.io", "templates/notification")
-
-	v := &mockReaperVault{}
-	r := newTestReaper(nil, v, ns)
-
-	r.removePledgeAndNotify(context.Background(), pledge, resource, false)
-
-	rows, err := ns.ListByUser(context.Background(), userID, 10)
-	if err != nil {
-		t.Fatalf("list notifications: %v", err)
-	}
-	if len(rows) != 1 {
-		t.Fatalf("feed rows: got %d, want 1 — the entry IS the notification when there is no mailbox", len(rows))
-	}
-	if rows[0].Key != "expired-res1" {
-		t.Errorf("feed row key: got %q, want %q", rows[0].Key, "expired-res1")
-	}
-	if rows[0].UserID == nil || *rows[0].UserID != userID {
-		t.Errorf("feed row is not attributed to the user: %v", rows[0].UserID)
-	}
-	if rows[0].To != nil {
-		t.Errorf("feed row carries To=%q; an undeliverable address must not be recorded as a destination", *rows[0].To)
-	}
-	if len(mail.sent) != 0 {
-		t.Errorf("letters sent: got %d, want 0 — there is no address to send to", len(mail.sent))
-	}
-}
-
 // --- Tests for sendNotification ---
-
-func TestSendNotification_Expired(t *testing.T) {
-	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
-	resource := makeResource("res1", expired)
-
-	n := &mockReaperNotification{}
-	r := newTestReaper(nil, nil, n)
-
-	r.sendNotification("user@example.com", uuid.NewV4(), resource, false)
-
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification, got %d", len(n.calls))
-	}
-	if n.calls[0].action != "expired" {
-		t.Errorf("expected 'expired' action, got %q", n.calls[0].action)
-	}
-	if n.calls[0].email != "user@example.com" {
-		t.Errorf("expected email 'user@example.com', got %q", n.calls[0].email)
-	}
-	if n.calls[0].resourceID != "res1" {
-		t.Errorf("expected resource ID 'res1', got %q", n.calls[0].resourceID)
-	}
-}
-
-func TestSendNotification_TransferTimeout(t *testing.T) {
-	resource := makeResource("res1", nil)
-
-	n := &mockReaperNotification{}
-	r := newTestReaper(nil, nil, n)
-
-	r.sendNotification("user@example.com", uuid.NewV4(), resource, true)
-
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification, got %d", len(n.calls))
-	}
-	if n.calls[0].action != "transfer_timeout" {
-		t.Errorf("expected 'transfer_timeout' action, got %q", n.calls[0].action)
-	}
-}
-
-func TestSendNotification_ExpiredError(t *testing.T) {
-	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
-	resource := makeResource("res1", expired)
-
-	n := &mockReaperNotification{sendExpiredErr: fmt.Errorf("mail error")}
-	r := newTestReaper(nil, nil, n)
-
-	// Should not panic, just log the error
-	r.sendNotification("user@example.com", uuid.NewV4(), resource, false)
-
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification attempt, got %d", len(n.calls))
-	}
-}
-
-func TestSendNotification_TransferTimeoutError(t *testing.T) {
-	resource := makeResource("res1", nil)
-
-	n := &mockReaperNotification{sendTransferTimeoutErr: fmt.Errorf("mail error")}
-	r := newTestReaper(nil, nil, n)
-
-	// Should not panic, just log the error
-	r.sendNotification("user@example.com", uuid.NewV4(), resource, true)
-
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification attempt, got %d", len(n.calls))
-	}
-}
 
 // --- Tests for full reap flow ---
 
@@ -702,8 +369,7 @@ func TestRun_FullFlow_MixedResources(t *testing.T) {
 		},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -715,23 +381,6 @@ func TestRun_FullFlow_MixedResources(t *testing.T) {
 	// Both resources should be removed
 	if len(v.removeResourceIDs) != 2 {
 		t.Fatalf("expected 2 resources removed, got %d", len(v.removeResourceIDs))
-	}
-
-	// Should have 2 notifications with correct types
-	if len(n.calls) != 2 {
-		t.Fatalf("expected 2 notifications, got %d", len(n.calls))
-	}
-
-	notificationTypes := map[string]string{}
-	for _, call := range n.calls {
-		notificationTypes[call.email] = call.action
-	}
-
-	if notificationTypes["user1@example.com"] != "expired" {
-		t.Errorf("expected 'expired' for user1, got %q", notificationTypes["user1@example.com"])
-	}
-	if notificationTypes["user2@example.com"] != "transfer_timeout" {
-		t.Errorf("expected 'transfer_timeout' for user2, got %q", notificationTypes["user2@example.com"])
 	}
 }
 
@@ -764,8 +413,7 @@ func TestRun_PartialPledgeRemovalFailure(t *testing.T) {
 			pledge1ID: fmt.Errorf("remove error for pledge1"),
 		},
 	}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -775,63 +423,10 @@ func TestRun_PartialPledgeRemovalFailure(t *testing.T) {
 	}
 
 	// Only one notification (pledge2 succeeded, pledge1 failed)
-	if len(n.calls) != 1 {
-		t.Fatalf("expected 1 notification (only successful pledge), got %d", len(n.calls))
-	}
-	if n.calls[0].email != "user2@example.com" {
-		t.Errorf("expected notification for user2, got %q", n.calls[0].email)
-	}
 
 	// Resource should still be removed
 	if len(v.removeResourceIDs) != 1 {
 		t.Errorf("expected resource to still be removed, got %d removals", len(v.removeResourceIDs))
-	}
-}
-
-// Two pledgers, one mailable and one not: both are notified. The
-// unmailable one gets a feed entry rather than a letter, which is the point
-// -- an instance whose only account is the self-hosted admin would
-// otherwise lose every resource in silence.
-func TestProcessResource_PledgeWithUndeliverableAddress_And_PledgeWithEmail(t *testing.T) {
-	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
-	resource := makeResource("res1", expired)
-	user1ID := uuid.NewV4()
-	user2ID := uuid.NewV4()
-
-	store := &mockReaperStore{
-		pledgesWithUsers: map[string][]vaultModels.Pledge{
-			"res1": {
-				makePledge(uuid.NewV4(), "res1", user1ID, 0.5, &models.User{
-					UserID: user1ID,
-					Email:  "admin", // nothing can be mailed here
-				}),
-				makePledge(uuid.NewV4(), "res1", user2ID, 0.5, &models.User{
-					UserID: user2ID,
-					Email:  "user2@example.com",
-				}),
-			},
-		},
-	}
-	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
-
-	r.processResource(context.Background(), resource)
-
-	// Both pledges should be removed
-	if len(v.removePledgeCalls) != 2 {
-		t.Fatalf("expected 2 pledges removed, got %d", len(v.removePledgeCalls))
-	}
-
-	if len(n.calls) != 2 {
-		t.Fatalf("expected 2 notifications, got %d — both pledgers are owed one", len(n.calls))
-	}
-	got := map[string]bool{}
-	for _, c := range n.calls {
-		got[c.email] = true
-	}
-	if !got["admin"] || !got["user2@example.com"] {
-		t.Errorf("notified addresses: %v, want both admin and user2@example.com", got)
 	}
 }
 
@@ -843,8 +438,7 @@ func TestReapGhostResources_NoGhosts(t *testing.T) {
 		ghostResources:   []vaultModels.Resource{},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -862,8 +456,7 @@ func TestReapGhostResources_RemovesGhosts(t *testing.T) {
 		},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -877,9 +470,6 @@ func TestReapGhostResources_RemovesGhosts(t *testing.T) {
 	if len(v.removePledgeCalls) != 0 {
 		t.Errorf("expected no pledge removals for ghosts, got %d", len(v.removePledgeCalls))
 	}
-	if len(n.calls) != 0 {
-		t.Errorf("expected no notifications for ghosts, got %d", len(n.calls))
-	}
 }
 
 func TestReapGhostResources_GetError(t *testing.T) {
@@ -888,8 +478,7 @@ func TestReapGhostResources_GetError(t *testing.T) {
 		ghostResourcesErr: fmt.Errorf("db error"),
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -908,8 +497,7 @@ func TestReapGhostResources_PartialRemoveError(t *testing.T) {
 	}
 	// RemoveResource always fails
 	v := &mockReaperVault{removeResourceErr: fmt.Errorf("api error")}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -940,8 +528,7 @@ func TestReapGhostResources_MixedWithExpired(t *testing.T) {
 		},
 	}
 	v := &mockReaperVault{}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.run(context.Background())
 
@@ -958,9 +545,6 @@ func TestReapGhostResources_MixedWithExpired(t *testing.T) {
 	// 1 pledge removal (from expired), 1 notification
 	if len(v.removePledgeCalls) != 1 {
 		t.Errorf("expected 1 pledge removal, got %d", len(v.removePledgeCalls))
-	}
-	if len(n.calls) != 1 {
-		t.Errorf("expected 1 notification, got %d", len(n.calls))
 	}
 }
 
@@ -997,8 +581,7 @@ func TestReapGhostResources_WithLeftoverPledge(t *testing.T) {
 		},
 	}
 	v := &fkReaperVault{pledges: map[string]int{"ghost": 1}}
-	n := &mockReaperNotification{}
-	r := newTestReaper(store, v, n)
+	r := newTestReaper(store, v)
 
 	r.reapGhostResources(context.Background())
 
@@ -1011,9 +594,6 @@ func TestReapGhostResources_WithLeftoverPledge(t *testing.T) {
 	// The content was stored and lost its funding: "expired", not "we could
 	// not store it" -- although ExpiredAt is nil, which is what processResource
 	// reads as a transfer timeout.
-	if len(n.calls) != 1 || n.calls[0].action != "expired" {
-		t.Fatalf("notification: %+v", n.calls)
-	}
 }
 
 // The case the ghost sweep was written for: the user is gone, the pledges went
@@ -1021,10 +601,9 @@ func TestReapGhostResources_WithLeftoverPledge(t *testing.T) {
 func TestReapGhostResources_NoPledges(t *testing.T) {
 	store := &mockReaperStore{ghostResources: []vaultModels.Resource{makeResource("ghost", nil)}}
 	v := &fkReaperVault{pledges: map[string]int{}}
-	n := &mockReaperNotification{}
-	newTestReaper(store, v, n).reapGhostResources(context.Background())
-	if len(v.removeResourceIDs) != 1 || len(n.calls) != 0 {
-		t.Fatalf("removed %v, notified %+v", v.removeResourceIDs, n.calls)
+	newTestReaper(store, v).reapGhostResources(context.Background())
+	if len(v.removeResourceIDs) != 1 {
+		t.Fatalf("removed %v", v.removeResourceIDs)
 	}
 }
 
@@ -1051,7 +630,7 @@ func makeUserVP(total *float64) (uuid.UUID, vaultModels.UserVP) {
 
 func newResyncReaper(vps []vaultModels.UserVP, cl *mockReaperClaims, maxDrops int) (*reaper, *mockReaperVault) {
 	v := &mockReaperVault{}
-	r := newTestReaper(&mockReaperStore{userVPs: vps}, v, &mockReaperNotification{})
+	r := newTestReaper(&mockReaperStore{userVPs: vps}, v)
 	r.claims = cl
 	r.maxVPDrops = maxDrops
 	return r, v

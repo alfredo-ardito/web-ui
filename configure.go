@@ -10,7 +10,6 @@ func configure(app *cli.App) {
 	enrichCMD := makeEnrichCMD()
 	cacheIndexCMD := makeCacheIndexCMD()
 	vaultCMD := makeVaultCMD()
-	notificationCMD := makeNotificationCMD()
 	adminCMD := makeAdminCMD()
-	app.Commands = []cli.Command{serveCMD, migrationCMD, enrichCMD, cacheIndexCMD, vaultCMD, notificationCMD, adminCMD}
+	app.Commands = []cli.Command{serveCMD, migrationCMD, enrichCMD, cacheIndexCMD, vaultCMD, adminCMD}
 }

@@ -2,8 +2,6 @@ package profile
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,7 +12,6 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
-	"github.com/redis/go-redis/v9"
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
@@ -29,7 +26,6 @@ import (
 	"github.com/webtor-io/web-ui/services/data_export"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
-	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/stremio"
 	ua "github.com/webtor-io/web-ui/services/url_alias"
 	usettings "github.com/webtor-io/web-ui/services/user_settings"
@@ -74,25 +70,6 @@ type Data struct {
 	// whether the form should be refused because ADMIN_PASSWORD governs it.
 	PasswordSet        bool
 	PasswordManagedEnv bool
-	// ShowEmailSection gates the notification-email section. One capability:
-	// mail can actually be sent (notification.Service.MailConfigured()).
-	// Without SMTP there is nothing an address could achieve and no way to
-	// verify one. It used to also require that no external identity provider
-	// owned this account -- see emailSectionAvailable for why that was the
-	// wrong question.
-	ShowEmailSection bool
-	// NotificationEmail is where mail actually goes: the confirmed address if
-	// one was ever verified, otherwise the account's own Email -- the same
-	// choice notification.RecipientEmail makes when sending, so this page
-	// cannot name a destination the sender would not use.
-	//
-	// "" when neither is deliverable, which is the self-hosted case before an
-	// address is set: Email there is the literal sentinel "admin", and showing
-	// that would be exactly the confusion this section exists to remove.
-	NotificationEmail string
-	// PendingEmail is the address currently awaiting confirmation, or "" if
-	// none is pending.
-	PendingEmail string
 }
 
 type Handler struct {
@@ -103,7 +80,6 @@ type Handler struct {
 	claims       *claims.Claims
 	vault        *vault.Vault
 	userSettings *usettings.Service
-	notification *notification.Service
 	// restAPI holds the account's private tracker records, which the export
 	// reads through rest-api's internal endpoint.
 	restAPI     *api.Api
@@ -121,20 +97,9 @@ type Handler struct {
 	// The email section deliberately does NOT depend on it; see
 	// emailSectionAvailable for why that condition was the wrong question.
 	identityEditable bool
-	// emailLimiter bounds how often one account may ask for a verification
-	// mail. Without it POST /profile/email is a spam relay wearing this
-	// instance's sender domain: every submission mints a fresh token, so the
-	// notification journal's 24-hour window cannot suppress a repeat -- and
-	// the verification mail bypasses that journal entirely anyway, to keep the
-	// token out of the in-app feed. Nothing else stood between an
-	// authenticated user and unbounded mail to an address of their choosing.
-	//
-	// Keyed on the account, not the client IP: the abuse is per-account, and
-	// an attacker changes IP far more cheaply than they create accounts.
-	emailLimiter *libapi.RateLimiter
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, v *vault.Vault, us *usettings.Service, ns *notification.Service, rdb redis.UniversalClient, restAPI *api.Api) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, v *vault.Vault, us *usettings.Service, restAPI *api.Api) {
 	h := &Handler{
 		tb:               tm.MustRegisterViews("profile/*").WithLayout("main"),
 		at:               at,
@@ -143,28 +108,20 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		claims:           cl,
 		vault:            v,
 		userSettings:     us,
-		notification:     ns,
 		restAPI:          restAPI,
 		disableAPI:       c.Bool(common.DisableAPIFlag),
 		apiEndpoint:      libapi.PublicEndpoint(c),
 		domain:           c.String(common.DomainFlag),
 		adminStore:       a.AdminStore(),
 		identityEditable: !a.IdentityManagedExternally(),
-		// Three in a row, then one per five minutes. Three covers a typo
-		// corrected twice; a loop stops being useful immediately. Setting an
-		// address is a once-in-an-account-lifetime action, so a limit this
-		// tight costs a real user nothing.
-		emailLimiter: libapi.NewRateLimiterWith(1.0/300.0, 3).WithRedis(rdb, "rl:email-verify"),
 	}
 	r.GET("/profile", h.get)
-	r.GET("/profile/email/verify/:token", h.verifyEmail)
 	gr := r.Group("/profile")
 	gr.Use(auth.HasAuth)
 	gr.POST("/delete", h.delete)
 	gr.GET("/export", h.export)
 	gr.POST("/settings", h.updateSettings)
 	gr.POST("/password", h.setPassword)
-	gr.POST("/email", h.setEmail)
 }
 
 func (s *Handler) getStremioAddonURL(c *gin.Context) (string, error) {
@@ -430,36 +387,6 @@ func (s *Handler) get(c *gin.Context) {
 		return
 	}
 
-	// The email section's two capability gates: our own row must be the
-	// identity (not an external provider's) and mail must be sendable.
-	// Only then is a pending or confirmed address even worth reading.
-	showEmailSection := s.emailSectionAvailable()
-	notificationEmail := ""
-	pendingEmail := ""
-	if showEmailSection {
-		if full, ferr := models.GetUserByID(c.Request.Context(), db, u.ID); ferr == nil && full != nil {
-			// The address mail actually goes to, which is what the reader
-			// wants to know -- the same choice RecipientEmail makes when
-			// sending, so the page cannot claim a destination the sender
-			// would not use.
-			//
-			// Deliverable is what keeps the identity address out of it where
-			// it is not one: in self-hosted Email is the literal sentinel
-			// "admin", and showing that would be exactly the confusion this
-			// section exists to remove. On webtor.io it is a real address, and
-			// showing it is the point -- an account with nothing set still has
-			// somewhere its mail goes, and saying so is how a reader learns
-			// they are overriding rather than filling in a blank.
-			effective := notification.RecipientEmail(full.Email, full.NotificationEmail)
-			if notification.Deliverable(effective) {
-				notificationEmail = effective
-			}
-			if full.PendingEmail != nil {
-				pendingEmail = *full.PendingEmail
-			}
-		}
-	}
-
 	s.tb.Build("profile/get").HTML(http.StatusOK, web.NewContext(c).WithData(&Data{
 		StremioAddonURL:    stremioURL,
 		API:                apiCreds,
@@ -474,9 +401,6 @@ func (s *Handler) get(c *gin.Context) {
 		IdentityEditable:   s.identityEditable,
 		PasswordSet:        s.adminStore != nil && s.adminStore.IsConfigured(c.Request.Context()),
 		PasswordManagedEnv: s.adminStore != nil && s.adminStore.ManagedByEnv(),
-		ShowEmailSection:   showEmailSection,
-		NotificationEmail:  notificationEmail,
-		PendingEmail:       pendingEmail,
 	}))
 }
 
@@ -538,147 +462,6 @@ func (s *Handler) setPassword(c *gin.Context) {
 	// nothing, which is how a form that worked still looked like one that
 	// had not.
 	web.RedirectWithSuccessAndMessage(c, "toast.passwordSet")
-}
-
-// pendingEmailTokenBytes is 256 bits of randomness, hex-encoded to a
-// 64-character token -- long enough that guessing one is not a viable
-// attack, short enough to sit comfortably in a URL.
-const pendingEmailTokenBytes = 32
-
-// pendingEmailTTL is how long a verification link stays live. Matches the
-// migration 71 doc comment and this task's brief.
-const pendingEmailTTL = 24 * time.Hour
-
-func newEmailVerificationToken() (string, error) {
-	b := make([]byte, pendingEmailTokenBytes)
-	if _, err := rand.Read(b); err != nil {
-		return "", errors.Wrap(err, "failed to generate verification token")
-	}
-	return hex.EncodeToString(b), nil
-}
-
-// emailSectionAvailable is the notification-email capability: mail can
-// actually be sent, so an address can be verified before anything is sent to
-// it and there is a point in having one at all.
-//
-// It used to also require identityEditable -- no external identity provider --
-// which kept the section off webtor.io entirely. That condition was answering
-// the wrong question. It guarded against editing the identity address, and
-// nothing here does: a confirmed address lands in notification_email, a column
-// that exists precisely so identity stays untouched. Tier lookup and Patreon
-// matching read Email and are unaffected; RecipientEmail falls back to Email
-// whenever no notification address is set, which is every account until its
-// owner sets one.
-//
-// It is one method rather than two copies of the same condition because both
-// the render decision (get) and the write decision (setEmail) must answer it
-// identically. They did not: get gated, setEmail did not, and a route that was
-// never rendered was still reachable by any authenticated user.
-func (s *Handler) emailSectionAvailable() bool {
-	return s.notification != nil && s.notification.MailConfigured()
-}
-
-// setEmail accepts a notification address for this account, stores it as
-// pending, and mails exactly one message containing the verification link.
-// Nothing else is ever sent to a pending address -- SendEmailVerification is
-// the only Send* call in this codebase that reads PendingEmail rather than
-// the account's confirmed Email.
-//
-// The capability gate is enforced here, not merely in get. A POST does not
-// prove the GET that served the form saw the same gate state -- and on a
-// deployment where the form is never rendered at all (external identity
-// provider, or no SMTP) the route would otherwise still accept: any
-// authenticated user could name an arbitrary address and have this instance
-// mail a verification link to it, once per POST, since each POST mints a
-// fresh token and so is never a duplicate; and could point their own
-// notification_email away from the address the identity provider owns.
-// Same shape as setPassword's !identityEditable check, for the same reason.
-//
-// Deliverable is checked on top of that, because a gate that says mail can
-// be sent says nothing about whether this particular string is an address.
-func (s *Handler) setEmail(c *gin.Context) {
-	if !s.emailSectionAvailable() {
-		c.AbortWithStatus(http.StatusNotFound)
-		return
-	}
-	email := strings.TrimSpace(c.PostForm("email"))
-	if !notification.Deliverable(email) {
-		web.RedirectWithError(c, web.NewUserError("profile.email.invalid",
-			errors.New("submitted address is not deliverable")))
-		return
-	}
-	u := auth.GetUserFromContext(c)
-	// After the address is parsed, before anything is sent: a malformed
-	// address costs no mail and should not consume the budget for correcting
-	// it. Keyed on the account for the reason on emailLimiter.
-	if s.emailLimiter != nil {
-		// No Retry-After header: this answers with a redirect, and the header
-		// only means anything on a 429 or 503. The reader gets the wait as a
-		// message instead; the exact seconds go to the log.
-		if retryAfter, ok := s.emailLimiter.Take(u.ID.String()); !ok {
-			web.RedirectWithError(c, web.NewUserError("profile.email.tooOften",
-				errors.Errorf("verification rate limit, retry after %s", retryAfter)))
-			return
-		}
-	}
-	db := s.pg.Get()
-	if db == nil {
-		c.AbortWithStatus(http.StatusInternalServerError)
-		return
-	}
-	token, err := newEmailVerificationToken()
-	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, err)
-		return
-	}
-	expiresAt := time.Now().Add(pendingEmailTTL)
-	if err := models.SetPendingEmail(c.Request.Context(), db, u.ID, email, token, expiresAt); err != nil {
-		web.RedirectWithError(c, err)
-		return
-	}
-	if s.notification != nil {
-		link := fmt.Sprintf("%s/profile/email/verify/%s", s.domain, token)
-		if err := s.notification.SendEmailVerification(email, link, i18n.GetLang(c)); err != nil {
-			_ = c.Error(errors.Wrap(err, "failed to send verification email"))
-		}
-	}
-	// A sent verification is a success, not an error. It went out as
-	// ?err=profile.email.sent, which rendered it in the section's error slot
-	// -- red styling for the one outcome the user was hoping for.
-	web.RedirectWithSuccessAndMessage(c, "toast.verificationSent")
-}
-
-// verifyEmail promotes a pending address whose token matches and has not
-// expired. Unauthenticated on purpose -- see models.VerifyPendingEmail's
-// doc comment for why matching by token alone is both sufficient and safe:
-// the link is meant to be clickable from whatever mail client opened it,
-// which may not carry this instance's session.
-func (s *Handler) verifyEmail(c *gin.Context) {
-	db := s.pg.Get()
-	if db == nil {
-		c.AbortWithStatus(http.StatusInternalServerError)
-		return
-	}
-	ok, err := models.VerifyPendingEmail(c.Request.Context(), db, c.Param("token"))
-	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to verify pending email"))
-		return
-	}
-	// Rendered here, not redirected to /profile: the click arrives from a mail
-	// client in whatever browser it opens, which need not carry a session --
-	// and on an instance with ONLY_AUTHORIZED on, /profile would answer that
-	// with a login form and swallow the result. Both outcomes also used to
-	// travel as ?err=..., putting a success in the profile's error slot.
-	s.tb.Build("profile/email_verified").HTML(http.StatusOK,
-		web.NewContext(c).WithData(&emailVerifiedData{OK: ok}))
-}
-
-// emailVerifiedData drives profile/email_verified.html. One field, because
-// there are exactly two outcomes and neither carries the address: the page is
-// reachable by anyone holding the link, so it says whether the link worked
-// and nothing about whose account it belongs to.
-type emailVerifiedData struct {
-	OK bool
 }
 
 // updateSettings persists the toggles from the per-user settings

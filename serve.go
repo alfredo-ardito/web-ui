@@ -21,11 +21,9 @@ import (
 	wj "github.com/webtor-io/web-ui/handlers/job"
 	"github.com/webtor-io/web-ui/handlers/library"
 	wm "github.com/webtor-io/web-ui/handlers/migration"
-	"github.com/webtor-io/web-ui/handlers/notifications"
 	p "github.com/webtor-io/web-ui/handlers/profile"
 	wr "github.com/webtor-io/web-ui/handlers/resource"
 	sess "github.com/webtor-io/web-ui/handlers/session"
-	"github.com/webtor-io/web-ui/handlers/speedtest"
 	sta "github.com/webtor-io/web-ui/handlers/static"
 	"github.com/webtor-io/web-ui/handlers/stremio"
 	"github.com/webtor-io/web-ui/handlers/stremio/settings"
@@ -43,7 +41,6 @@ import (
 	lr "github.com/webtor-io/web-ui/services/link_resolver"
 	"github.com/webtor-io/web-ui/services/memwatch"
 	"github.com/webtor-io/web-ui/services/metrics"
-	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/onboarding"
 	rum "github.com/webtor-io/web-ui/services/request_url_mapper"
 	"github.com/webtor-io/web-ui/services/streamprefs"
@@ -370,24 +367,6 @@ func serve(c *cli.Context) error {
 		c.Next()
 	})
 
-	// Setting Notification. Built here (earlier than the rest of the
-	// notification wiring below) so the unread-count middleware right after
-	// it can close over a real Service before any route is registered — pg
-	// and i18nSvc are both already available this early.
-	ns := notification.New(c, pg.Get(), i18nSvc)
-
-	// Counted per request so the badge is never stale. Anonymous users and
-	// store errors both fall through to zero rather than blocking the page:
-	// a missing badge is a smaller failure than a page that will not render.
-	r.Use(func(c *gin.Context) {
-		if u := auth.GetUserFromContext(c); u != nil && u.HasAuth() {
-			if n, err := ns.CountUnread(c.Request.Context(), u.ID); err == nil {
-				w.SetUnreadNotifications(c, n)
-			}
-		}
-		c.Next()
-	}, metrics.Mark("notif"))
-
 	// Setting JobQueues
 	queues := job.NewQueues(job.NewStorage(redis, gin.Mode()))
 
@@ -403,9 +382,6 @@ func serve(c *cli.Context) error {
 
 	// Setting Turnstile
 	actionTS := turnstile.NewAction(c)
-
-	// Setting Speedtest
-	speedtest.RegisterHandler(r, tm, sapi, pg)
 
 	// Setting Vault (vaultApi is built earlier — the onboarding middleware
 	// needs to know whether Vault is configured before any route is mounted)
@@ -434,12 +410,8 @@ func serve(c *cli.Context) error {
 	// Setting ActionHandler
 	wa.RegisterHandler(r, tm, jobs, sapi, actionTS, streamPrefs)
 
-	// Setting NotificationHandler (the in-app feed behind the navbar bell —
-	// ns is the same Service the unread-count middleware above reads from).
-	notifications.RegisterHandler(r, tm, ns)
-
 	// Setting ProfileHandler
-	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, ns, redis.Get(), sapi)
+	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, sapi)
 
 	// Setting device authorization confirmation page (the human half of the
 	// device flow; the API half lives in handlers/api)
@@ -458,7 +430,6 @@ func serve(c *cli.Context) error {
 
 	// Setting StremioBuilder
 	stremioAddonCl := stremios.NewClient(c)
-
 
 	sb := stremios.NewBuilder(c, pg, stremioAddonCl, sapi, requestURLMapper)
 
@@ -509,7 +480,7 @@ func serve(c *cli.Context) error {
 
 	// Setting Events
 	if nats != nil {
-		eh := event.New(c, nats, pg, v, uc, ns, cacheIndex)
+		eh := event.New(c, nats, pg, v, uc, cacheIndex)
 		if eh != nil {
 			servers = append(servers, eh)
 			defer eh.Close()
@@ -555,20 +526,6 @@ func serve(c *cli.Context) error {
 //
 //   - /stremio carries the addon token in its own URL;
 //
-//   - /s3 verifies a request signature;
-//
-//   - /embed is decided by the embed domain list on the profile page. A
-//     third-party iframe has no session with this instance, so a redirect to
-//     the login form would only render a broken player; with
-//     EMBED_ONLY_AUTHORIZED on, a domain that is not on the list gets the
-//     embed/unauthorized template instead, which a human can read.
-//
-//   - /profile/email/verify carries its own single-use token in the URL, the
-//     same shape /stremio uses. The link is clicked out of a mail client, in
-//     whatever browser that opens — often one with no session here — so
-//     gating it answers the confirmation with a login form and loses it.
-//     Deliberately narrower than /profile: only this subtree opens.
-//
 //   - /user-subtitle/file is addressed by the SHA-256 of the blob, which is
 //     the capability: guessing a URL takes the file itself. The player never
 //     asks for it; external-proxy does, behind torrent-http-proxy's /ext/,
@@ -579,7 +536,7 @@ func serve(c *cli.Context) error {
 // Kept as a named function rather than inline so the policy is greppable and
 // can be asserted in a test.
 func onlyAuthorizedExempt() []string {
-	return []string{libapi.MountPath, "/stremio", "/profile/email/verify", "/user-subtitle/file"}
+	return []string{libapi.MountPath, "/stremio", "/user-subtitle/file"}
 }
 
 // requireSessionSecret refuses to start without SESSION_SECRET.

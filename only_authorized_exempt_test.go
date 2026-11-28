@@ -18,21 +18,19 @@ import (
 func TestOnlyAuthorizedExemptListsEverySelfAuthenticatingSurface(t *testing.T) {
 	got := strings.Join(onlyAuthorizedExempt(), " ")
 
-	for _, want := range []string{"/api/v1", "/stremio", "/profile/email/verify", "/user-subtitle/file"} {
+	for _, want := range []string{"/api/v1", "/stremio", "/user-subtitle/file"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q is missing from the exempt list (%s); it authenticates by its own means and would break", want, got)
 		}
 	}
-	// The verification link opens a subtree of /profile, so make it explicit
-	// that the rest of the page did not come with it: an entry of "/profile"
-	// here would exempt the whole account surface, which is the mistake this
-	// assertion exists to catch.
+	// An entry of "/profile" here would exempt the whole account surface,
+	// which is the mistake this assertion exists to catch.
 	for _, mustNot := range onlyAuthorizedExempt() {
 		if mustNot == "/profile" {
-			t.Error("/profile itself is exempt; only /profile/email/verify may be")
+			t.Error("/profile itself is exempt")
 		}
 	}
-	if len(onlyAuthorizedExempt()) != 4 {
+	if len(onlyAuthorizedExempt()) != 3 {
 		t.Errorf("the exempt list has %d entries (%s); every addition widens what an unauthenticated visitor reaches, so it needs a reason here",
 			len(onlyAuthorizedExempt()), got)
 	}

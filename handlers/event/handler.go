@@ -11,7 +11,6 @@ import (
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/claims"
-	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -20,7 +19,6 @@ type Handler struct {
 	pg     *cs.PG
 	vault  *vault.Vault
 	claims *claims.Claims
-	ns     *notification.Service
 	// ci follows the seeder's cache events (cached.go); nil leaves them unread.
 	ci   cacheIndexer
 	subs []*nats.Subscription
@@ -29,7 +27,7 @@ type Handler struct {
 	done   chan struct{}
 }
 
-func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Claims, ns *notification.Service, index *cache_index.CacheIndex) *Handler {
+func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Claims, index *cache_index.CacheIndex) *Handler {
 	if !c.Bool(useEventHandlerFlag) {
 		return nil
 	}
@@ -43,7 +41,6 @@ func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Cl
 		pg:     pg,
 		vault:  v,
 		claims: cl,
-		ns:     ns,
 		done:   make(chan struct{}),
 	}
 }

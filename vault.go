@@ -7,7 +7,6 @@ import (
 
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
-	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
@@ -16,7 +15,6 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
-	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -42,11 +40,6 @@ func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
 		return nil, err
 	}
 	return vault.PointsFromClaims(d), nil
-}
-
-type reaperNotification interface {
-	SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource) error
-	SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource) error
 }
 
 type reaperStore interface {
@@ -80,7 +73,6 @@ func (s *pgReaperStore) GetGhostResources(ctx context.Context) ([]vaultModels.Re
 type reaper struct {
 	store                 reaperStore
 	vault                 reaperVault
-	notification          reaperNotification
 	claims                reaperClaims
 	maxVPDrops            int
 	expirePeriod          time.Duration
@@ -192,13 +184,9 @@ func initializeReaper(c *cli.Context) (*reaper, error) {
 		return nil, errors.New("vault service is not configured (missing VAULT_SERVICE_HOST)")
 	}
 
-	// Setting Notification Service
-	notificationService := notification.New(c, db, newI18n())
-
 	r := &reaper{
 		store:                 &pgReaperStore{db: db},
 		vault:                 vaultService,
-		notification:          notificationService,
 		claims:                &claimsPoints{cl: claimsService},
 		maxVPDrops:            c.Int(vaultVPResyncMaxDropsFlag),
 		expirePeriod:          c.Duration(vault.VaultResourceExpirePeriodFlag),
@@ -384,9 +372,9 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 		WithField("pledge_count", len(pledges)).
 		Info("found pledges for resource")
 
-	// Remove all pledges and send notifications
+	// Remove all pledges
 	for _, pledge := range pledges {
-		r.removePledgeAndNotify(ctx, pledge, resource, isTransferTimeout)
+		r.removePledge(ctx, pledge, resource)
 	}
 
 	// Delete the resource
@@ -401,7 +389,7 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 	log.WithField("resource_id", resource.ResourceID).Info("deleted resource")
 }
 
-func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.Pledge, resource vaultModels.Resource, isTransferTimeout bool) {
+func (r *reaper) removePledge(ctx context.Context, pledge vaultModels.Pledge, resource vaultModels.Resource) {
 	// Remove pledge
 	err := r.vault.RemovePledge(ctx, &pledge)
 	if err != nil {
@@ -417,43 +405,4 @@ func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.P
 		WithField("user_id", pledge.UserID).
 		WithField("amount", pledge.Amount).
 		Info("removed pledge")
-
-	// Send notification to user if user data is available
-	if pledge.User == nil {
-		return
-	}
-	// No notification.Deliverable guard on addr, on purpose. Both sends
-	// below go through notification.Service.Send, which writes the feed
-	// entry unconditionally and decides about mail on its own -- it fills
-	// the To column only for a deliverable address and never opens an SMTP
-	// connection without one. Returning early here would skip the feed
-	// entry too, so the self-hosted admin (whose address is the sentinel
-	// "admin") would lose a resource and never be told. Do not "restore"
-	// the check.
-	addr := notification.RecipientEmail(pledge.User.Email, pledge.User.NotificationEmail)
-
-	r.sendNotification(addr, pledge.UserID, resource, isTransferTimeout)
-}
-
-func (r *reaper) sendNotification(email string, userID uuid.UUID, resource vaultModels.Resource, isTransferTimeout bool) {
-	var err error
-	var action string
-	if isTransferTimeout {
-		err = r.notification.SendTransferTimeout(email, userID, &resource)
-		action = "transfer timeout"
-	} else {
-		err = r.notification.SendExpired(email, userID, &resource)
-		action = "expiration"
-	}
-
-	if err != nil {
-		log.WithError(err).
-			WithField("resource_id", resource.ResourceID).
-			WithField("user_email", email).
-			Warn("failed to send " + action + " notification")
-	} else {
-		log.WithField("resource_id", resource.ResourceID).
-			WithField("user_email", email).
-			Info("sent " + action + " notification")
-	}
 }

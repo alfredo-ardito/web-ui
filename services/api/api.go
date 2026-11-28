@@ -717,23 +717,6 @@ func (s *Api) doRequest(ctx context.Context, c *Claims, url string, method strin
 	return errorFromResponse(res, body, url)
 }
 
-type SpeedtestURL struct {
-	URL  string `json:"url"`
-	Type string `json:"type"`
-}
-
-func (s *Api) GetSpeedtestURLs(ctx context.Context, c *Claims) ([]SpeedtestURL, error) {
-	u := s.url + "/speedtest"
-	var resp struct {
-		URLs []SpeedtestURL `json:"urls"`
-	}
-	err := s.doRequest(ctx, c, u, "GET", nil, &resp)
-	if err != nil {
-		return nil, err
-	}
-	return resp.URLs, nil
-}
-
 func (s *Api) ExportResourceContent(ctx context.Context, c *Claims, infohash string, itemID string, imdbID string) (e *ra.ExportResponse, err error) {
 	return s.ExportResourceContentWithArchiveFormat(ctx, c, infohash, itemID, imdbID, "", nil)
 }

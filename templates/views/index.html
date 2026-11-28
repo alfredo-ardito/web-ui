@@ -111,7 +111,7 @@
             <input name="instruction" value="{{ .Instruction }}" type="hidden" />
         </form>
 
-        <!-- demo & speedtest links -->
+        <!-- demo link -->
         <div class="flex justify-center items-center gap-4 mt-4">
             <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="main">
                 <input type="hidden" name="resource" value="{{ demoMagnet }}" />
@@ -121,10 +121,6 @@
                     {{ t $.Lang "home.tryDemo" }}
                 </button>
             </form>
-            <a href="{{ langPath $.Lang "/speedtest" }}" data-async-target="main" class="btn btn-ghost btn-sm text-w-muted gap-1.5 normal-case font-medium" data-umami-event="speedtest-hero">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-                {{ t $.Lang "home.speedTest" }}
-            </a>
         </div>
     </div>
 

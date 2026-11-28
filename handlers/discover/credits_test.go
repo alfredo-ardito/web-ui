@@ -42,7 +42,7 @@ func (f *langCredits) Credits(_ context.Context, _ string, _ models.ContentType,
 func TestCreditsAsksInThePageLanguage(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	fake := &langCredits{}
-	h := &Handler{en: enrich.NewEnricher(nil, nil, []enrich.MetadataMapper{fake}, nil, nil)}
+	h := &Handler{en: enrich.NewEnricher(nil, nil, []enrich.MetadataMapper{fake}, nil)}
 	r := gin.New()
 	r.Use(i18n.GinMiddleware(i18n.New(os.DirFS("../../locales"))))
 	r.POST("/discover/credits", h.credits)

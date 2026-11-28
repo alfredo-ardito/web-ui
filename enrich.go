@@ -16,7 +16,6 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/webtor-io/web-ui/models"
-	ac "github.com/webtor-io/web-ui/services/ai_client"
 	"github.com/webtor-io/web-ui/services/api"
 	enr "github.com/webtor-io/web-ui/services/enrich"
 )
@@ -62,7 +61,6 @@ func configureEnrich(c *cli.Command) {
 	)
 	runCmd.Flags = cs.RegisterPGFlags(runCmd.Flags)
 	runCmd.Flags = api.RegisterFlags(runCmd.Flags)
-	runCmd.Flags = ac.RegisterFlags(runCmd.Flags)
 	runCmd.Flags = configureEnricher(runCmd.Flags)
 
 	popularCmd := cli.Command{
@@ -71,7 +69,6 @@ func configureEnrich(c *cli.Command) {
 		Action: enrichPopular,
 	}
 	popularCmd.Flags = cs.RegisterPGFlags(popularCmd.Flags)
-	popularCmd.Flags = ac.RegisterFlags(popularCmd.Flags)
 	popularCmd.Flags = configureEnricher(popularCmd.Flags)
 	popularCmd.Flags = append(popularCmd.Flags,
 		cli.StringFlag{
@@ -247,7 +244,7 @@ func enrichPopular(c *cli.Context) error {
 	// since popular flow never hits the REST API. The AI resolver also
 	// stays disabled here: popular cron deals with already-known TMDB
 	// ids by definition.
-	en := makeEnricher(c, cl, pg, nil, ac.New(c))
+	en := makeEnricher(c, cl, pg, nil)
 
 	log.WithFields(log.Fields{
 		"release_date_gte": releaseDateGte,
@@ -300,7 +297,7 @@ func enrich(c *cli.Context) error {
 	sapi := api.New(c, cl)
 
 	// Setting Enricher (with optional AI fallback wired from --ai-enrich-* flags)
-	en := makeEnricher(c, cl, pg, sapi, ac.New(c))
+	en := makeEnricher(c, cl, pg, sapi)
 
 	ctx := context.Background()
 

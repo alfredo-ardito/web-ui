@@ -9,7 +9,6 @@ import (
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 
-	ac "github.com/webtor-io/web-ui/services/ai_client"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
@@ -52,7 +51,6 @@ func configureSubscriptionPoll(c *cli.Command) {
 	c.Flags = stremios.RegisterClientFlags(c.Flags)
 	c.Flags = torznab.RegisterFlags(c.Flags)
 	c.Flags = rum.RegisterFlags(c.Flags)
-	c.Flags = ac.RegisterFlags(c.Flags)
 	c.Flags = configureEnricher(c.Flags)
 	c.Flags = rss.RegisterPollFlags(c.Flags)
 }
@@ -98,8 +96,7 @@ func pollSubscriptions(c *cli.Context) error {
 	// never completes anything — the same guard Service.New applies, and
 	// the alternative is every season subscription of that deployment being
 	// closed as "finished" on its first poll.
-	aiCl := ac.New(c)
-	en := makeEnricher(c, cl, pg, sapi, aiCl)
+	en := makeEnricher(c, cl, pg, sapi)
 	var airing rss.AiringChecker
 	if en != nil && en.HasMappers() {
 		airing = en

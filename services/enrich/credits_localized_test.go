@@ -245,7 +245,7 @@ func TestCreditsLocalizedNeverCallsTMDB(t *testing.T) {
 	}
 
 	// The Enricher hands the language through on both paths.
-	en := NewEnricher(nil, nil, []MetadataMapper{s}, nil, nil)
+	en := NewEnricher(nil, nil, []MetadataMapper{s}, nil)
 	want := cases[2].want
 	if got := en.CachedCredits(ctx, "tt1", models.ContentTypeMovie, "ru"); !reflect.DeepEqual(got, want) {
 		t.Errorf("CachedCredits: got %+v", got)

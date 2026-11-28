@@ -97,7 +97,7 @@ func (f *langCredits) Credits(_ context.Context, _ string, _ models.ContentType,
 
 func TestAddTitleTextAsksCreditsInThePageLanguage(t *testing.T) {
 	fake := &langCredits{}
-	s := &Handler{enricher: enrich.NewEnricher(nil, nil, []enrich.MetadataMapper{fake}, nil, nil)}
+	s := &Handler{enricher: enrich.NewEnricher(nil, nil, []enrich.MetadataMapper{fake}, nil)}
 	d := &GetData{Movie: creditsMovie("tt1")}
 	s.addTitleText(context.Background(), d, signedIn, "ru")
 	if !reflect.DeepEqual(fake.langs, []string{"ru"}) || d.Credits == nil || d.Credits.Directors[0] != "Режиссёр А" {

@@ -24,7 +24,6 @@ type Enricher struct {
 	api            *api.Api
 	mappers        []MetadataMapper
 	episodeMappers []EpisodeMapper
-	aiResolver     *AIResolver
 }
 
 type MetadataMapper interface {
@@ -541,13 +540,12 @@ func (s *Enricher) askSeason(ctx context.Context, videoID string, season int) (b
 	return false, nil
 }
 
-func NewEnricher(pg *services.PG, api *api.Api, mappers []MetadataMapper, episodeMappers []EpisodeMapper, aiResolver *AIResolver) *Enricher {
+func NewEnricher(pg *services.PG, api *api.Api, mappers []MetadataMapper, episodeMappers []EpisodeMapper) *Enricher {
 	return &Enricher{
 		pg:             pg,
 		api:            api,
 		mappers:        mappers,
 		episodeMappers: episodeMappers,
-		aiResolver:     aiResolver,
 	}
 }
 
@@ -694,107 +692,6 @@ func torrentRoot(path string) string {
 		}
 	}
 	return path
-}
-
-// maxUniqueAICalls is the hard upper bound on fresh Claude calls per
-// enrichMediaInfo run. Above 5, the cost of N misclassified-as-distinct
-// episodes (Dragon Ball pack: 153 movie rows → 153 Claude calls, all
-// returning "Dragon Ball") exceeds any plausible benefit on a single
-// torrent. Legit multi-work packs (trilogy / box set) where every file
-// is a genuinely-distinct title needing AI normalization rarely exceed
-// 3–4 entries in practice.
-const maxUniqueAICalls = 5
-
-// resourceAIBudget governs the AI fallback within a single
-// enrichMediaInfo run. Multi-file packs (MovieMultiple with N distinct
-// titles, or a mis-classified episode pack) used to fire one Claude
-// call per file — burning N tokens on a torrent that is, in practice,
-// uniformly unenrichable OR uniformly enrichable to the same answer
-// (Dragon Ball Clássico 001…153 → 153× "Dragon Ball"). Three signals
-// shut AI down for the remainder of the run:
-//
-//  1. failed — any single AI fallback returned no resolvable metadata.
-//     Subsequent files skip AI entirely. (Original semantics; kept.)
-//  2. locked — two consecutive Claude calls returned the SAME candidate
-//     set. Strong evidence that the parser sees N "different" titles
-//     for one logical work. Remaining files reuse the locked set
-//     through the mapper chain without re-calling Claude. If a locked
-//     run fails to resolve a file, that file gets one more fresh
-//     Claude attempt (so genuinely-distinct trailing entries in a pack
-//     still have a chance).
-//  3. uniqueCalls >= maxUniqueAICalls — hard cap. Beyond 5 fresh
-//     Claude calls per resource we always skip.
-//
-// Passed as a pointer through mapMetadata → tryAIFallback. nil is the
-// "no budget tracking" signal used by non-torrent flows like
-// LookupByTitleYear (which has no pathHint and thus never runs AI).
-type resourceAIBudget struct {
-	failed         bool
-	uniqueCalls    int
-	lastCandidates []TitleCandidate
-	locked         []TitleCandidate
-}
-
-// available reports whether tryAIFallback is allowed to call Claude
-// AGAIN. The locked-candidates path bypasses this check — see
-// tryAIFallback for the order of fallbacks.
-func (b *resourceAIBudget) available() bool {
-	if b == nil {
-		return true
-	}
-	if b.failed {
-		return false
-	}
-	return b.uniqueCalls < maxUniqueAICalls
-}
-
-func (b *resourceAIBudget) markFailed() {
-	if b == nil {
-		return
-	}
-	b.failed = true
-}
-
-// recordCall is invoked after each fresh Claude call (regardless of
-// outcome). It increments the call counter and, when the current
-// response is identical to the previous one, locks the budget to that
-// candidate set so the remaining files skip Claude.
-func (b *resourceAIBudget) recordCall(cands []TitleCandidate) {
-	if b == nil {
-		return
-	}
-	b.uniqueCalls++
-	if b.locked != nil {
-		return
-	}
-	if b.lastCandidates != nil && candidatesEqual(b.lastCandidates, cands) {
-		b.locked = cands
-		return
-	}
-	b.lastCandidates = cands
-}
-
-// candidatesEqual compares two candidate slices by (title, year) — the
-// only fields that drive downstream mapper lookups. Language is
-// informational and intentionally ignored.
-func candidatesEqual(a, b []TitleCandidate) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i].Title != b[i].Title {
-			return false
-		}
-		ay, by := a[i].Year, b[i].Year
-		switch {
-		case ay == nil && by == nil:
-		case ay == nil || by == nil:
-			return false
-		case *ay != *by:
-			return false
-		}
-	}
-	return true
 }
 
 // isAdultPath runs the torrent-name parser over each path segment and
@@ -1033,17 +930,12 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		return nil, errors.Wrapf(err, "failed to get movies for hash %s", hash)
 	}
 
-	// One AI-fallback budget shared by every movie + the series block
-	// below. Stops a MovieMultiple pack of N unenrichable titles from
-	// firing N Claude calls — see resourceAIBudget.
-	budget := &resourceAIBudget{}
-
 	for _, m := range movies {
 		moviePath := ""
 		if m.Path != nil {
 			moviePath = *m.Path
 		}
-		md, err := s.mapMetadata(ctx, m.VideoContent, m.GetContentType(), force, hintVideoID, moviePath, budget)
+		md, err := s.mapMetadata(ctx, m.VideoContent, m.GetContentType(), force, hintVideoID, moviePath)
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for movie %+v hash %s", m, hash)
 		}
@@ -1081,7 +973,7 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			// needs from "Stand.Up.S13.Complete". Top-level torrents
 			// (single-file series, unusual) keep the full path as-is.
 			seriesPath = seriesAIPathHint(seriesPath)
-			md, err = s.mapMetadata(ctx, ser.VideoContent, ser.GetContentType(), force, hintVideoID, seriesPath, budget)
+			md, err = s.mapMetadata(ctx, ser.VideoContent, ser.GetContentType(), force, hintVideoID, seriesPath)
 		}
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed to map metadata for hash %s", hash)
@@ -1238,9 +1130,7 @@ func (s *Enricher) LookupByTitleYear(ctx context.Context, title string, year *in
 		Title: title,
 		Year:  year,
 	}
-	// nil budget — LookupByTitleYear has no pathHint, so AI fallback
-	// is never triggered anyway. Pass nil to keep the call site clean.
-	return s.mapMetadata(ctx, vc, ct, false, "", "", nil)
+	return s.mapMetadata(ctx, vc, ct, false, "", "")
 }
 
 // EnsureResourceMetadata runs only the classification + parsed-name
@@ -1473,7 +1363,7 @@ func (s *Enricher) mapEpisodeMetadata(ctx context.Context, videoID string, seaso
 //
 // budget is a per-resource cap on AI fallback misses; nil disables it.
 // See resourceAIBudget for the rationale.
-func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, pathHint string, budget *resourceAIBudget) (*models.VideoMetadata, error) {
+func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, hintVideoID string, pathHint string) (*models.VideoMetadata, error) {
 	if hintVideoID != "" {
 		if md := s.lookupByHint(ctx, hintVideoID, t, f); md != nil {
 			return md, nil
@@ -1514,11 +1404,6 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 				}).Info("metadata resolved via path-title candidate (no AI call)")
 				return cmd, nil
 			}
-		}
-	}
-	if s.aiResolver != nil && pathHint != "" {
-		if aiMD := s.tryAIFallback(ctx, vc, t, f, pathHint, budget); aiMD != nil {
-			return aiMD, nil
 		}
 	}
 	// Nothing resolved. If at least one mapper cleanly missed (no errors
@@ -1630,122 +1515,6 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 		return md, nil
 	}
 	return nil, firstErr
-}
-
-// tryAIFallback asks Claude for candidate (title, year) tuples and runs
-// each through the same mapper chain as the original parsed title.
-// Returns the resolved metadata on the first hit, or nil when no
-// candidate produces a match. AI errors are best-effort and swallowed
-// inside the resolver.
-//
-// No caching layer — the per-mapper TMDB.query / KPU.query caches
-// already absorb repeat searches across resources, and an AI-side
-// cache would either survive `--force` (breaking the "user wants
-// Claude to retry" semantic) or duplicate the existing
-// media_info-status gate. See docs/ai_enrichment.md for the rationale.
-func (s *Enricher) tryAIFallback(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, pathHint string, budget *resourceAIBudget) *models.VideoMetadata {
-	// Hard stop on prior miss — see resourceAIBudget.failed.
-	if budget != nil && budget.failed {
-		log.WithField("path", pathHint).Info("ai_enrich: budget marked failed for this resource, skipping AI fallback")
-		return nil
-	}
-	// Skip Claude entirely for paths flagged as adult by the torrent-name
-	// parser (studio names, JAV codes, explicit keywords). Adult content
-	// is not resolvable through TMDB/OMDB/KPU and was filling the
-	// ai_enrich.query negative cache with ~30-40% pure waste — see
-	// docs/ai_enrichment.md.
-	if isAdultPath(pathHint) {
-		log.WithField("path", pathHint).Info("ai_enrich: skipping adult path")
-		return nil
-	}
-	// Same rationale for sports broadcasts (NBA, NHL, WWE, AEW, UFC,
-	// Premier League, КХЛ, ...). The metadata DBs index movies/series,
-	// not broadcasts; Claude has nothing to suggest. See the Sport
-	// transient flag in services/parse_torrent_name.
-	if isSportPath(pathHint) {
-		log.WithField("path", pathHint).Info("ai_enrich: skipping sport path")
-		return nil
-	}
-	// Same rationale for pirate-course / e-learning content.
-	if isCoursePath(pathHint) {
-		log.WithField("path", pathHint).Info("ai_enrich: skipping course path")
-		return nil
-	}
-	// Shape-based garbage filter — pure IDs, hashes, release-group salt
-	// ("etrg", "frgo"), random alphanumerics. See garbage.go for the
-	// signals. Calibrated over 4578-row corpus.
-	//
-	// Skip ONLY when both the parsed title AND every path-segment
-	// title look like noise — Claude receives both pathHint and the
-	// title, and can still extract a real name from a clean parent
-	// directory even when the file's own title is a hash. Conversely,
-	// if every candidate string is garbage there's nothing for Claude
-	// to disambiguate.
-	if isGarbageTitle(vc.Title) {
-		allGarbage := true
-		for _, pt := range extractPathTitles(vc) {
-			if !isGarbageTitle(pt) {
-				allGarbage = false
-				break
-			}
-		}
-		if allGarbage {
-			log.WithField("title", vc.Title).Info("ai_enrich: skipping likely-garbage title + path-titles")
-			return nil
-		}
-	}
-	// Locked candidates — two consecutive Claude calls returned the
-	// SAME set, so the parser is almost certainly seeing N "different"
-	// titles for one logical work (Dragon Ball Clássico 001…153 → all
-	// resolve to "Dragon Ball"). Reuse without re-calling Claude. If
-	// the locked set fails to resolve for THIS file, fall through to a
-	// fresh Claude call below (the file may be a legit-different work
-	// in a multi-movie pack that only happened to overlap on two files).
-	if budget != nil && budget.locked != nil {
-		if md := s.runCandidates(ctx, vc, t, f, budget.locked); md != nil {
-			log.WithField("path", pathHint).Info("ai_enrich: resolved via locked candidates (no Claude call)")
-			return md
-		}
-		// Locked set didn't match this file — fall through.
-	}
-	// Cap on fresh Claude calls per resource. Above the cap, no more
-	// calls regardless of why (success, miss, or locked-fall-through).
-	if !budget.available() {
-		log.WithField("path", pathHint).Info("ai_enrich: budget cap reached for this resource, skipping AI fallback")
-		return nil
-	}
-	candidates := s.aiResolver.SuggestCandidates(ctx, vc.ResourceID, pathHint, vc.Title, vc.Year, t, f)
-	budget.recordCall(candidates)
-	if md := s.runCandidates(ctx, vc, t, f, candidates); md != nil {
-		return md
-	}
-	// No candidate produced a metadata hit. Mark the resource budget
-	// failed so other files in this same torrent don't repeat the
-	// experiment. Successful runs return above and never reach here.
-	budget.markFailed()
-	return nil
-}
-
-// runCandidates walks `cands` through the mapper chain and returns the
-// first match. Shared between the locked-candidates fast path and the
-// regular post-Claude path so both behave identically downstream.
-func (s *Enricher) runCandidates(ctx context.Context, vc *models.VideoContent, t models.ContentType, f bool, cands []TitleCandidate) *models.VideoMetadata {
-	for _, cand := range cands {
-		candVC := &models.VideoContent{
-			ResourceID: vc.ResourceID,
-			Title:      cand.Title,
-			Year:       cand.Year,
-		}
-		md, _ := s.searchAllMappers(ctx, candVC, t, f)
-		if md != nil {
-			log.WithFields(log.Fields{
-				"candidate":   cand.Title,
-				"resolved_id": md.VideoID,
-			}).Info("ai_enrich: candidate resolved")
-			return md
-		}
-	}
-	return nil
 }
 
 // tryUpgrade walks the mappers ABOVE `current` (more authoritative ones)

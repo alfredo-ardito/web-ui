@@ -66,7 +66,7 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 			},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", "", nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", "")
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestMapMetadata_PathTitleAdultGate(t *testing.T) {
 	// Adult-flagged path — must NOT resolve via path-title candidates.
 	// "Brazzers" is in the adult-studio alternation so isAdultPath
 	// unambiguously fires on the path segment.
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/Brazzers/some-scene.mp4", nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/Brazzers/some-scene.mp4")
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestMapMetadata_PathTitleMinLength(t *testing.T) {
 			"path_titles": []interface{}{"D", "Drama"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/some/path.mkv", nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/some/path.mkv")
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestMapMetadata_PrimaryTitleWins(t *testing.T) {
 			"path_titles": []interface{}{"Some Other", "Apollo 13"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "", nil)
+	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "")
 	if err != nil {
 		t.Fatalf("mapMetadata: %v", err)
 	}

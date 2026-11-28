@@ -24,7 +24,6 @@ import { CalendarView } from './CalendarView';
 import { TypeTabs, SearchTabs, CatalogSelector, GenreSelector, ExtraSelectors } from './Tabs';
 import { LoadMore, LoadingSpinner, NoAddons, NoCatalogs, ErrorState, NoResults, CatalogUnavailable } from './EmptyStates';
 import { AddonHealthChip } from './AddonHealthChip';
-import { AISection } from './ai/AISection';
 import { t, langPath } from '../i18n';
 import { fetchTorznabStreams, hasIndexers, indexerLabel } from '../torznabClient';
 import { startProbe, decodedTokens, declaredTokens, takesPart } from '../../player/decode-declaration';
@@ -124,6 +123,550 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
     const restoreInProgressRef = useRef(false);
     const stateRef = useRef(null); // latest state snapshot for popstate handler
     const modalRef = useRef(null); // current modal for popstate handler
+    const openModalByIdRef = useRef(null); // latest openModalById for popstate handler
+    const performSearchRef = useRef(null); // latest performSearch for popstate handler
+    const pendingStreamRef = useRef(null); // stream to reload after wizard
+
+    const url = useDiscoverUrl('/discover');
+
+    // What the stream modal's video switches go by (lib/discover/playback.js),
+    // gathered from the page's first render, so the browser's probe has
+    // answered by the time a modal opens (usePlaybackContext).
+    const playback = usePlaybackContext(window, DECODE);
+
+    // Create client once
+    if (!clientRef.current) {
+        clientRef.current = new StremioClient(addonUrls, addonSeeds);
+    }
+    const client = clientRef.current;
+
+    function abortCatalog() {
+        if (abortRef.current) {
+            abortRef.current.abort();
+            abortRef.current = null;
+        }
+    }
+
+    // --- Load catalog ---
+    const loadCatalog = useCallback(async (catalog, skip, currentItems, genre, extras) => {
+        if (!catalog) return;
+        // Skip the fetch for catalogs whose addon is currently down — the
+        // UI renders CatalogUnavailable for these so users see why nothing
+        // loads. Without this short-circuit we'd hit the network and the
+        // generic "Failed to load catalog" toast would mask the real cause.
+        if (catalog.disabled) return;
+        dispatch({ type: 'CATALOG_LOADING' });
+        abortCatalog();
+        abortRef.current = new AbortController();
+        const { signal } = abortRef.current;
+
+        try {
+            const data = await client.fetchCatalog(catalog.baseUrl, catalog.type, catalog.id, skip, { signal, genre, extras });
+            let metas = data.metas || [];
+            if (skip > 0) {
+                const existingIds = new Set(currentItems.map(i => i.id));
+                metas = metas.filter(m => !existingIds.has(m.id));
+            }
+            dispatch({ type: 'CATALOG_LOADED', items: skip > 0 ? metas : metas, append: skip > 0, hasMore: (data.metas || []).length > 0 });
+            window.umami?.track('discover-catalog-loaded', { type: catalog.type, catalog: catalog.id });
+            // Fire-and-forget user status query for the newly arrived batch.
+            fetchUserStatuses(metas.map(m => m.id)).then(statuses => {
+                if (Object.keys(statuses).length) dispatch({ type: 'USER_STATUSES_MERGED', statuses });
+            });
+        } catch (e) {
+            if (e.name === 'AbortError') return;
+            dispatch({ type: 'CATALOG_ERROR', message: t('discover.catalogLoadError') });
+        }
+    }, [client]);
+
+    // --- Init (with URL state restoration) ---
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const { manifests, catalogs, types, addons } = await loadManifests(client);
+                if (cancelled) return;
+
+                if (!types.length) {
+                    dispatch({ type: 'ADDONS_UPDATED', addons });
+                    dispatch({ type: 'SET_PHASE', phase: 'no-catalogs' });
+                    return;
+                }
+
+                // Restore state from URL params and history.state
+                const urlParams = new URLSearchParams(window.location.search);
+                const urlType = urlParams.get('type');
+                const urlSearch = urlParams.get('search');
+                const urlSearchType = urlParams.get('search-type');
+                const urlPage = parseInt(urlParams.get('page'), 10) || 0;
+                const urlId = urlParams.get('id');
+                const urlSeason = urlParams.get('season');
+                const urlEpisode = urlParams.get('episode');
+                const urlCatalogBase = urlParams.get('catalog-base');
+                const urlCatalogId = urlParams.get('catalog-id');
+                const urlGenre = urlParams.get('genre');
+                const urlExtras = extrasFromParams(urlParams);
+
+                const prefs = loadPrefs();
+                let selectedType = types[0];
+                let selectedCatalog;
+
+                // Type: URL > localStorage > default
+                if (urlType && types.includes(urlType)) {
+                    selectedType = urlType;
+                } else if (prefs.type && types.includes(prefs.type)) {
+                    selectedType = prefs.type;
+                }
+
+                selectedCatalog = getCatalogsForType(catalogs, selectedType)[0] || null;
+
+                // Catalog: URL > localStorage > default
+                if (urlCatalogBase && urlCatalogId) {
+                    const match = getCatalogsForType(catalogs, selectedType)
+                        .find(c => client.namesAddon(urlCatalogBase, c.baseUrl) && c.id === urlCatalogId);
+                    if (match) selectedCatalog = match;
+                } else if (prefs.catalogBase && prefs.catalogId) {
+                    const match = getCatalogsForType(catalogs, selectedType)
+                        .find(c => c.baseUrl === prefs.catalogBase && c.id === prefs.catalogId);
+                    if (match) selectedCatalog = match;
+                }
+
+                const saved = !urlGenre && !Object.keys(urlExtras).length ? savedFilters(selectedCatalog) : null;
+                dispatch({ type: 'INIT_SUCCESS', manifests, catalogs, selectedType, selectedCatalog, selectedGenre: urlGenre ?? saved?.genre ?? null, selectedExtras: saved ? saved.extras : urlExtras, addons, viewMode: getViewMode() });
+
+                // Store page/modal restore targets
+                if (urlPage > 0) restoredPageRef.current = urlPage;
+                if (urlId) modalItemIdRef.current = urlId;
+                if (urlSeason != null && urlEpisode != null) {
+                    modalEpisodeRef.current = { season: urlSeason, episode: urlEpisode };
+                } else if (urlSeason != null) {
+                    modalSeasonRef.current = urlSeason;
+                }
+
+                // Enter search mode if URL has search param
+                if (urlSearch) {
+                    dispatch({ type: 'SEARCH_START', query: urlSearch });
+                    if (urlSearchType && urlSearchType !== 'all') {
+                        dispatch({ type: 'SELECT_SEARCH_TYPE', searchType: urlSearchType });
+                    }
+                    // Trigger actual search
+                    searchAfterInit.current = urlSearch;
+                } else if (urlParams.get('watchlist') === '1') {
+                    // Restore watchlist mode from URL. Items load via the
+                    // mount-time prefetch effect below + a lazy fetch on
+                    // first open; doing the fetch from here would race the
+                    // INIT_SUCCESS dispatch above.
+                    dispatch({ type: 'WATCHLIST_FILTER_SET', enabled: true });
+                    const wlType = urlParams.get('watchlist-type');
+                    if (wlType && wlType !== 'all') {
+                        dispatch({ type: 'SELECT_WATCHLIST_TYPE', watchlistType: wlType });
+                    }
+                }
+            } catch (e) {
+                if (!cancelled) {
+                    dispatch({ type: 'INIT_ERROR', message: t('discover.manifestLoadError') });
+                }
+            }
+        })();
+        return () => { cancelled = true; abortCatalog(); };
+    }, [client]);
+
+    // Load catalog when selection changes after init
+    const prevCatalogRef = useRef(null);
+    useEffect(() => {
+        if (state.phase !== 'ready' || state.isSearchMode) return;
+        if (!state.selectedCatalog) return;
+        const key = `${state.selectedCatalog.baseUrl}::${state.selectedCatalog.id}::${state.selectedType}::${state.selectedGenre ?? ''}::${JSON.stringify(state.selectedExtras)}`;
+        if (prevCatalogRef.current === key && state.skip > 0) return;
+        prevCatalogRef.current = key;
+        loadCatalog(state.selectedCatalog, 0, [], state.selectedGenre, state.selectedExtras);
+    }, [state.phase, state.selectedCatalog, state.selectedType, state.selectedGenre, state.selectedExtras, state.isSearchMode, loadCatalog]);
+
+    // Batch-localize whatever grid surface is on screen through the server
+    // enrichment pipeline (POST /discover/localize). localizeClient holds a
+    // per-id session cache, so pagination, tab switches and re-renders only
+    // request unseen ids; English sessions short-circuit inside
+    // fetchLocalized without touching the network.
+    useEffect(() => {
+        const src = state.isSearchMode
+            ? state.searchResults
+            : state.watchlistFilterEnabled ? state.watchlistItems : state.items;
+        if (!src.length) return;
+        fetchLocalized(src.map(i => ({ id: i.id, type: i.type || state.selectedType }))).then(found => {
+            if (Object.keys(found).length) dispatch({ type: 'LOCALIZED_MERGED', localized: found });
+        });
+    }, [state.items, state.searchResults, state.watchlistItems, state.isSearchMode, state.watchlistFilterEnabled, state.selectedType]);
+
+    // Choosing another catalog starts it with no filters (the reducer resets
+    // them), so what was remembered for it goes too: a later reload then opens
+    // what is on screen, not a stale choice.
+    const forgetFilters = useCallback((catalog) => saveFilters(catalog, null, {}), []);
+
+    // --- Type/Catalog selection ---
+    // Each push writes the URL the state→URL sync is about to write (genre
+    // and page as the reducer resets them), so a switch writes one URL and
+    // Umami counts one pageview.
+    const selectType = useCallback((type) => {
+        abortCatalog();
+        savePrefs({ type });
+        const catalogs = getCatalogsForType(state.catalogs, type);
+        const catalog = catalogs[0] || null;
+        url.push({
+            type, 'catalog-base': client.addonKey(catalog?.baseUrl), 'catalog-id': catalog?.id, genre: null, ...clearedExtraParams(), page: null,
+            id: null, season: null, episode: null, search: null, 'search-type': null,
+        });
+        dispatch({ type: 'SELECT_TYPE', selectedType: type });
+        forgetFilters(catalog);
+    }, [state.catalogs, forgetFilters]);
+
+    const selectCatalog = useCallback((catalog) => {
+        abortCatalog();
+        savePrefs({ catalogBase: catalog.baseUrl, catalogId: catalog.id });
+        url.push({
+            'catalog-base': client.addonKey(catalog.baseUrl), 'catalog-id': catalog.id, genre: null, ...clearedExtraParams(), page: null,
+            id: null, season: null, episode: null,
+        });
+        dispatch({ type: 'SELECT_CATALOG', catalog });
+        forgetFilters(catalog);
+    }, [forgetFilters]);
+
+    // genre is the select's value, null for "All genres". The reducer
+    // validates it against the catalog's options (genres.js genreFor).
+    const selectGenre = useCallback((genre) => {
+        const catalog = state.selectedCatalog;
+        abortCatalog();
+        url.push({ genre: genre === genreFor(catalog) ? null : genre, page: null, id: null, season: null, episode: null });
+        dispatch({ type: 'SELECT_GENRE', genre });
+        saveFilters(catalog, genre, state.selectedExtras);
+        window.umami?.track('discover-genre-selected', { type: catalog?.type, catalog: catalog?.id, genre: genre || 'all' });
+    }, [state.selectedCatalog, state.selectedExtras]);
+
+    // One of the catalog's other selects (language, sort, ...); value null
+    // clears it. Genre and the other selects combine.
+    const selectExtra = useCallback((name, value) => {
+        const catalog = state.selectedCatalog;
+        const extras = { ...state.selectedExtras };
+        if (value) extras[name] = value; else delete extras[name];
+        abortCatalog();
+        url.push({ [EXTRA_PREFIX + name]: value || null, page: null, id: null, season: null, episode: null });
+        dispatch({ type: 'SET_EXTRAS', extras });
+        saveFilters(catalog, state.selectedGenre, extras);
+        window.umami?.track('discover-filter-selected', { type: catalog?.type, catalog: catalog?.id, filter: name });
+    }, [state.selectedCatalog, state.selectedGenre, state.selectedExtras]);
+
+    // --- Load more ---
+    const loadMore = useCallback(() => {
+        loadCatalog(state.selectedCatalog, state.items.length, state.items, state.selectedGenre, state.selectedExtras);
+    }, [state.selectedCatalog, state.selectedGenre, state.selectedExtras, state.items, loadCatalog]);
+
+    // --- Search ---
+    const exitSearch = useCallback(() => {
+        abortCatalog();
+        if (!url.isPopstate.current) {
+            const types = getTypes(state.catalogs);
+            const type = types[0] || null;
+            const catalog = type ? getCatalogsForType(state.catalogs, type)[0] : null;
+            url.push({
+                type, 'catalog-base': client.addonKey(catalog?.baseUrl), 'catalog-id': catalog?.id,
+                search: null, 'search-type': null, id: null, season: null, episode: null,
+            });
+        }
+        dispatch({ type: 'EXIT_SEARCH' });
+    }, [state.catalogs]);
+
+    const performSearch = useCallback(async (query) => {
+        query = query.trim();
+        if (query.length < 2) {
+            if (state.isSearchMode) {
+                exitSearch();
+            }
+            return;
+        }
+
+        // Push history entry when first entering search mode (not during popstate)
+        if (!state.isSearchMode && !url.isPopstate.current) {
+            url.push({ search: query, 'search-type': null, type: null, 'catalog-base': null, 'catalog-id': null, genre: null, page: null, id: null, season: null, episode: null });
+        }
+
+        const gen = ++searchGenRef.current;
+        dispatch({ type: 'SEARCH_START', query });
+        abortCatalog();
+        abortRef.current = new AbortController();
+        const { signal } = abortRef.current;
+
+        const searchCatalogs = client.getSearchCatalogs();
+        const sources = [];
+        const hasCinemetaMovie = searchCatalogs.some(sc => sc.baseUrl === CINEMETA_BASE && sc.type === 'movie' && sc.id === 'top');
+        const hasCinemetaSeries = searchCatalogs.some(sc => sc.baseUrl === CINEMETA_BASE && sc.type === 'series' && sc.id === 'top');
+        if (!hasCinemetaMovie) sources.push({ baseUrl: CINEMETA_BASE, type: 'movie', id: 'top' });
+        if (!hasCinemetaSeries) sources.push({ baseUrl: CINEMETA_BASE, type: 'series', id: 'top' });
+        sources.push(...searchCatalogs);
+
+        const results = await Promise.allSettled(
+            sources.map(src => client.searchCatalog(src.baseUrl, src.type, src.id, query, { signal }))
+        );
+
+        if (gen !== searchGenRef.current) return;
+
+        const seen = new Set();
+        const merged = [];
+        for (let k = 0; k < results.length; k++) {
+            if (results[k].status !== 'fulfilled') continue;
+            const srcType = sources[k].type;
+            for (const item of results[k].value) {
+                if (!item.type) item.type = srcType;
+                if (!seen.has(item.id)) {
+                    seen.add(item.id);
+                    merged.push(item);
+                }
+            }
+        }
+
+        dispatch({ type: 'SEARCH_RESULTS', results: merged });
+        window.umami?.track('discover-search', { query, count: merged.length });
+        fetchUserStatuses(merged.map(m => m.id)).then(statuses => {
+            if (Object.keys(statuses).length) dispatch({ type: 'USER_STATUSES_MERGED', statuses });
+        });
+    }, [client, state.isSearchMode, exitSearch]);
+
+    // Trigger search restored from URL after init
+    useEffect(() => {
+        if (state.phase !== 'ready') return;
+        if (!searchAfterInit.current) return;
+        const query = searchAfterInit.current;
+        searchAfterInit.current = null;
+        performSearch(query);
+    }, [state.phase, performSearch]);
+
+    // --- Card click & streams (defined before restore effects that use them) ---
+    const loadStreams = useCallback(async (type, id, item, modalExtra = {}) => {
+        const gen = ++streamGenRef.current;
+        if (streamAbortRef.current) streamAbortRef.current.abort();
+        streamAbortRef.current = new AbortController();
+        const streamSignal = streamAbortRef.current.signal;
+        const current = () => streamGenRef.current === gen;
+
+        const title = item.name || item.title;
+        const poster = item.poster;
+        const metaId = id.split(':')[0];
+        const itemType = type;
+        const year = item.year;
+        const releaseInfo = item.releaseInfo;
+        const imdbRating = item.imdbRating;
+        const description = item.description;
+        const genres = item.genres || item.genre;
+        const addons = client.getStreamAddons();
+        // Seed the tab from the URL so deep links / reloads with
+        // ?tab=reviews land on the reviews tab — a freshly built modal
+        // object otherwise defaults to the primary tab.
+        // What a subscription from this modal would be about. An episode id
+        // (tt…:S:E) means the season; a movie means the film. Anything else —
+        // a series opened without an episode, a library item whose id no
+        // external source can resolve — offers nothing, and the empty states
+        // render without the CTA.
+        const subTarget = subscriptionTargetFor(type, id, metaId, modalExtra?.backToEpisodes?.meta);
+        const itemMeta = { year, releaseInfo, imdbRating, description, genres, tab: reviewsTab(), subTarget };
+
+        // Addons we couldn't even probe for streams because their manifest
+        // is unreachable or returned a 4xx. Without surfacing these, an
+        // empty stream list reads as "no content" when the real cause is
+        // an outage on the user's stream addon.
+        const inferredFailures = (client.addonStatuses || [])
+            .filter(a => a.status !== 'ok')
+            .filter(a => {
+                if (!a.manifest) return true; // unknown capabilities — assume it might serve streams
+                const resources = a.manifest.resources || [];
+                return resources.some(r =>
+                    (typeof r === 'string' && r === 'stream') ||
+                    (r && r.name === 'stream')
+                );
+            })
+            .map(a => {
+                let host;
+                try { host = new URL(a.baseUrl).hostname; } catch { host = a.baseUrl; }
+                return { name: a.manifest?.name || host, host, status: 'error', kind: a.status };
+            });
+
+        // Torznab indexers are fetched through the server (see
+        // lib/discover/torznabClient.js) and appear in this list as one
+        // extra source, so a user with only indexers still gets streams.
+        const useIndexers = hasIndexers();
+
+        if (!addons.length && !useIndexers) {
+            if (current()) {
+                dispatch({ type: 'SHOW_MODAL', modal: { view: 'streams', title, poster, metaId, itemType, ...itemMeta, streams: [], failedAddons: inferredFailures, ...modalExtra } });
+            }
+            return;
+        }
+
+        const addonStatuses = addons.map(a => {
+            let host;
+            try { host = new URL(a.baseUrl).hostname; } catch { host = a.baseUrl; }
+            return { name: a.manifest.name || host, host, status: 'fetching' };
+        });
+
+        const indexerIdx = useIndexers ? addonStatuses.length : -1;
+        if (useIndexers) {
+            // host, not just name: FetchingView labels every progress row
+            // from `host`, so leaving it empty renders a nameless row.
+            const label = indexerLabel();
+            addonStatuses.push({ name: label, host: label, status: 'fetching' });
+        }
+
+        if (current()) {
+            dispatch({ type: 'SHOW_MODAL', modal: { view: 'fetching', title, poster, metaId, itemType, ...itemMeta, addons: [...addonStatuses], ...modalExtra } });
+        }
+
+        // Per-source buckets rather than one shared array: the merge order
+        // has to be deterministic (addons before indexers) so that the
+        // dedup below keeps the addon copy of a shared torrent, which is
+        // the one carrying a file index. Completion order would hand that
+        // to whichever source answered first.
+        const bySource = addonStatuses.map(() => []);
+        const promises = addons.map(async (addon, i) => {
+            try {
+                const streams = await client.fetchStreamFromAddon(addon, type, id, { signal: streamSignal });
+                addonStatuses[i] = { ...addonStatuses[i], status: 'done', count: streams.length };
+                bySource[i] = streams;
+            } catch (e) {
+                addonStatuses[i] = { ...addonStatuses[i], status: 'error' };
+            }
+            if (current()) {
+                dispatch({ type: 'SHOW_MODAL', modal: { view: 'fetching', title, poster, metaId, itemType, ...itemMeta, addons: [...addonStatuses], ...modalExtra } });
+            }
+        });
+
+        if (useIndexers) {
+            promises.push((async () => {
+                try {
+                    const streams = await fetchTorznabStreams(type, id, { signal: streamSignal });
+                    // Relabel: the response carries the indexer's current
+                    // name, which the first search of a freshly added
+                    // indexer is what teaches. Without this the row keeps
+                    // the name the page was loaded with while the results
+                    // under it already carry the new one.
+                    const done = indexerLabel();
+                    addonStatuses[indexerIdx] = { ...addonStatuses[indexerIdx], name: done, host: done, status: 'done', count: streams.length };
+                    bySource[indexerIdx] = streams;
+                } catch (e) {
+                    addonStatuses[indexerIdx] = { ...addonStatuses[indexerIdx], status: 'error' };
+                }
+                if (current()) {
+                    dispatch({ type: 'SHOW_MODAL', modal: { view: 'fetching', title, poster, metaId, itemType, ...itemMeta, addons: [...addonStatuses], ...modalExtra } });
+                }
+            })());
+        }
+
+        await Promise.allSettled(promises);
+        if (!current()) return;
+        // Dedup first (order decides which copy wins), then interleave so
+        // every source is visible near the top rather than whichever one
+        // returned the most results.
+        // ...and what Webtor already holds goes above all of it, marked (see
+        // availabilityClient.js). Awaited, so the order is final when shown.
+        const allStreams = await withCached(interleaveBySource(dedupeStreamsByHash(bySource.flat())));
+        if (!current()) return;
+        // Carry per-addon statuses into the streams view so the modal can
+        // surface "Torrentio failed" instead of degrading silently to the
+        // generic "no streams" empty-state. Combines fetch-time errors
+        // with addons whose manifest was already unreachable when we
+        // started — both are equally meaningful to the user.
+        const failedFromFetch = addonStatuses.filter(s => s.status === 'error');
+        const failedAddons = [...failedFromFetch, ...inferredFailures];
+        dispatch({ type: 'SHOW_MODAL', modal: { view: 'streams', title, poster, metaId, itemType, ...itemMeta, streams: allStreams, addons: [...addonStatuses], failedAddons, ...modalExtra } });
+        window.umami?.track('discover-streams-loaded', { type, id, count: allStreams.length, cached: allStreams.filter(s => s.cached).length, failedAddons: failedAddons.length });
+    }, [client]);
+
+    const cardClick = useCallback(async (item) => {
+        const type = item.type || state.selectedType;
+        const id = item.id;
+        const restoreSeason = modalSeasonRef.current;
+        modalSeasonRef.current = null;
+
+        // Grid items arrive already overlaid via displayItems, but deep-links
+        // (openModalById fallback) don't — apply the cached translation here
+        // so every downstream modal dispatch sees the localized
+        // name/description. On a cold cache (direct link before any grid
+        // batch ran), fetch this one id and patch the open modal in place.
+        if (getCachedLocalized(id)) {
+            item = withLocalized(item);
+        } else {
+            fetchLocalized([{ id, type }]).then(found => {
+                if (!Object.keys(found).length) return;
+                dispatch({ type: 'LOCALIZED_MERGED', localized: found });
+                const l = found[id];
+                const cur = stateRef.current?.modal;
+                if (l && cur && (cur.metaId === id || cur.itemId === id) && !cur.backToEpisodes) {
+                    dispatch({ type: 'SHOW_MODAL', modal: { ...cur, title: l.title || cur.title, description: l.plot || cur.description } });
+                }
+            });
+        }
+
+        // Watchlist conversion telemetry: a click that originates from the
+        // watchlist view is the only signal we have today that "saved → opened
+        // to stream" — without this we cannot answer whether Watchlist drives
+        // any retention. Fired before any async work so a fetch failure still
+        // counts the intent.
+        if (stateRef.current?.watchlistFilterEnabled) {
+            window.umami?.track?.('stream-from-watchlist');
+        }
+
+        if (url.isPopstate.current) {
+            url.replace({ id, season: restoreSeason ?? null, episode: null });
+        } else {
+            url.push({ id, season: null, episode: null });
+        }
+
+        // Build metadata from catalog item; fetchMeta will fill in missing fields.
+        const cardMeta = { year: item.year, releaseInfo: item.releaseInfo, imdbRating: item.imdbRating, description: item.description, genres: item.genres || item.genre };
+
+        // Enrich cardMeta from Stremio meta response (has description, imdbRating, etc.)
+        function enrichFromMeta(meta) {
+            if (!meta) return;
+            if (!cardMeta.description && meta.description) cardMeta.description = meta.description;
+            if (!cardMeta.imdbRating && meta.imdbRating) cardMeta.imdbRating = meta.imdbRating;
+            if (!cardMeta.releaseInfo && meta.releaseInfo) cardMeta.releaseInfo = meta.releaseInfo;
+            if (!cardMeta.year && meta.year) cardMeta.year = meta.year;
+            if (!cardMeta.genres?.length && meta.genres?.length) cardMeta.genres = meta.genres;
+        }
+
+        if (type === 'series') {
+            dispatch({ type: 'SHOW_MODAL', modal: { view: 'loading', title: item.name, poster: item.poster, subtitle: t('discover.loadingEpisodes'), itemType: type, itemId: id, ...cardMeta } });
+            try {
+                const meta = await client.fetchMeta(type, id);
+                enrichFromMeta(meta);
+                if (meta?.videos?.length > 0) {
+                    // Cinemeta's meta.name is the freshest English title, but a
+                    // localized title beats it; re-read the cache at dispatch
+                    // time so the parallel cold-cache fetch above is covered.
+                    // Tab seeded from the URL so a ?tab=reviews deep link lands
+                    // on the reviews tab of the episodes view.
+                    dispatch({ type: 'SHOW_MODAL', modal: {
+                        view: 'episodes', title: localizedTitle(id, meta.name, item.name), poster: meta.poster || item.poster, meta, itemId: id, itemType: type, ...cardMeta, tab: reviewsTab(),
+                        defaultSeason: restoreSeason != null ? Number(restoreSeason) : undefined,
+                    } });
+                } else {
+                    await loadStreams(type, id, { ...item, ...cardMeta });
+                }
+            } catch (e) {
+                await loadStreams(type, id, { ...item, ...cardMeta });
+            }
+        } else {
+            // Fetch meta in parallel with streams to enrich modal with description/rating.
+            const metaPromise = client.fetchMeta(type, id).catch(() => null);
+            const streamsPromise = loadStreams(type, id, { ...item, ...cardMeta });
+            const meta = await metaPromise;
+            await streamsPromise;
+            if (meta) {
+                enrichFromMeta(meta);
+                const cur = stateRef.current?.modal;
+                if (cur && cur.metaId === id.split(':')[0]) {
+                    dispatch({ type: 'SHOW_MODAL', modal: { ...cur, ...cardMeta, title: localizedTitle(id, meta.name, cur.title), poster: meta.poster || cur.poster } });
+                }
+            }
+        }
+    }, [client, state.selectedType, loadStreams]);
+
     const openModalByIdRef = useRef(null); // latest openModalById for popstate handler
     const performSearchRef = useRef(null); // latest performSearch for popstate handler
     const pendingStreamRef = useRef(null); // stream to reload after wizard
@@ -1324,27 +1867,6 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         setRatingTarget({ item, type, currentRating });
     }, [state.selectedType, state.userStatuses]);
 
-    // AI shims for watched / rating. Defined AFTER handleToggleWatched and
-    // handleOpenRating because those const useCallbacks live in the same
-    // function scope and JavaScript's temporal dead zone would otherwise
-    // throw on first render — the upstream declarations are further down
-    // the file.
-    const handleAIToggleWatched = useCallback((aiItem) => {
-        if (!aiItem?.video_id) return;
-        handleToggleWatched({
-            id: aiItem.video_id,
-            type: aiItem.type || 'movie',
-        });
-    }, [handleToggleWatched]);
-
-    const handleAIOpenRating = useCallback((aiItem) => {
-        if (!aiItem?.video_id) return;
-        handleOpenRating({
-            id: aiItem.video_id,
-            type: aiItem.type || 'movie',
-        });
-    }, [handleOpenRating]);
-
     // --- Watchlist ---
     // Cheap prefetch on mount: ids only, for bookmark-badge highlighting on
     // every IMDB card across catalog / search / AI grids. We don't pull the
@@ -1709,20 +2231,6 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
 
     return (
         <div>
-            {/* AI recommendations section — self-contained, hides itself when
-                the feature flag is off (phase === 'disabled'). Rendered above
-                the search bar as a top-of-page spotlight. */}
-            <AISection
-                aiState={state.ai}
-                dispatch={dispatch}
-                onCardClick={handleAICardClick}
-                userStatuses={state.userStatuses}
-                watchlistIds={state.watchlistIds}
-                onToggleWatched={handleAIToggleWatched}
-                onRate={handleAIOpenRating}
-                onToggleWatchlist={handleToggleWatchlist}
-            />
-
             <SearchBar
                 onSearch={performSearch}
                 onExit={exitSearch}

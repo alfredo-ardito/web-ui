@@ -98,53 +98,6 @@ export function overlayLocalized(items, localized) {
     });
 }
 
-// AI recommendations slice. Kept flat inside the main discover state so the
-// existing reducer switch can handle it without restructuring the whole app.
-// See components/ai/AISection.jsx for the UI that reads this slice.
-//
-// phase transitions:
-//   disabled         — feature flag off (404 from /discover/ai/chips)
-//   idle             — not yet loaded
-//   loadingChips     — chips request in flight
-//   chipsReady       — chips visible, awaiting user input
-//   chipsError       — chips load failed
-//   streamingClaude  — request submitted; waiting for Claude (slow phase)
-//   streamingResolve — Claude done; resolver pushing items live
-//   recsReady        — stream finished, all items in
-//   recsError        — stream failed
-//   quotaExceeded    — last call bounced with 402; UI shows upgrade CTA
-export const initialAIState = {
-    phase: 'idle',
-    chips: [],
-    chipsGeneratedAt: 0,
-    currentQuery: '',
-    recommendations: [],
-    // recsExpanded controls whether the grid shows the full set of
-    // recommendations or only the first AI_RECS_INITIAL_VISIBLE entries
-    // gated behind a "Show more" button. Reset on every new submit so each
-    // query starts collapsed again.
-    recsExpanded: false,
-    // streamExpected is set when the resolver phase begins so the UI can
-    // size its loading skeleton. May be larger than the final list because
-    // some items get filtered (already-watched, non-IMDB).
-    streamExpected: 0,
-    // Conversation history for /refine — list of {role, content} pairs,
-    // mirroring the server's rec.Message shape.
-    conversation: [],
-    remainingQuota: null,   // -1 when unknown, null before first load, int otherwise
-    dailyQuota: null,       // per-day cap for the user's tier; null until first load
-    upgradeQuota: null,     // paid tier daily cap; populated only on quota_exceeded for free users (the upgrade hint)
-    quotaResetAt: null,     // unix-seconds timestamp the quota will roll over; populated only on quota_exceeded
-    tier: null,             // 'free' | 'paid' — comes from the server
-    error: null,            // { code, message } from AIError, or null
-};
-
-// AI_RECS_INITIAL_VISIBLE is how many cards the user sees before the
-// "Show more" button. Tuned to two rows of the chessboard layout — enough
-// to make the section feel populated, few enough that the rest stays a
-// deliberate click away.
-export const AI_RECS_INITIAL_VISIBLE = 4;
-
 export const initialState = {
     phase: 'loading', // 'loading' | 'ready' | 'error' | 'no-addons' | 'no-catalogs'
     errorMessage: '',
@@ -211,7 +164,6 @@ export const initialState = {
     // episodes (see CalendarView). Hydrated from prefs in INIT_SUCCESS.
     viewMode: 'grid',
     // AI recommendations slice
-    ai: initialAIState,
 };
 
 export function discoverReducer(state, action) {
@@ -362,129 +314,6 @@ export function discoverReducer(state, action) {
             keys.delete(action.key);
             return { ...state, subscriptionKeys: keys };
         }
-
-        // --- AI recommendations slice ---
-        case 'AI_DISABLED':
-            return { ...state, ai: { ...state.ai, phase: 'disabled' } };
-        case 'AI_LOAD_CHIPS_START':
-            // Clear chips so the streaming append starts from a fresh list —
-            // important for refresh, where stale chips from a previous load
-            // would otherwise blend with the new stream until the first chip
-            // event flips phase.
-            return { ...state, ai: { ...state.ai, phase: 'loadingChips', chips: [], error: null } };
-        case 'AI_LOAD_CHIPS_CHIP':
-            // Per-chip event from the streaming endpoint. Flip phase to
-            // 'chipsReady' on the first chip so the user sees pills appear
-            // one by one instead of staring at the skeleton until done.
-            return { ...state, ai: {
-                ...state.ai,
-                phase: 'chipsReady',
-                chips: [...state.ai.chips, action.chip],
-                error: null,
-            } };
-        case 'AI_LOAD_CHIPS_SUCCESS':
-            return { ...state, ai: {
-                ...state.ai,
-                phase: 'chipsReady',
-                chips: action.chips || state.ai.chips,
-                chipsGeneratedAt: action.generatedAt || 0,
-                tier: action.tier || state.ai.tier,
-                remainingQuota: action.remainingQuota ?? state.ai.remainingQuota,
-                dailyQuota: action.dailyQuota ?? state.ai.dailyQuota,
-                error: null,
-            } };
-        case 'AI_LOAD_CHIPS_ERROR':
-            return { ...state, ai: { ...state.ai, phase: 'chipsError', error: action.error } };
-
-        // --- Streaming recommend / refine ---
-        // AI_STREAM_START: user submitted a query, EventSource just opened.
-        // We clear stale state immediately — both for initial recommend
-        // and for refine. Keeping old cards visible during a refine feels
-        // misleading: the user just clicked "Remix" and is staring at the
-        // PREVIOUS list, which suggests nothing happened. Clearing makes
-        // it obvious that work is in progress.
-        case 'AI_STREAM_START':
-            return { ...state, ai: {
-                ...state.ai,
-                phase: 'streamingClaude',
-                currentQuery: action.displayQuery || action.query,
-                streamExpected: 0,
-                error: null,
-                recommendations: [],
-                recsExpanded: false,
-            } };
-        // AI_STREAM_PHASE: backend transitioned between pipeline stages.
-        // We map the server's phase string onto our local UI phase enum,
-        // and clear the placeholder list when the resolver actually starts.
-        case 'AI_STREAM_PHASE': {
-            const next = action.phase === 'resolving' ? 'streamingResolve' : 'streamingClaude';
-            return { ...state, ai: {
-                ...state.ai,
-                phase: next,
-                streamExpected: action.expected || state.ai.streamExpected,
-                // First time we hit the resolver phase, drop any leftover
-                // recommendations from a previous round (initial recommend
-                // already cleared them, refine kept them — now reset).
-                recommendations: action.phase === 'resolving' ? [] : state.ai.recommendations,
-            } };
-        }
-        // AI_STREAM_ITEM: a single resolved card arrived. Append in order.
-        case 'AI_STREAM_ITEM':
-            return { ...state, ai: {
-                ...state.ai,
-                recommendations: [...state.ai.recommendations, action.item],
-            } };
-        // AI_STREAM_DONE: terminal success. Hydrate quota state and append
-        // a synthetic conversation turn so the next refine can ground on
-        // what we just showed.
-        case 'AI_STREAM_DONE':
-            return { ...state, ai: {
-                ...state.ai,
-                phase: 'recsReady',
-                remainingQuota: action.remainingQuota ?? state.ai.remainingQuota,
-                dailyQuota: action.dailyQuota ?? state.ai.dailyQuota,
-                tier: action.tier || state.ai.tier,
-                streamExpected: 0,
-                conversation: [
-                    ...state.ai.conversation,
-                    { role: 'user', content: action.query },
-                    { role: 'assistant', content: state.ai.recommendations.map(i => i.title).join(', ') },
-                ],
-            } };
-        // AI_STREAM_ERROR: terminal failure. The 402 (quota exceeded) case
-        // is handled by AI_QUOTA_EXCEEDED below; everything else lands here.
-        case 'AI_STREAM_ERROR':
-            return { ...state, ai: {
-                ...state.ai,
-                phase: 'recsError',
-                error: action.error,
-                streamExpected: 0,
-            } };
-        // AI_EXPAND_RECS: user clicked the "Show more" button to reveal
-        // the cards beyond the initial visible window. One-way switch —
-        // there's no "collapse" affordance in the UI.
-        case 'AI_EXPAND_RECS':
-            return { ...state, ai: { ...state.ai, recsExpanded: true } };
-        case 'AI_QUOTA_EXCEEDED':
-            return { ...state, ai: {
-                ...state.ai,
-                phase: 'quotaExceeded',
-                remainingQuota: 0,
-                dailyQuota: action.dailyQuota ?? state.ai.dailyQuota,
-                upgradeQuota: action.upgradeQuota ?? state.ai.upgradeQuota,
-                quotaResetAt: action.quotaResetAt ?? state.ai.quotaResetAt,
-                tier: action.tier || state.ai.tier,
-                error: null,
-            } };
-        case 'AI_RESET':
-            return { ...state, ai: {
-                ...state.ai,
-                phase: state.ai.chips.length > 0 ? 'chipsReady' : 'idle',
-                currentQuery: '',
-                recommendations: [],
-                conversation: [],
-                error: null,
-            } };
 
         default:
             return state;

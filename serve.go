@@ -12,7 +12,6 @@ import (
 	wau "github.com/webtor-io/web-ui/handlers/auth"
 	wdev "github.com/webtor-io/web-ui/handlers/device"
 	"github.com/webtor-io/web-ui/handlers/discover"
-	"github.com/webtor-io/web-ui/handlers/discover_ai"
 	"github.com/webtor-io/web-ui/handlers/discover_watchlist"
 	we "github.com/webtor-io/web-ui/handlers/embed"
 	wee "github.com/webtor-io/web-ui/handlers/embed/example"
@@ -45,7 +44,6 @@ import (
 	"github.com/webtor-io/web-ui/handlers/webdav"
 	jj "github.com/webtor-io/web-ui/jobs"
 	at "github.com/webtor-io/web-ui/services/access_token"
-	ac "github.com/webtor-io/web-ui/services/ai_client"
 	ci "github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/common"
 	si18n "github.com/webtor-io/web-ui/services/i18n"
@@ -55,7 +53,6 @@ import (
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/onboarding"
-	rec "github.com/webtor-io/web-ui/services/recommendations"
 	rss "github.com/webtor-io/web-ui/services/release_subscription"
 	rum "github.com/webtor-io/web-ui/services/request_url_mapper"
 	s3svc "github.com/webtor-io/web-ui/services/s3"
@@ -122,9 +119,7 @@ func configureServe(c *cli.Command) {
 	c.Flags = rum.RegisterFlags(c.Flags)
 	c.Flags = stremios.RegisterClientFlags(c.Flags)
 	c.Flags = torznab.RegisterFlags(c.Flags)
-	c.Flags = ac.RegisterFlags(c.Flags)
 	c.Flags = configureEnricher(c.Flags)
-	c.Flags = configureRecommendations(c.Flags)
 	c.Flags = jj.RegisterFlags(c.Flags)
 	c.Flags = ci.RegisterFlags(c.Flags)
 	c.Flags = turnstile.RegisterFlags(c.Flags)
@@ -161,7 +156,6 @@ func serve(c *cli.Context) error {
 	tm := template.NewManager[*w.Context](re).
 		WithHelper(w.NewHelper(c)).
 		WithHelper(umami.NewHelper(c)).
-		WithHelper(rec.NewHelper(c)).
 		WithHelper(si18n.NewHelper(i18nSvc)).
 		WithHelper(turnstile.NewHelper(c)).
 		WithHelper(stremios.NewHelper())
@@ -358,12 +352,8 @@ func serve(c *cli.Context) error {
 		r.Use(auth.OnlyAuthorized(onlyAuthorizedExempt()...))
 	}
 
-	// Setting shared AI client (nil when no provider API key is configured).
-	// Consumed by both AI recommendations and AI enrichment.
-	aiCl := ac.New(c)
-
 	// Setting Enricher
-	en := makeEnricher(c, cl, pg, sapi, aiCl)
+	en := makeEnricher(c, cl, pg, sapi)
 
 	// Setting UserSubtitle service. Returns nil when the deployment is not
 	// configured with USER_SUBTITLE_S3_BUCKET; jobs and handlers then treat
@@ -524,29 +514,12 @@ func serve(c *cli.Context) error {
 
 	sb := stremios.NewBuilder(c, pg, stremioAddonCl, sapi, requestURLMapper, torznabCl, torznabTitles)
 
-	// Setting AI Recommendations (Discover)
-	//
-	// rec.New returns nil when the feature flag is off or
-	// no provider API key is configured. In that case we skip handler
-	// registration entirely — the routes simply don't exist.
-	//
-	// Built before Discover because the page has to be told: its chips
-	// arrive over an EventSource, which cannot see an HTTP status, so an
-	// unregistered route reaches the browser as a closed connection and is
-	// indistinguishable from a network blip. Left to infer, the section drew
-	// itself and then reported a failure on an instance that simply has no
-	// API key.
-	recSvc := rec.New(c, aiCl, pg, redis, en, en)
-	if recSvc != nil {
-		discover_ai.RegisterHandler(r, recSvc)
-	}
-
 	// Setting Discover. The transcoder's HEVC passthrough answer is read in
 	// the background (services/transcodercaps); a page never waits for it.
 	caps := transcodercaps.New(c)
 	caps.Start()
 	defer caps.Close()
-	discover.RegisterHandler(r, tm, pg, en, sb, recSvc != nil, cacheIndex, caps)
+	discover.RegisterHandler(r, tm, pg, en, sb, cacheIndex, caps)
 
 	// Setting Discover Watchlist
 	discover_watchlist.RegisterHandler(r, pg, en)

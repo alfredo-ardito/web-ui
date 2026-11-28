@@ -39,8 +39,6 @@ breaks consumers.
   "stremio_settings": { ... } | omitted,
   "user_settings": { ... } | omitted,
   "torznab_indexers": [...],
-  "release_subscriptions": [...],
-  "release_subscription_hits": [...],
   "embed_domains": [...],
   "streaming_backends": [...],
   "user_subtitles": [...],
@@ -71,8 +69,6 @@ omitted entirely when the user has never used the feature.
 | `stremio_settings`    | `models.GetUserStremioSettings`                                    |
 | `user_settings`       | `models.GetUserSettings`                                           |
 | `torznab_indexers`    | `models.GetAllUserTorznabIndexers`                                 |
-| `release_subscriptions` | `models.GetUserReleaseSubscriptions`                             |
-| `release_subscription_hits` | `models.ListUserReleaseSubscriptionHits` (joined to the user's subscriptions) |
 | `embed_domains`       | `models.GetUserDomains`                                            |
 | `streaming_backends`  | `models.GetUserStreamingBackends`                                  |
 | `user_subtitles`      | `models.ListAllUserSubtitles`                                      |

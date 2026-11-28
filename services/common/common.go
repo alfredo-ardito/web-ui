@@ -447,8 +447,8 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 		cli.StringFlag{
 			Name: SessionSecretFlag,
 			// No default. This one value is the HMAC key for the session
-			// cookie store, the CSRF token, the Stremio playback JWT, the
-			// unsubscribe JWT. A working default meant an instance that never
+			// cookie store, the CSRF token, the Stremio playback JWT. A working
+			// default meant an instance that never
 			// set it came up healthy, silently, on a key published in this
 			// repository: sessions forgeable for any user.
 			//

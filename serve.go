@@ -641,12 +641,10 @@ func requireSessionSecret(c *cli.Context) error {
 	}
 	return errors.Errorf(
 		"SESSION_SECRET is not set.\n\n" +
-			"It signs session cookies, CSRF tokens, Stremio playback links, " +
-			"unsubscribe links, and (unless S3_SIGNING_SECRET is set separately) " +
-			"every user's S3 secret key. There is deliberately no default: a " +
-			"shared one would make all of those forgeable by anyone.\n\n" +
+			"It signs session cookies, CSRF tokens and Stremio playback links. " +
+			"There is deliberately no default: a shared one would make all " +
+			"of those forgeable by anyone.\n\n" +
 			"Generate one and pass it as SESSION_SECRET, for example:\n" +
 			"    SESSION_SECRET=$(openssl rand -hex 32)\n\n" +
-			"Note that changing it later invalidates every existing session " +
-			"and every issued S3 credential.")
+			"Note that changing it later invalidates every existing session.")
 }

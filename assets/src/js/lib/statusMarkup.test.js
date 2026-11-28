@@ -12,7 +12,6 @@ import { cssRules, findRule, color, hex, over, contrast } from '../test/css.mjs'
 // Read from the stylesheet itself and from the markup the Go tests generate
 // from the real templates (__fixtures__).
 const STYLE = cssRules(new URL('../../styles/style.css', import.meta.url));
-const PLAYER = cssRules(new URL('../../styles/player.css', import.meta.url));
 const W = createRequire(import.meta.url)('../../../../tailwind.config.js').theme.extend.colors.w;
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const PAGE = read('./__fixtures__/transfer-status-page.html');
@@ -37,18 +36,8 @@ const CARD = hex(rule('.tx')['--tx-bg']);
 const STICKY = hex(rule('#torrent-status-sticky .tx')['--tx-bg']);
 const DETAILS = hex(rule('.tx-details').background);
 const VAULT_TABLE = over(over(hex(W.bg), hex(W.card), 0.5), hex(W.surface), 0.5);
-const pbox = (ground) => {
-    const { rgb, a } = color(rule('.tx-pbox').background);
-    return over(ground, rgb, a);
-};
 
-test('the plan box, the hint and the details read at 4.5:1 wherever they are drawn', () => {
-    const playerCard = hex(findRule(PLAYER, '.wt-cap-card.tx-pbox').background);
-    for (const [where, ground] of [['the card', pbox(CARD)], ['the sticky bar', pbox(STICKY)], ['the player\'s card', playerCard]]) {
-        // "7 days free · cancel any time": the honest half of the offer.
-        readable(`the trial note on ${where}`, hex(rule('.tx-pn').color), ground);
-        readable(`the box's line on ${where}`, hex(rule('.tx-ps').color), ground);
-    }
+test('the hint and the details read at 4.5:1 wherever they are drawn', () => {
     for (const [where, ground] of [['the card', CARD], ['the sticky bar', STICKY]]) {
         readable(`the hint on ${where}`, hex(rule('.tx-hint').color), ground);
     }

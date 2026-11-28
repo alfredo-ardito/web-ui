@@ -738,9 +738,6 @@ video::cue {
 }
 /* A control now: over the controls (20), under the catch-up pill (40), the
    offer card (41) and the resume prompt (50). */
-.wt-buffering--cap {
-    z-index: 35;
-}
 /* Dark in every state, whatever the frame behind it (owner, 2026-09-26: on a
    white frame the lock's pink hover fill turned the pill into a light-pink
    blob with the white "Buffering" gone: 1.02:1). On a pure white frame now:
@@ -794,32 +791,7 @@ button.wt-buffering-pill:focus-visible {
     height: 14px;
     animation: wt-spin 1s linear infinite;
 }
-.wt-buffering-sep {
-    flex: none;
-    width: 1px;
-    height: 14px;
-    background: rgba(255, 255, 255, 0.2);
-}
 /* The plan's colour: the cap is the pink of the status's chain. */
-.wt-buffering-cap {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: #fd79a8;
-    font-weight: 600;
-}
-.wt-buffering-cap svg {
-    flex: none;
-    width: 13px;
-    height: 13px;
-}
-.wt-buffering-chev {
-    flex: none;
-    width: 12px;
-    height: 12px;
-    margin-left: -3px;
-    color: #fd79a8;
-}
 /* Fullscreen with a mouse: the same pill, larger. */
 @media (pointer: fine) {
     .wt-player--fullscreen .wt-buffering-pill {
@@ -831,14 +803,6 @@ button.wt-buffering-pill:focus-visible {
     .wt-player--fullscreen .wt-buffering-spin {
         width: 16px;
         height: 16px;
-    }
-    .wt-player--fullscreen .wt-buffering-cap svg {
-        width: 15px;
-        height: 15px;
-    }
-    .wt-player--fullscreen .wt-buffering-chev {
-        width: 14px;
-        height: 14px;
     }
 }
 /* Touch: the lock is a real target, 44 px, the words alone 36 -- a phone
@@ -863,84 +827,12 @@ button.wt-buffering-pill:focus-visible {
    is the card's size container: .tx-pbox's own @container rules
    (style.css) lay the box out by the screen's width -- below 670 px the
    compact box, the text over a full-width 44 px button. */
-.wt-cap-dialog {
-    container-type: inline-size;
-}
 /* The stream box as the status draws it, on the card's own ground. Over
    DaisyUI's .modal-box (layered: these win). */
-.wt-cap-card.tx-pbox {
-    position: relative;
-    width: min(640px, calc(100% - 32px));
-    max-width: none;
-    max-height: calc(100% - 32px);
-    overflow-y: auto;
-    box-sizing: border-box;
-    padding: 16px 48px 16px 16px;
-    border: 1px solid rgba(232, 67, 147, 0.32);
-    border-radius: 16px;
-    background: #0c111e;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
-    text-align: left;
-    outline: none;
-}
-.wt-cap-card-text {
-    min-width: 0;
-}
 /* Wraps rather than runs out of the card in a long language. */
-.wt-cap-card .tx-sbtn {
-    justify-content: center;
-    white-space: normal;
-    text-align: center;
-}
-.wt-cap-card-x {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: #94a3b8;
-    cursor: pointer;
-}
-.wt-cap-card-x:hover {
-    color: #f1f5f9;
-    background: rgba(255, 255, 255, 0.06);
-}
-.wt-cap-card-x:focus-visible,
-.wt-cap-card .tx-sbtn:focus-visible {
-    outline: 2px solid #fd79a8;
-    outline-offset: 2px;
-}
-.wt-cap-card-x svg {
-    width: 16px;
-    height: 16px;
-}
-@media (pointer: coarse) {
-    .wt-cap-card-x {
-        top: 2px;
-        right: 2px;
-        width: 44px;
-        height: 44px;
-    }
-}
 /* Narrow: the button full width, under the close button's column as well
    (the text keeps clear of the close button; the button, below it, need
    not). */
-@container (max-width: 669px) {
-    .wt-cap-card.tx-pbox {
-        padding: 14px 48px 14px 14px;
-    }
-    .wt-cap-card .tx-pr {
-        width: calc(100% + 34px);
-        margin-right: -34px;
-    }
-}
 @media (prefers-reduced-motion: reduce) {
     .wt-buffering-spin {
         animation: none;

@@ -1,6 +1,6 @@
 // The transfer status block on the resource page: the chain "swarm ▸ cache ▸
 // you" while something moves (only who takes part), the old badge while
-// nothing does, the piece bar, the hint or the plan box (partials/resource/
+// nothing does, the piece bar, the hint (partials/resource/
 // status.html, docs/transfer_status.html). The server builds the whole view,
 // already localized (services/statusview), and sends it on every status
 // stream message; this module moves it into the block. Which of the chain
@@ -13,8 +13,7 @@
 // animations restarted every second, a click on its link landed on a node
 // that was gone, focus dropped. Here the line, the label and the arrowhead of
 // a segment are the same elements for the life of the page, so the one sweep
-// per segment runs on; the plan box's button is the same <a>, so a click in
-// the middle of an update still lands. The piece bar's cells are made once
+// per segment runs on; The piece bar's cells are made once
 // (the first bar) and then only restyled.
 //
 // What only the page knows is its player. The server cannot tell a stream
@@ -26,26 +25,14 @@
 // without a button, or nothing for a file under the cap with room to spare;
 // no player -> the download box, if a download was pressed on this page.
 //
-// THE BOX STAYS (owner, 2026-09-27: "the rest of the page keeps jumping up
-// and down"). What present() picks is this second's; what the block draws of
-// the plan box is keepBox()'s: once a box has been up on this page view it
-// stays -- through the cap's end, a pause, the viewer leaving, the download
-// ending, the variant rules -- with the last words it had, until the viewer
-// closes it (its ×, 24 h in this browser) or the offer turns false (no
-// seeders, Vault failing). One offer at a time is keepBox's too: another
-// offer on screen keeps a box from coming up and takes an up one's button
-// down in place, never the box.
 // The player is also what keeps the viewer on the chain between two HLS
 // segments, where the proxy honestly counts no request of theirs open: the
 // server sends the view with them still there next to its own, and
 // playing() picks it while the player streams.
 
-import { impressionKey } from './impression';
 import { attr, hide, text } from './inPlace';
 import { applyBadge, bindBadge } from './statusBadge';
 import { safeHref } from './safeHref';
-// The fixed navbar over the page: what sits under it is not on screen.
-import { NAVBAR_H } from './stickyStatus';
 
 const HAVE_POPOVER_API = (el) => !!el && typeof el.showPopover === 'function';
 
@@ -95,7 +82,7 @@ export { safeHref };
 // Another offer on screen is not present()'s to weigh: keepBox's (one offer
 // at a time, below).
 export function present(view, env = {}) {
-    const out = { key: view.key, ctx: '', hint: view.hint || '', hintTone: '', box: null, viewerTone: '', vault: !!view.vault };
+    const out = { key: view.key, ctx: '', hint: view.hint || '', hintTone: '', viewerTone: '', vault: !!view.vault };
     const plan = view.plan;
     if (!plan) return out;
     const player = env.player || 'none';
@@ -140,102 +127,11 @@ export function present(view, env = {}) {
     // no download pressed here (ownTransfer false) -- sells no download: the
     // pink link says the cap, nothing stands under the bar.
     if (!stream && env.ownTransfer === false) return { ...out, key, ctx, hint: '' };
-    const box = variant.box;
-    // The cap has not held long enough for the box yet (the server sends
-    // the variants only once it has, statusview.PlanBoxAfter): the pink link
-    // says the cap, nothing is sold, and no line stands in for the box --
-    // the block grows once, by the box, not by a line and then the box.
-    if (!box && !variant.hint) return { ...out, key, ctx, hint: '' };
-    if (box && safeHref(box.cta && box.cta.url)) {
-        return { ...out, key, ctx, hint: '', box: { ...box, sub: stall || box.sub || '', cta: { ...box.cta } } };
-    }
-    // No button -- nothing faster on sale: the cap is still said, as the
-    // line under the bar.
-    let hint = stall || variant.hint || '';
-    if (!hint && box) hint = stream ? box.sub || box.title : box.title;
-    return { ...out, key, ctx, hint: hint || '', hintTone: 'plan' };
-}
-
-// playerLabel is what the page's player says on its buffering label
-// (lib/player/BufferingLabel.jsx; carried there by lib/playerLabel.js): null
-// -- the plain "Buffering" -- or the lock with the viewer's cap and the card
-// behind it. The lock says "this wait is the plan's cap", and every wait the
-// player shows its label for -- the film stalling, a seek, the next file
-// starting -- comes through the limiter that holds the viewer (owner,
-// 2026-09-26: "after a seek at the cap the pill says just Buffering, but the
-// seek wait is limited by the plan too"). So it is the server's verdict and
-// not the player's stall: the label stands whenever the view says the viewer
-// is held at the plan's cap (view.plan, the pink fact) and the card's data
-// came with it -- the stream box (the server sends the variants only once
-// the cap has held long enough for the box, statusview.PlanBoxAfter, and
-// only with something faster on sale) and the player's own link -- and the
-// player decides when to draw it (lib/player/buffering-label.js capLock).
-// Taken back where nothing is to be sold at all: inside the free grace window
-// by movie time (the window is not the cap), and while another offer is on
-// screen or on its way (the grace popup: one offer at a time). present()'s
-// rules for the block's own box and line -- the player's verdict, the file
-// against the cap, an answered offer -- are the block's, not the label's.
-// A swarm or network stall has no plan, and a cap that has not held long
-// enough for the box has no card: the plain label either way. The card is
-// that very box -- its words, the player's own "…and this file needs N" --
-// with the link of the player's own surface (plan.player.url, built by the
-// server: /trial?from=player-label).
-export function playerLabel(view, env = {}) {
-    const plan = view && view.plan;
-    const own = plan && plan.player;
-    if (!own || !own.rate) return null;
-    const url = safeHref(own.url);
-    const box = plan.stream && plan.stream.box;
-    if (!url || !box) return null;
-    if (env.inGrace || env.upsellElsewhere) return null;
-    const cta = box.cta || {};
-    return {
-        rate: own.rate,
-        title: box.title || '',
-        sub: env.stallSub || box.sub || '',
-        cta: { label: cta.label || '', note: cta.note || '', url },
-        // The status box's props, for the card's own events: the stream box
-        // at a wait, whatever the block itself shows right now. `source`: the
-        // status raised this lock -- the player raises the same one by
-        // itself once the viewer has answered the grace popup
-        // ('grace-answer', lib/player/buffering-label.js answerLabel).
-        props: { ctx: 'stream', location: 'player', auth: view.auth || '', state: 'stream_stall', tier: view.tier || '', target: cta.target || '', source: 'status' },
-    };
-}
-
-// playerCause is the status's word that a wait of the page's player is NOT
-// the plan's cap: the key of the cause the view names instead, or '' where it
-// names none. Published next to the label (lib/playerLabel.js), for the lock
-// the player draws by itself once the viewer has answered its grace popup
-// (lib/player/buffering-label.js capLock): the answer says the rest of the
-// film is at the cap before the status can, but a null label cannot tell
-// "the status has not spoken yet" (the 8-15 s the owner saw, 2026-09-27)
-// from "the status has ruled this wait is someone else's" -- and there
-// statusview refuses to sell on purpose (key: a few seeders slower than the
-// cap, "selling one there quotes a wait it cannot keep"). The causes:
-//   swarm          a few seeders (or none, and peers) slower than the cap --
-//                  a plan would not help
-//   noseed         no seeders
-//   missing        the viewer waits on a piece nobody connected has
-//   missing_idle   nothing moves, and pieces nobody has are why
-//   vault_missing  the same while Vault fetches the torrent
-//   stalled        a request of the viewer's open 5 s without a byte: the
-//                  limiter never does that -- thp throttles only the
-//                  viewer's own responses (External), and a bucket lets the
-//                  cap through; content-transcoder's source reads are
-//                  internal and uncapped, so a session seek's playlist held
-//                  while FFmpeg makes its first segment is the transcoder's
-//                  or the swarm's wait, not the plan's
-//   checking       the seeder checks the torrent (outranks the cap in key())
-// Not a cause: the cap itself (view.plan, box or not), the viewer's bytes
-// flowing with no verdict on what binds them (active, cached_flow -- right
-// after the answer that is exactly the gap before thp's verdict), no viewer
-// on the chain, a gap in the data, no view.
-const OTHER_CAUSES = new Set(['swarm', 'noseed', 'missing', 'missing_idle', 'vault_missing', 'stalled', 'checking']);
-
-export function playerCause(view) {
-    const k = view && view.key;
-    return OTHER_CAUSES.has(k) ? k : '';
+    // The cap is said as the line under the bar: the stream's own line (with
+    // what the file needs) or the download's.
+    const hint = stall || variant.hint || '';
+    if (!hint) return { ...out, key, ctx, hint: '' };
+    return { ...out, key, ctx, hint, hintTone: 'plan' };
 }
 
 // playing is a view as the page shows it while its own player plays (the
@@ -275,171 +171,6 @@ export function forPhase(view, phase) {
     };
 }
 
-// Another offer is on screen (data-upsell-surface: the grace popup over the
-// player, the cap modal, the download nudge). A surface that is closed sits
-// under `.hidden` / [hidden] (the grace popup toggles the class; a closed
-// progress log gets it) or in a closed <dialog>.
-export function upsellElsewhere(doc = document) {
-    for (const el of doc.querySelectorAll('[data-upsell-surface]')) {
-        if (el.closest('[hidden], .hidden')) continue;
-        const dialog = el.closest('dialog');
-        if (dialog && !dialog.open) continue;
-        if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) continue;
-        return true;
-    }
-    return false;
-}
-
-// ---- the plan box stays (owner, 2026-09-27) ----
-//
-// The ~80px box came after 8 s of a steady cap and went 10 s after it, on a
-// pause, a stall, the viewer leaving, a variant rule -- and every time
-// everything under the card moved. Now a box that has been up on this page
-// view stays until the viewer closes it; the server's timing is unchanged
-// (the box due after 8 s at the cap -- a short burst still brings none), only
-// its going is the page's. Its words are the last it was sent with, and while
-// the server sends a box the words follow it in place (the ETA, download or
-// stream). The page view: a reload starts over; so does picking another file,
-// whose stream prices another file (app/resource/status.js, at the swap: the
-// memory reset, the box down, and no box from the old stream's word until
-// the new one speaks -- taken, it would put the old file's box back here as a
-// fresh one).
-// The status token's renewal re-renders the block and keeps it (the memory
-// lives on the container).
-
-// BOX_GOES: the states whose offer would be false, where an up box goes --
-// no seeders (the red badge: nothing comes faster from a swarm that is not
-// there) and Vault failing the torrent.
-export const BOX_GOES = new Set(['noseed', 'vault_failed']);
-
-// BOX_QUIET_HINTS: the states whose hint is not drawn above an up box -- they
-// name no cause, only that nobody downloads it now (paused) or that the data
-// has a gap (status_unknown), and they flip with the player's buffer bursts.
-export const BOX_QUIET_HINTS = new Set(['paused', 'status_unknown']);
-
-// The viewer's × on the box: none again in this browser for DISMISS_MS, on
-// any torrent (the same key for all). A timestamp in localStorage, like the
-// promo banner's (lib/promoBanner.js); no server state. The pink "cap" on the
-// chain, the grace popup and the player's lock are not the box: they stay.
-export const DISMISS_KEY = 'status-plan-box-dismissed';
-export const DISMISS_MS = 24 * 60 * 60 * 1000;
-
-// storage is the window's localStorage, or null where reading it throws (a
-// sandboxed frame, storage blocked).
-function storage(win) {
-    try {
-        return (win && win.localStorage) || null;
-    } catch (e) {
-        return null;
-    }
-}
-
-// dismissedAt is when the box was last closed in this browser, 0 for never
-// (or unreadable).
-export function dismissedAt(win = window) {
-    try {
-        const s = storage(win);
-        const n = Number(s ? s.getItem(DISMISS_KEY) : 0);
-        return Number.isFinite(n) && n > 0 ? n : 0;
-    } catch (e) {
-        return 0;
-    }
-}
-
-// boxDismissed: the viewer closed a plan box in this browser less than
-// DISMISS_MS ago -- the stored close, or this page's own where storage keeps
-// nothing (mem.dismissedAt). A close stamped in the future (a clock set
-// back) does not count.
-export function boxDismissed(mem, now, win = window) {
-    const at = Math.max((mem && mem.dismissedAt) || 0, dismissedAt(win));
-    const age = now - at;
-    return at > 0 && age >= 0 && age < DISMISS_MS;
-}
-
-// dismissBox records the viewer's close at now: the box goes from this page
-// view (mem) and none comes up in this browser for DISMISS_MS.
-export function dismissBox(mem, now, win = window) {
-    mem.box = null;
-    mem.dismissedAt = now;
-    try {
-        const s = storage(win);
-        if (s) s.setItem(DISMISS_KEY, String(now));
-    } catch (e) {
-        /* this page remembers it (mem) */
-    }
-}
-
-// newBoxMemory is a page view's memory of its plan box: the box last drawn
-// ({ box, key, ctx, auth, tier } -- its words, and the state, context and
-// viewer it was drawn for: its props), and this page's own close.
-export function newBoxMemory() {
-    return { box: null, dismissedAt: 0 };
-}
-
-// keepBox is what the block draws of the plan box, given what present()
-// picked now (pres, for view) and what this page view has drawn before (mem,
-// updated here):
-//   dismissed  the viewer closed a box in this browser within DISMISS_MS
-//              (boxDismissed): none comes up
-//   elsewhere  another offer is on screen (the grace popup, the cap modal,
-//              the download nudge), or the grace popup is on its way
-//              (playerActivity graceOfferDue) -- one offer at a time: a box
-//              does not come up then (and no line stands in for it -- it
-//              would turn into the box a moment later, the block growing
-//              twice), and an up box stays with its button and trial note
-//              down in place (`quiet`: hidden by visibility, so the box keeps
-//              its height; no href, so no impression and no click)
-// An up box stays whatever this second says, with the last words it had --
-// and in place of any line of the plan's (the fact, the cap): the box is the
-// plan's line, and a line above it would move it. A hint of another cause
-// (the view has no plan) stands above it as it would without it -- except
-// the ones that only say the viewer's side went quiet (BOX_QUIET_HINTS): they
-// came and went with every burst of the player's buffer, moving the page
-// under a box that stayed put (Chrome check 2026-09-27). It goes
-// only where the offer turns false (BOX_GOES), or at the viewer's close (not
-// here: dismissBox). The returned boxKey and boxCtx are the drawn box's state
-// and context -- its props, which the block's current key may have left:
-// those it came up with, while its words follow the server's box. One
-// appearance is one impression (createCtaWatch counts per set of props) and
-// its clicks carry the same state (2026-10-03: ~6% of the shown events were
-// an up box counted again as the state moved on, tier_dl -> cached_tier).
-export function keepBox(mem, pres, view, { dismissed = false, elsewhere = false } = {}) {
-    if (BOX_GOES.has(view && view.key)) {
-        mem.box = null;
-        return { ...pres, box: null };
-    }
-    const fresh = pres.box ? { box: pres.box, key: pres.key, ctx: pres.ctx, auth: (view && view.auth) || '', tier: (view && view.tier) || '' } : null;
-    if (mem.box) {
-        if (fresh) mem.box = { ...fresh, key: mem.box.key, ctx: mem.box.ctx };
-        const plan = !!(view && view.plan) || BOX_QUIET_HINTS.has(view && view.key);
-        return {
-            ...pres,
-            box: mem.box.box,
-            boxKey: mem.box.key,
-            boxCtx: mem.box.ctx,
-            quiet: !!elsewhere,
-            hint: plan ? '' : pres.hint,
-            hintTone: plan ? '' : pres.hintTone,
-        };
-    }
-    if (!fresh) return pres;
-    if (dismissed || elsewhere) return { ...pres, box: null, hint: '', hintTone: '' };
-    mem.box = fresh;
-    return { ...pres, boxKey: fresh.key, boxCtx: fresh.ctx, quiet: false };
-}
-
-// applyKeptBox writes the box a page view keeps into a bound block that has
-// had no message yet: the status token's renewal renders the block afresh
-// -- with no box, the page render does not know the viewer -- and the box
-// that was up must not go for the second before the first message.
-export function applyKeptBox(refs, mem, location) {
-    const k = mem && mem.box;
-    if (!k) return;
-    const pres = { key: k.key, ctx: k.ctx, box: k.box, boxKey: k.key, boxCtx: k.ctx, quiet: false };
-    for (const b of refs.boxes) applyBox(b, pres, k, location);
-    hide(refs.detailsPlan, false);
-}
-
 // ---- writing into the DOM, only what changed (lib/inPlace.js) ----
 
 // bindBlock finds the block's slots once. Cached on the element: a block is
@@ -474,19 +205,7 @@ export function bindBlock(block) {
         hintText: one('[data-tx-htext]'),
         // Only where Vault is configured (the server leaves it out).
         vault: one('[data-tx-vault]'),
-        // Two: under the bar, and at the foot of the details.
-        boxes: all('[data-tx-pbox]').map((el) => ({
-            el,
-            title: el.querySelector('[data-tx-pt]'),
-            sub: el.querySelector('[data-tx-ps]'),
-            cta: el.querySelector('[data-tx-cta]'),
-            label: el.querySelector('[data-tx-cta-label]'),
-            note: el.querySelector('[data-tx-pn]'),
-            // The viewer's ×, the page's wiring (app/resource/status.js).
-            close: el.querySelector('[data-tx-pclose]'),
-        })),
         details: one('[data-tx-details]'),
-        detailsPlan: one('[data-tx-dplan]'),
         rows: all('[data-tx-row]').map((el) => ({
             el,
             label: el.querySelector('[data-tx-rlabel]'),
@@ -497,38 +216,6 @@ export function bindBlock(block) {
     };
     block._tx = refs;
     return refs;
-}
-
-function applyBox(b, pres, view, location) {
-    const box = pres.box;
-    hide(b.el, !box);
-    if (!box) return;
-    const cta = box.cta || {};
-    // Another offer on screen: the button and its note down in place
-    // (style.css: visibility, the box keeps its height), and no href -- no
-    // click, no impression (createCtaWatch counts only a button with one).
-    const quiet = !!pres.quiet;
-    attr(b.el, 'data-quiet', quiet);
-    text(b.title, box.title || '');
-    text(b.sub, box.sub || '');
-    text(b.label, cta.label || '');
-    text(b.note, cta.note || '');
-    attr(b.cta, 'href', quiet ? null : safeHref(cta.url) || null);
-    // The click is Umami's own (data-umami-event on the <a>, and on the ×
-    // its dismiss); the impression (createCtaWatch) reads the same props. A
-    // box kept up past its state says the state it was drawn in (keepBox
-    // boxKey/boxCtx).
-    const props = {
-        ctx: pres.boxCtx || pres.ctx,
-        location,
-        auth: view.auth || '',
-        state: pres.boxKey || pres.key,
-        tier: view.tier || '',
-        target: cta.target || '',
-    };
-    for (const el of [b.cta, b.close]) {
-        for (const k of PROPS) attr(el, `data-umami-event-${k}`, props[k]);
-    }
 }
 
 // applyView writes a view, as present() refined it, into a bound block.
@@ -580,8 +267,6 @@ export function applyView(refs, view, pres, location) {
     hide(refs.hint, !pres.hint);
     attr(refs.hint, 'data-tone', pres.hintTone || '');
     hide(refs.vault, !pres.vault);
-    for (const b of refs.boxes) applyBox(b, pres, view, location);
-    hide(refs.detailsPlan, !pres.box);
     const rows = (view.details && view.details.rows) || [];
     rows.forEach((row, i) => {
         const r = refs.rows[i];
@@ -888,88 +573,5 @@ export function initDetails(refs, win = window, { topInset = 0 } = {}) {
         doc.removeEventListener('pointerdown', onDown, true);
         doc.removeEventListener('keydown', onKey);
         closed();
-    };
-}
-
-// ---- the plan box's impression ----
-
-export const IMPRESSION = 'donate-status-bar-shown';
-export const DWELL_MS = 1000;
-const PROPS = ['ctx', 'location', 'auth', 'state', 'tier', 'target'];
-
-// The props the click carries (data-umami-event-*), for the impression.
-export function ctaProps(a) {
-    const props = {};
-    for (const k of PROPS) props[k] = a.getAttribute(`data-umami-event-${k}`) || '';
-    return props;
-}
-
-// Per page load, and on window, not in this module: a module imported by two
-// entries is two copies with two registries (CLAUDE.md, shared JS state).
-function pageRegistry() {
-    if (typeof window === 'undefined') return new Set();
-    if (!window._txImpressions) window._txImpressions = new Set();
-    return window._txImpressions;
-}
-
-// createCtaWatch counts an impression of a plan box's button once it has been
-// at least half on screen for a second (a box that flashes by, or sits under
-// the fold or under the fixed navbar -- rootMargin -- was not seen), once
-// per page per set of props -- the same button for another state or in the
-// sticky bar is another impression. The click has its own event
-// (data-umami-event="donate-status-bar").
-export function createCtaWatch({
-    umami, IO = globalThis.IntersectionObserver, dwellMs = DWELL_MS, registry = pageRegistry(),
-    rootMargin = `-${NAVBAR_H}px 0px 0px 0px`,
-} = {}) {
-    const watched = new Map(); // <a> -> { visible, timer }
-    const shown = (a) => !a.closest('[hidden]') && a.hasAttribute('href');
-    const fire = (a) => {
-        const props = ctaProps(a);
-        const key = impressionKey(IMPRESSION, props);
-        if (registry.has(key)) return;
-        registry.add(key);
-        const u = umami || (typeof window !== 'undefined' ? window.umami : null);
-        if (u && typeof u.track === 'function') u.track(IMPRESSION, props);
-    };
-    const arm = (a) => {
-        const st = watched.get(a);
-        if (!st || !st.visible || st.timer || !shown(a)) return;
-        if (registry.has(impressionKey(IMPRESSION, ctaProps(a)))) return;
-        st.timer = setTimeout(() => {
-            st.timer = null;
-            if (st.visible && shown(a)) fire(a);
-        }, dwellMs);
-    };
-    const io = typeof IO === 'function'
-        ? new IO((entries) => {
-            for (const e of entries) {
-                const st = watched.get(e.target);
-                if (!st) continue;
-                st.visible = e.isIntersecting && e.intersectionRatio >= 0.5;
-                if (!st.visible && st.timer) {
-                    clearTimeout(st.timer);
-                    st.timer = null;
-                }
-                arm(e.target);
-            }
-        }, { threshold: [0, 0.5, 1], rootMargin })
-        : null;
-    return {
-        watch(a) {
-            if (!a || watched.has(a)) return;
-            watched.set(a, { visible: false, timer: null });
-            if (io) io.observe(a);
-        },
-        // After an update: a button on screen whose props changed (another
-        // state, another variant) starts its own second.
-        refresh() {
-            for (const a of watched.keys()) arm(a);
-        },
-        stop() {
-            if (io) io.disconnect();
-            for (const st of watched.values()) if (st.timer) clearTimeout(st.timer);
-            watched.clear();
-        },
     };
 }

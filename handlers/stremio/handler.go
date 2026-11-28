@@ -21,8 +21,6 @@ import (
 	sv "github.com/webtor-io/web-ui/services/common"
 	lr "github.com/webtor-io/web-ui/services/link_resolver"
 	co "github.com/webtor-io/web-ui/services/link_resolver/common"
-	"github.com/webtor-io/web-ui/services/metrics"
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/stremio"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -36,9 +34,7 @@ type Handler struct {
 	// res is lr as the resolve handler sees it — narrowed so the paywall
 	// branch is testable without a database behind it. The stream handler
 	// keeps the concrete type the stream builder takes.
-	res    resolver
-	offers promoSource
-	clips  *paywallClips
+	res resolver
 }
 
 // resolver is what /resolve needs from the LinkResolver.
@@ -48,12 +44,7 @@ type resolver interface {
 	PickPrimaryFileIdx(ctx context.Context, apiClaims *api.Claims, hash string) (int, error)
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *stremio.Builder, pg *cs.PG, lr *lr.LinkResolver, offers *offer.Service) error {
-	clips, err := loadPaywallClips(paywallDir, c.String(sv.DomainFlag))
-	if err != nil {
-		return err
-	}
-	log.WithField("langs", strings.Join(clips.Langs(), ",")).Info("stremio paywall clips loaded")
+func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *stremio.Builder, pg *cs.PG, lr *lr.LinkResolver) error {
 	h := &Handler{
 		at:     at,
 		b:      b,
@@ -61,8 +52,6 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, at *at.AccessToken, b *strem
 		lr:     lr,
 		res:    lr,
 		secret: c.String(sv.SessionSecretFlag),
-		offers: offers,
-		clips:  clips,
 	}
 
 	gr := r.Group("/stremio")
@@ -295,7 +284,10 @@ func (s *Handler) resolve(c *gin.Context) {
 	if errors.Is(err, lr.ErrPlanRequired) {
 		// Step 6: Webtor would have to serve this, and the tier does not
 		// include that.
-		s.paywall(c, user, hash, fileIdx)
+		log.WithField("hash", hash).
+			WithField("file_idx", fileIdx).
+			Warn("plan required to resolve")
+		c.AbortWithStatus(http.StatusNotFound)
 		return
 	}
 	if errors.Is(err, api.ErrPrivateMagnet) {
@@ -339,35 +331,4 @@ func (s *Handler) resolve(c *gin.Context) {
 
 	// Step 8: Redirect to destination URL
 	c.Redirect(http.StatusFound, linkResult.URL)
-}
-
-// paywall answers a free viewer's click on a stream only Webtor can serve.
-// With something on sale it redirects to the paywall clip, which the player
-// plays like any other stream: Stremio shows the video instead of an error.
-// HEAD — Stremio's probe before auto-playing the next episode — gets the
-// same redirect, so binge lands on the clip too rather than on the
-// source-selection screen. Without an offer or a clip it is the 404 the
-// addon has always answered.
-func (s *Handler) paywall(c *gin.Context, user *auth.User, hash string, fileIdx int) {
-	var o *offer.Offer
-	if s.offers != nil {
-		o = s.offers.Promo()
-	}
-	target, lang, ok := s.clips.pick(o, web.GetUserSettings(c).GetLang())
-	if !ok {
-		log.WithField("hash", hash).
-			WithField("file_idx", fileIdx).
-			Warn("no URL generated for resolve")
-		c.AbortWithStatus(http.StatusNotFound)
-		return
-	}
-	log.WithFields(log.Fields{
-		"hash":      hash,
-		"file_idx":  fileIdx,
-		"lang":      lang,
-		"user_hash": auth.LogHash(user.ID),
-		"method":    c.Request.Method,
-	}).Info("stremio paywall video")
-	metrics.StremioPaywallVideo(lang, c.Request.Method)
-	c.Redirect(http.StatusFound, target)
 }

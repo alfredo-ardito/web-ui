@@ -13,12 +13,7 @@
 {{ $timeout := eq .Data.Reason "timeout" }}
 {{ $refused := eq .Data.Reason "refused" }}
 {{ $own := and $refused .Data.Own }}
-{{/* A dead swarm is not a speed problem, so a faster plan is not the pitch —
-     Vault is: it keeps the torrent and fetches it when a seeder returns. Sold
-     only when the promo plan includes Vault; no catalog, no pitch. */}}
-{{ $offer := promoOffer }}
-{{ $pitch := and $isFree (not $slow) (not $timeout) (not $refused) $offer }}
-{{ if $pitch }}{{ $pitch = $offer.HasVault }}{{ end }}
+{{ $pitch := false }}
 {{ $body := or $slow $timeout $refused $pitch (not $isFree) }}
 <div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
     <div class="flex items-start gap-3 flex-wrap">
@@ -35,19 +30,6 @@
                 {{- else }}{{ t $.Lang "action.noPeers.title" }}{{ end -}}
             </h3>
         </div>
-        {{- if $pitch }}
-        <div class="flex flex-col items-center gap-1 shrink-0">
-            <a class="btn btn-sm btn-soft" data-umami-event="donate-no-peers" data-umami-event-tier="{{ .Data.TierName }}" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-target="{{ if $offer.TrialDays }}trial{{ else if $offer.URL }}checkout{{ else }}donate{{ end }}" href="{{ or (trialURL $.Lang "no-peers" $offer) $offer.URL (langPath $.Lang "/donate") }}" target="_blank" rel="noopener">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4">
-                    <path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>
-                </svg>
-                {{ t $.Lang "offer.saveToVault" }}
-            </a>
-            {{- if $offer.TrialDays }}
-            <span class="text-[11px] text-w-sub leading-tight text-center">{{ tn $.Lang "offer.trialNote" $offer.TrialDays }}</span>
-            {{- end }}
-        </div>
-        {{- end }}
     </div>
 
     {{- if $body }}

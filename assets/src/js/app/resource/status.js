@@ -1,11 +1,9 @@
 import av from '../../lib/av';
 import {
-    applyKeptBox, applyView, bindBlock, boxDismissed, createCtaWatch, dismissBox, initDetails, keepBox, mirrorBlock, newBoxMemory,
-    paintBar, playerCause, playerLabel, playing, forPhase, present, upsellElsewhere,
+    applyView, bindBlock, initDetails, mirrorBlock, paintBar, forPhase, present,
 } from '../../lib/transferStatus';
 import { attr, hide, text } from '../../lib/inPlace';
 import { createPlayerActivity } from '../../lib/playerActivity';
-import { publishPlayerLabel } from '../../lib/playerLabel';
 import { applyBadge } from '../../lib/statusBadge';
 import { debugQuery } from '../../lib/statusDebug';
 import { watchStatusStream } from '../../lib/statusStream';
@@ -68,16 +66,7 @@ av(async function() {
     if (!resourceId || !card) return;
     container._statusGone = false;
 
-    // The plan box this page view has drawn, and the viewer's close of it
-    // (lib/transferStatus.js keepBox): on the container, which the status
-    // token's renewal keeps while it swaps the block and runs this again --
-    // a box that is up stays up through it. A reload is a new container.
-    const mem = container._txBox || (container._txBox = newBoxMemory());
     const blocks = [{ refs: bindBlock(card), location: 'card' }];
-    // The fresh block of a renewal has no box yet (the page renders none: the
-    // viewer is not known then) -- the kept one goes in before the copy is
-    // made and before the first message, so the block never loses it.
-    applyKeptBox(blocks[0].refs, mem, 'card');
     const mirrorHost = document.querySelector(`[data-status-mirror-for="${resourceId}"]`);
     if (mirrorHost) blocks.push({ refs: bindBlock(mirrorBlock(card, mirrorHost)), location: 'sticky' });
     // The copy's Vault link was never bound by the page's async links (it
@@ -92,8 +81,6 @@ av(async function() {
     };
     if (cardVault && stickyVault) stickyVault.addEventListener('click', onStickyVault);
     const detailsStops = blocks.map((b) => initDetails(b.refs, window, { topInset: NAVBAR_H }));
-    const ctaWatch = createCtaWatch({ umami: window.umami });
-    for (const b of blocks) for (const box of b.refs.boxes) ctaWatch.watch(box.cta);
 
     // The last status message, the last one that was not a gap and when the
     // gap began -- kept on the container: a renewal's block is the page's
@@ -159,7 +146,6 @@ av(async function() {
             fitsCap: activity.fitsCap(),
             overCap: activity.overCap(),
             inGrace: activity.inGrace(),
-            upsellElsewhere: upsellElsewhere(document) || activity.graceOfferDue(),
             offerAnswered: activity.offerAnswered(),
             // This page transfers something itself: its player, or a
             // download pressed here (present: no download box for the
@@ -174,40 +160,16 @@ av(async function() {
             phase === 'none' && container._statusDownloadSeen && !status.view.nodes[2].show ? 'idle' : phase);
         const now = Date.now();
         const held = isGap(last) && steady && steady.view && now - gapSince < GAP_HOLD_MS;
-        // The plan box: what present() picks this second, folded into what
-        // this page view has drawn -- an up box stays until the viewer
-        // closes it, and another offer on screen keeps a box from coming up
-        // and takes an up one's button down (keepBox).
-        const keep = { dismissed: boxDismissed(mem, now, window), elsewhere: env.upsellElsewhere };
         steadily(() => {
             for (const b of blocks) {
                 const status = b.location === 'sticky' && held ? steady : last;
                 const view = shown(status);
                 const pres = present(view, env);
-                applyView(b.refs, view, keepBox(mem, swapped ? { ...pres, box: null } : pres, view, keep), b.location);
+                applyView(b.refs, view, pres, b.location);
                 paintBar(b.refs, view, status);
             }
         });
-        ctaWatch.refresh();
         announce(now);
-        // The player's buffering label: the lock and its card whenever the
-        // view says the viewer is held at the cap with the stream box due,
-        // outside the grace window and with no other offer up (the same env;
-        // the player picks the waits to draw it at). From the view the
-        // sticky bar keeps through a one-second gap in the data: the lock
-        // would blink off there. Carried over to the player's bundle on
-        // window (lib/playerLabel.js); published only when it changes. With
-        // it the cause the view names when the wait is not the cap's
-        // (playerCause: the swarm, no seeders, pieces nobody has, nothing
-        // flowing): the lock the player draws by itself after its grace
-        // answer gives way to that word. Both are the server's verdict, not
-        // the block's drawing of the page's phase (forPhase): a session
-        // seek's POST reads as preparation there, and the resting view it
-        // draws has neither the plan nor the cause -- the lock went for the
-        // seek and the cause was lost (review 2026-10-03).
-        const raw = (held ? steady : last).view;
-        const told = activity.streaming() ? playing(raw) : raw;
-        publishPlayerLabel(playerLabel(told, env), window, playerCause(told));
         // Broadcast rather than reach into the sticky bar from here: this
         // view owns the stream, not the page furniture that shows it.
         // `moving`: the chain is up -- something moves, or the viewer waits
@@ -220,7 +182,7 @@ av(async function() {
         // (a paused buffer that stopped growing): drawn again every second
         // while there is one. A box kept up follows other offers coming and
         // going (its button) the same way.
-        const tick = !asleep && (phase !== 'none' || !!last.view.plan || held || !!last.view.playing || !!mem.box);
+        const tick = !asleep && (phase !== 'none' || !!last.view.plan || held || !!last.view.playing);
         if (tick && !ticker) ticker = setInterval(render, TICK_MS);
         if (!tick && ticker) {
             clearInterval(ticker);
@@ -236,13 +198,7 @@ av(async function() {
     let heard = { key: '', since: 0 };
     const announce = (now) => {
         if (!region) return;
-        const said = container._txSaid || (container._txSaid = { key: null, box: false });
-        if (mem.box && !said.box) {
-            said.box = true;
-            text(region, mem.box.box.title || '');
-            return;
-        }
-        said.box = !!mem.box;
+        const said = container._txSaid || (container._txSaid = { key: null });
         const key = last.view.key;
         if (key !== heard.key) heard = { key, since: now };
         if (key === said.key || now - heard.since < ANNOUNCE_MS) return;
@@ -263,42 +219,6 @@ av(async function() {
     };
     document.addEventListener('click', onDownload, true);
 
-
-    // Both copies of the box down, and the details' plan line with them,
-    // where no message draws the block: the viewer's × before the first one,
-    // another file picked (onSwap).
-    const dropBoxes = () => {
-        steadily(() => {
-            for (const b of blocks) {
-                for (const box of b.refs.boxes) hide(box.el, true);
-                hide(b.refs.detailsPlan, true);
-            }
-        });
-        ctaWatch.refresh();
-    };
-
-    // The viewer's × on the box, in the card's block or its copy in the
-    // sticky bar: gone from both, and none in this browser for a day, on any
-    // torrent (lib/transferStatus.js dismissBox). The click itself is
-    // Umami's (data-umami-event="donate-status-bar-dismiss" on the ×, the
-    // box's props). Focus on the × goes to what stays of its block: the
-    // chain while it is up, the badge otherwise.
-    const onDismiss = (e) => {
-        e.preventDefault();
-        const block = e.currentTarget.closest('[data-tx]');
-        const focused = !!block && block.contains(document.activeElement);
-        dismissBox(mem, Date.now(), window);
-        render();
-        // Before the first message there is nothing to render from.
-        dropBoxes();
-        if (focused) {
-            const refs = blocks.find((b) => b.refs.block === block);
-            const to = refs && (block.getAttribute('data-mode') === 'badge' ? refs.refs.badge && refs.refs.badge.el : refs.refs.toggle);
-            if (to) to.focus({ preventScroll: true });
-        }
-    };
-    const closes = blocks.flatMap((b) => b.refs.boxes.map((box) => box.close).filter(Boolean));
-    for (const x of closes) x.addEventListener('click', onDismiss);
 
     const onStatus = (status) => {
         if (isGap(status)) {
@@ -336,13 +256,9 @@ av(async function() {
 
     const teardown = () => {
         if (stream) stream.stop();
-        // No status, no word on the cap: the player's label goes plain.
-        publishPlayerLabel(null);
-        for (const x of closes) x.removeEventListener('click', onDismiss);
         if (onSwap) window.removeEventListener('async', onSwap);
         if (stickyVault) stickyVault.removeEventListener('click', onStickyVault);
         detailsStops.forEach((stop) => stop());
-        ctaWatch.stop();
         activity.stop();
         document.removeEventListener('click', onDownload, true);
         if (ticker) {
@@ -391,7 +307,6 @@ av(async function() {
     const dead = () => {
         teardown();
         last = null;
-        for (const x of closes) x.addEventListener('click', onDismiss);
         container._statusTeardown = null;
         container._statusKept = null;
         const label = inner.dataset.statusUnknown || '';
@@ -478,8 +393,6 @@ av(async function() {
         container._statusDownloadSeen = false;
         container._statusKept = null;
         swapped = true;
-        mem.box = null;
-        dropBoxes();
         const source = container._statusSource;
         if (!source || finished) return;
         source.close();

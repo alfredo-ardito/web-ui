@@ -24,7 +24,6 @@ import (
 	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 
 	"github.com/webtor-io/web-ui/services/i18n"
-	"github.com/webtor-io/web-ui/services/offer"
 )
 
 // State keys: the rows of docs/transfer_status.html. The page refines KeyTier
@@ -253,47 +252,11 @@ type Plan struct {
 	// Player is what the page's player says of the cap on its buffering
 	// label (lib/player/Player.jsx, via lib/transferStatus.js playerLabel):
 	// the lock with the viewer's cap, and the card it opens.
-	Player PlayerLabel `json:"player"`
 }
 
-// PlayerLabel is the plan as the player's buffering label shows it. The card
-// behind the label is the stream box (Plan.Stream.Box) -- its words, its
-// button's label and note, the player's own "…and this file needs N" -- and
-// only its link is its own: the same destination through the player's own
-// /trial surface (offer.FromPlayerLabel), so the two surfaces count apart.
-type PlayerLabel struct {
-	// Rate is the viewer's cap as the lock says it: "5 Mbps" (a paying
-	// viewer's own cap, "20 Mbps"). Set with every plan.
-	Rate string `json:"rate,omitempty"`
-	// URL is the card's button, set exactly when Stream.Box is: nothing
-	// faster on sale (top tier, no catalog) or the box not due yet -- no
-	// URL, and the label stays the plain "Buffering".
-	URL string `json:"url,omitempty"`
-}
-
-// Variant is either a plan box with its button or, with nothing to sell
-// (top tier, no catalog), the fact alone as a hint line.
+// Variant is the plan-limited state's line: the fact alone, as a hint.
 type Variant struct {
 	Hint string `json:"hint,omitempty"`
-	Box  *Box   `json:"box,omitempty"`
-}
-
-// Box is the plan box: bolt, title and sub on the left, the button with the
-// trial note under it on the right (action/download_file.html's pattern).
-type Box struct {
-	Title string `json:"title"`
-	Sub   string `json:"sub,omitempty"`
-	CTA   CTA    `json:"cta"`
-}
-
-// CTA is the plan box's button.
-type CTA struct {
-	Label string `json:"label"`
-	URL   string `json:"url"`
-	// Note is the line under the button: "7 days free · cancel anytime".
-	Note string `json:"note,omitempty"`
-	// Target is the funnel step for analytics: trial | checkout | donate.
-	Target string `json:"target"`
 }
 
 // Details is the "where is the bottleneck" popover: a title and four rows
@@ -360,12 +323,6 @@ type Torrent struct {
 	CacheProgress float64
 }
 
-// Offers is what is on sale (*offer.Service; nil-safe there).
-type Offers interface {
-	Promo() *offer.Offer
-	FasterOnSale(rateMbps float64) bool
-}
-
 // Input is everything Build needs.
 type Input struct {
 	Lang    string
@@ -379,7 +336,6 @@ type Input struct {
 	// applies to everything this session downloads; 0 — none. The cap thp
 	// reports (Viewer.CapMbps) wins when there is one.
 	ClaimCapMbps float64
-	Offers       Offers
 	// SizeBytes is the file (or torrent) the download ETA prices, 0 unknown.
 	SizeBytes int64
 	// BitrateMbps is what the played file needs, 0 unknown.
@@ -453,9 +409,6 @@ func build(in Input) *View {
 	b.in.Torrent = t
 	b.key = key(t, b.v, b.cap, moves)
 	b.swarm, b.you = participants(t, b.v, b.key, moves)
-	if in.Offers != nil {
-		b.promo = in.Offers.Promo()
-	}
 	return b.build()
 }
 
@@ -499,9 +452,6 @@ type builder struct {
 	key string
 	// swarm and you: who takes part (participants).
 	swarm, you bool
-	// promo is the promo plan read once, so the button, its label and the
-	// ETA quote one snapshot of the catalog.
-	promo *offer.Offer
 }
 
 func (b *builder) t(key string) string { return i18n.TranslateWithLocalizer(b.in.Loc, key) }
@@ -1043,15 +993,6 @@ func RateLabel(loc *goi18n.Localizer, lang string, capMbps float64) string {
 	return speedLabel(loc, lang, c)
 }
 
-// PromoFaster: the promo plan is on sale and faster than a cap of capMbps
-// (an unlimited plan is faster than any) -- what a free viewer's plan box
-// needs for a button (builder.cta), and the stream job's card behind the
-// player's lock too (jobs/scripts CapCard): a link that leads to nothing
-// faster sells nothing.
-func PromoFaster(promo *offer.Offer, capMbps float64) bool {
-	return promo != nil && (promo.RateMbps <= 0 || float64(promo.RateMbps) > capMbps)
-}
-
 // StallSub is the stream box's line while the player buffers: the cap, and
 // what the file needs when that is known — "Without a subscription — up to
 // 5 Mbps, and this file needs 8 Mbps". Only the stream job knows the file's
@@ -1112,39 +1053,6 @@ func OverCap(capMbps, needMbps float64) bool {
 	return need > 0 && c > 0 && need > c
 }
 
-// cta is the plan box's button for this viewer, without its label, and
-// whether there is one. A free viewer is sold the promo plan when it is
-// faster than their cap: its trial through /trial when the checkout can
-// start one, else its checkout, else /donate. A paying viewer is sent to
-// compare plans when one on sale is faster. Nothing faster, or nothing on
-// sale — no button: a link that leads to nothing faster sells nothing.
-func (b *builder) cta() (CTA, bool) {
-	if b.in.Offers == nil {
-		return CTA{}, false
-	}
-	if b.paid() {
-		if !b.in.Offers.FasterOnSale(b.cap) {
-			return CTA{}, false
-		}
-		return CTA{URL: i18n.LangPath(b.in.Lang, "/donate"), Target: "donate"}, true
-	}
-	promo := b.promo
-	if !PromoFaster(promo, b.cap) {
-		return CTA{}, false
-	}
-	c := CTA{}
-	// FromStatusBar is a known surface: TrialURL cannot fail on it.
-	if u, _ := offer.TrialURL(b.in.Lang, offer.FromStatusBar, promo); u != "" {
-		c.URL, c.Target = u, "trial"
-		c.Note = b.tn("offer.trialNote", promo.TrialDays)
-	} else if promo.URL != "" {
-		c.URL, c.Target = promo.URL, "checkout"
-	} else {
-		c.URL, c.Target = i18n.LangPath(b.in.Lang, "/donate"), "donate"
-	}
-	return c, true
-}
-
 // plan is the plan-limited state's line. The fact and the cap alone come
 // with the fact (Viewer.Limited); the variants -- a box, or its line where
 // nothing is on sale -- only once the box is due (Viewer.PlanBox): until
@@ -1153,89 +1061,13 @@ func (b *builder) plan() *Plan {
 	capN := FormatNumber(b.in.Lang, Quantize(b.cap))
 	capLine := CapLine(b.in.Loc, b.in.Lang, b.paid(), b.cap)
 	p := &Plan{Fact: b.td("resource.status.streamSmooth", map[string]any{"Cap": capLine}), Cap: capLine}
-	p.Player.Rate = RateLabel(b.in.Loc, b.in.Lang, b.cap)
 	if !b.v.PlanBox {
 		return p
 	}
 	needs := StallSub(b.in.Loc, b.in.Lang, b.paid(), b.cap, b.in.BitrateMbps)
-	title := b.td("action.download.limitedTitle", map[string]any{"Rate": capN})
-	c, ok := b.cta()
-	if !ok {
-		p.Download.Hint = title
-		p.Stream.Hint = needs
-		return p
-	}
-	// The player's card: the stream box's destination through its own
-	// surface. Only a trial link names its surface; a checkout or /donate
-	// is the same link from anywhere.
-	p.Player.URL = c.URL
-	if c.Target == "trial" {
-		// FromPlayerLabel is a known surface: TrialURL cannot fail on it,
-		// and the promo that made c.URL a trial link makes this one too.
-		p.Player.URL, _ = offer.TrialURL(b.in.Lang, offer.FromPlayerLabel, b.promo)
-	}
-	dl, st := c, c
-	if b.paid() {
-		dl.Label = b.t("action.upgrade.paid")
-		st.Label = dl.Label
-	} else {
-		dl.Label = b.downloadLabel()
-		st.Label = b.t("offer.watchUncapped")
-	}
-	p.Download.Box = &Box{Title: title, Sub: b.downloadSub(), CTA: dl}
-	// Also for a file the estimate says fits: the page shows it only at a
-	// real stall there, and a stall at the cap is the cap's doing (Stream).
-	p.Stream.Box = &Box{Title: b.t("resource.status.streamStallTitle"), Sub: needs, CTA: st}
+	p.Download.Hint = b.td("action.download.limitedTitle", map[string]any{"Rate": capN})
+	p.Stream.Hint = needs
 	return p
-}
-
-// downloadLabel promises the outcome: "up to N× faster" while the swarm may
-// still be the slower side, "N× faster" once the file is whole on our side
-// (cached, Vault) and the cap is the only brake.
-func (b *builder) downloadLabel() string {
-	x := offer.SpeedUp(b.promo, int(math.Round(b.cap)))
-	switch {
-	case x == 0:
-		return b.t("offer.downloadFasterPlain")
-	case b.key == KeyTier:
-		return b.tn("offer.downloadUpTo", x)
-	}
-	return b.tn("offer.downloadFaster", x)
-}
-
-// downloadSub prices this file's wait at the cap and with the promo plan
-// ("1.2 GB — about 32 min. With a subscription — about 3 min"), after what
-// is special about the source: whole in the cache, or served from Vault.
-// While the swarm still sends the file (KeyTier) the plan's time is its best
-// case ("— as little as 3 min"), as the button's "up to" is.
-func (b *builder) downloadSub() string {
-	prefix := ""
-	switch b.key {
-	case KeyCachedTier:
-		prefix = b.t("resource.status.cachedWhole")
-	case KeyVaultedTier:
-		prefix = b.t("resource.status.vaultedServe")
-	}
-	eta := ""
-	if promo := b.promo; !b.paid() && promo != nil {
-		if pitch := offer.PitchWith(promo, b.in.SizeBytes, int(math.Round(b.cap)), func(key string, data map[string]any) string { return b.td(key, data) }); pitch != nil {
-			eta = pitch.ETA
-			if b.key == KeyTier {
-				eta = pitch.ETAUpTo
-			}
-		} else if promo.RateMbps > 0 {
-			eta = b.td("action.download.limitedSub", map[string]any{"Rate": promo.RateMbps})
-		} else {
-			eta = b.t("action.download.limitedSubUnlimited")
-		}
-	}
-	switch {
-	case prefix == "":
-		return eta
-	case eta == "":
-		return prefix
-	}
-	return prefix + " " + eta
 }
 
 func (b *builder) details(v *View) Details {

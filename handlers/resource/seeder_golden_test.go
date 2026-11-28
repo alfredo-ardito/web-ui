@@ -50,7 +50,7 @@ func seederGolden(t *testing.T) func(note string) string {
 func goldenStream(t *testing.T, stats, sess []statFrame) <-chan map[string]any {
 	t.Helper()
 	node := newFakeNode(t, nil, func(n *fakeNode) { n.stats, n.sessFrames = stats, sess })
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	// Parallel only past the setup: statusServer's i18n.New writes the
 	// package's globals.

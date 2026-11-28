@@ -230,20 +230,6 @@
             {{ else }}
             <a class="hidden lg:inline-flex btn btn-ghost btn-sm px-3 border border-w-line text-w-sub hover:border-w-pink hover:text-base-content join-item" href="{{ langPath $.Lang "/login" }}" data-async-target="main">{{ t $.Lang "nav.login" }}</a>
             {{ end }}
-            {{/* max-lg:rounded: the join sibling (Profile/Login) is hidden
-                 below lg, but DaisyUI's :first/:last-child radius logic
-                 doesn't know about visibility — without this the lone Donate
-                 keeps square left corners. */}}
-            <a class="btn btn-sm btn-pink btn-square w-9 lg:w-auto lg:px-3 max-lg:rounded-[var(--radius-field)] join-item capitalize" href="{{ langPath $.Lang "/donate" }}" data-async-target="main" data-umami-event="donate" aria-label="Donate">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                </svg>
-                <span class="hidden lg:inline-block max-w-[120px] truncate align-middle">
-                {{ if has . "Claims" }}
-                    {{ if eq .Claims.Context.Tier.Name "free" }}{{ t $.Lang "nav.donate" }}{{ else }}{{ .Claims.Context.Tier.Name }}{{ end }}
-                {{ else }}{{ t $.Lang "nav.donate" }}{{ end }}
-                </span>
-            </a>
         </div>
     </div>
     {{ end }}

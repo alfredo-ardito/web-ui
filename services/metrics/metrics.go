@@ -19,7 +19,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/statusview"
 )
 
@@ -70,8 +69,6 @@ type set struct {
 	panics     *prometheus.CounterVec
 	jobs       *prometheus.CounterVec
 	jobsInFly  prometheus.Gauge
-	paywall    *prometheus.CounterVec
-	trial      *prometheus.CounterVec
 	caps       *prometheus.GaugeVec
 	capChecks  *prometheus.CounterVec
 	fallback   *prometheus.CounterVec
@@ -108,14 +105,6 @@ func newSet(r prometheus.Registerer) *set {
 			Namespace: namespace, Name: "jobs_in_flight",
 			Help: "Async job scripts currently executing.",
 		}),
-		paywall: f.NewCounterVec(prometheus.CounterOpts{
-			Namespace: namespace, Subsystem: "stremio", Name: "paywall_video_total",
-			Help: "Stremio playback clicks answered with the paywall clip instead of a stream, by clip language and method (HEAD is Stremio's pre-play probe).",
-		}, []string{"lang", "method"}),
-		trial: f.NewCounterVec(prometheus.CounterOpts{
-			Namespace: namespace, Name: "trial_shortlink_total",
-			Help: "Visits to the /trial short link, by where it sent them (checkout, donate, none = nothing on sale), campaign (paywall, none, other) and the site surface the link sat on (from: offer.TrialFroms, none, other).",
-		}, []string{"target", "campaign", "from"}),
 		caps: f.NewGaugeVec(prometheus.GaugeOpts{
 			Namespace: namespace, Name: "transcoder_capability",
 			Help: "What content-transcoder last said about HEVC passthrough (GET /capabilities): 1 on the answer in effect (on, off, unknown = none heard since start), 0 on the others.",
@@ -149,16 +138,6 @@ func newSet(r prometheus.Registerer) *set {
 	for _, k := range statusKeys {
 		for _, m := range statusModes {
 			s.statusView.WithLabelValues(k, m).Add(0)
-		}
-	}
-	// A series that first appears at 1 has no earlier sample, and
-	// increase() loses that first click -- of every surface, on every
-	// restart (the player's label: 46 against 79 in the log over a week).
-	// The ones a link on the site makes exist at 0 from the start.
-	for _, target := range []string{TrialTargetCheckout, TrialTargetDonate} {
-		s.trial.WithLabelValues(target, "none", offer.TrialFromNone).Add(0)
-		for _, from := range offer.TrialFroms {
-			s.trial.WithLabelValues(target, "none", from).Add(0)
 		}
 	}
 	return s
@@ -303,30 +282,6 @@ func JobNotStarted(queue string) {
 	std.jobs.WithLabelValues(queue, JobError).Inc()
 }
 
-// StremioPaywallVideo counts one playback click answered with the paywall
-// clip. lang is the clip's language — one of the locale codes a clip was
-// rendered for, never the account's raw setting — and method is the request
-// method, bounded like the HTTP series.
-func StremioPaywallVideo(lang, method string) {
-	std.paywall.WithLabelValues(lang, methodLabel(method)).Inc()
-}
-
-// Trial short-link targets and campaigns. Both are closed sets: the campaign
-// is read from a client-supplied utm_campaign, so anything but the one the
-// paywall clip prints collapses into "other".
-const (
-	TrialTargetCheckout = "checkout"
-	TrialTargetDonate   = "donate"
-	TrialTargetNone     = "none"
-)
-
-// TrialShortlink counts one visit to /trial. utmCampaign and from are the
-// raw query values; both are bounded here — from to a surface a link on the
-// site names (offer.TrialFroms), "none" without one, "other" for the rest.
-func TrialShortlink(target, utmCampaign, from string) {
-	std.trial.WithLabelValues(target, campaignLabel(utmCampaign), offer.TrialFromLabel(from)).Inc()
-}
-
 // statusKeys and statusModes are what the status view counter takes as
 // they are: statusview's keys and modes. A key added there without being
 // added here counts as "other" -- bounded, and plain to see.
@@ -451,14 +406,4 @@ func (s *set) downloadReady(dir, cached bool) {
 		kind = "dir"
 	}
 	s.dlReady.WithLabelValues(kind, strconv.FormatBool(cached)).Inc()
-}
-
-func campaignLabel(c string) string {
-	switch c {
-	case "":
-		return "none"
-	case "paywall":
-		return "paywall"
-	}
-	return "other"
 }

@@ -43,7 +43,7 @@ func initialViewOf(t *testing.T, h *Handler, st *TorrentStatus, path string) *st
 // badge checks -- and nothing moves that the page knows of, so the badge
 // is up, the viewer's link not drawn, nothing sold.
 func TestInitialView(t *testing.T) {
-	h := &Handler{offers: liveOffers()}
+	h := &Handler{}
 	v := initialViewOf(t, h, &TorrentStatus{State: "idle"}, "/"+ssHash)
 	if v == nil || v.Key != statusview.KeyChecking || v.Mode != statusview.ModeBadge || v.Badge.Icon != "dots" || v.Nodes[0].Value != "" || v.Nodes[2].Show || v.Plan != nil {
 		t.Fatalf("idle at render: %+v", v)

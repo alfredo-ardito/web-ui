@@ -24,7 +24,6 @@ import (
 	cs "github.com/webtor-io/common-services"
 
 	"github.com/webtor-io/web-ui/models"
-	"github.com/webtor-io/web-ui/services/offer"
 )
 
 // ActivationWindow bounds how long the checklist follows a new account.
@@ -65,30 +64,10 @@ const (
 type Service struct {
 	pg           *cs.PG
 	vaultEnabled bool
-	// trials is the storefront's promo plan: when it starts with a free
-	// trial, locked rows invite the user to try the feature instead of
-	// asking them to buy it sight unseen.
-	trials TrialOffer
 }
 
-// TrialOffer is the promo plan the checklist may invite to (offer.Service).
-type TrialOffer interface {
-	Promo() *offer.Offer
-}
-
-func New(pg *cs.PG, vaultEnabled bool, trials TrialOffer) *Service {
-	return &Service{pg: pg, vaultEnabled: vaultEnabled, trials: trials}
-}
-
-// trialDays is the promo plan's trial, 0 without one (or without a catalog).
-func (s *Service) trialDays() int {
-	if s.trials == nil {
-		return 0
-	}
-	if o := s.trials.Promo(); o != nil {
-		return o.TrialDays
-	}
-	return 0
+func New(pg *cs.PG, vaultEnabled bool) *Service {
+	return &Service{pg: pg, vaultEnabled: vaultEnabled}
 }
 
 // Get returns the checklist for a signed-in user, or nil when it should not be
@@ -109,7 +88,7 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, paid bool, now time
 	if p == nil {
 		return nil, nil
 	}
-	return build(p, s.vaultEnabled, paid, s.trialDays(), now), nil
+	return build(p, s.vaultEnabled, paid, now), nil
 }
 
 // Preview renders the checklist exactly as a freshly registered account of the
@@ -119,7 +98,7 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, paid bool, now time
 // both past the activation window and has every step done, so the card would
 // be nil long before the tier mattered.
 func (s *Service) Preview(paid bool, now time.Time) *Checklist {
-	return build(&models.OnboardingProgress{CreatedAt: now}, s.vaultEnabled, paid, s.trialDays(), now)
+	return build(&models.OnboardingProgress{CreatedAt: now}, s.vaultEnabled, paid, now)
 }
 
 // paidOnlySteps are the steps a free account cannot complete. Vault shows an
@@ -133,7 +112,7 @@ var paidOnlySteps = map[StepKey]bool{
 }
 
 // build is the whole decision, kept pure so it can be tested without a DB.
-func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int, now time.Time) *Checklist {
+func build(p *models.OnboardingProgress, vaultEnabled, paid bool, now time.Time) *Checklist {
 	if now.Sub(p.CreatedAt) >= ActivationWindow {
 		return nil
 	}
@@ -241,17 +220,6 @@ func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int,
 			// touched, and the 2026-09 cohort measure showed trial-first
 			// payers retain at least as well as direct ones.
 			steps[i].CTAKey = "onboarding.proCta"
-			if trialDays > 0 {
-				// "Try free for 7 days" starts the trial, through /trial
-				// like every trial button (docs/offers.md) — not a detour
-				// via /donate to find it there. A full page load: async
-				// navigation cannot follow /trial's redirect to the
-				// provider's checkout.
-				steps[i].CTAKey = "offer.trialCta"
-				steps[i].CTACount = trialDays
-				steps[i].Path = offer.TrialPath(offer.FromOnboarding)
-				steps[i].Async = false
-			}
 			steps[i].UmamiEvent = "onboarding-pro-" + string(steps[i].Key)
 			continue
 		}

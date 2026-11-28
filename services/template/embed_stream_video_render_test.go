@@ -10,7 +10,6 @@ import (
 	"github.com/webtor-io/web-ui/handlers/action"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/stremio"
 )
 
@@ -71,8 +70,6 @@ func renderStreamVideoForEmbed(t *testing.T, enabled bool) string {
 		"json":               func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":              func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":            func(interface{}) bool { return false },
-		"promoOffer":         func() *offer.Offer { return nil },
-		"trialURL":           offer.TrialURL,
 		"tn":                 func(lang, key string, n int, args ...any) string { return key },
 		"withContext":        func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":                  echo,

@@ -100,97 +100,6 @@ func within(t *testing.T, what string, got, want, tol time.Duration) {
 	}
 }
 
-// A download reaching the cap at t0: the pink fact within 4 s, the plan box
-// at about 8 s, the box through a five-second dip under the cap (the fact
-// goes with the dip), and gone about 10 s after the cap was last seen --
-// with the viewer still downloading, so it is the box's hold that ends, not
-// their presence.
-func TestStatusStream_PlanFactThenBox(t *testing.T) {
-	const (
-		t0      = ringFill + 1 // the first event at the cap
-		dipFrom = t0 + 12      // five events under it
-		lastCap = dipFrom + 8  // the last event at the cap
-	)
-	atCap, under := planEv(5, 0.8), planEv(2.5, 0.1)
-	frames := planFrames(
-		planRun{ringFill, under}, // 1-5: on the chain, under the cap; thp's ring full at 5
-		planRun{12, atCap},       // 6-17
-		planRun{5, under},        // 18-22: the dip
-		planRun{4, atCap},        // 23-26
-		planRun{14, under},       // 27-40: downloading on, under the cap
-	)
-	node := newFakeNode(t, nil, func(n *fakeNode) { n.sessFrames = frames })
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
-	srv := statusServer(t, h, "free", "5M")
-	// Parallel only past the setup: statusServer's i18n.New writes the
-	// package's globals.
-	t.Parallel()
-	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
-	defer cancel()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
-
-	// The fact: pink, and nothing sold yet -- not even the box's line.
-	var m planMsg
-	for m = nextMsg(t, msgs, 20*time.Second, "the fact"); !m.fact(); m = nextMsg(t, msgs, 20*time.Second, "the fact") {
-		if m.box() || get(m.m, "view", "plan") != nil {
-			t.Fatalf("a plan before the fact: %v", m.m["view"])
-		}
-	}
-	start := node.sessFrameAt(t0)
-	if start.IsZero() {
-		t.Fatalf("the fact before the cap: %v", m.m["view"])
-	}
-	if third := node.sessFrameAt(t0 + ownerFactEvents - 1); third.IsZero() || m.at.Before(third) {
-		t.Errorf("the fact %v after t0, before the %d-th event at the cap", m.at.Sub(start).Round(time.Millisecond), ownerFactEvents)
-	}
-	if after := m.at.Sub(start); after > 4*time.Second {
-		t.Errorf("the fact %v after t0, want within 4 s", after.Round(time.Millisecond))
-	}
-	t.Logf("the fact: %v after t0", m.at.Sub(start).Round(time.Millisecond))
-	if get(m.m, "view", "key") != statusview.KeyCachedTier || get(m.m, "view", "segs", 1, "speed") != "5\u00a0Mbps" ||
-		get(m.m, "view", "segs", 1, "note") != "cap" || get(m.m, "view", "plan", "fact") == nil {
-		t.Errorf("the fact: %v", m.m["view"])
-	}
-	for _, v := range []string{"download", "stream"} {
-		if p, _ := get(m.m, "view", "plan", v).(map[string]any); len(p) != 0 {
-			t.Errorf("the fact: the %s variant already %v", v, p)
-		}
-	}
-
-	// The box: about 8 s after t0, both variants; nothing sold before it.
-	for m = nextMsg(t, msgs, 12*time.Second, "the box"); !m.box(); m = nextMsg(t, msgs, 12*time.Second, "the box") {
-		if p, _ := get(m.m, "view", "plan", "download").(map[string]any); len(p) != 0 {
-			t.Fatalf("the download variant before the box: %v", p)
-		}
-	}
-	within(t, "the box after t0", m.at.Sub(start), ownerBoxAfter, time.Second)
-	if get(m.m, "view", "plan", "download", "box", "cta", "url") != "/trial?from=status-bar" || get(m.m, "view", "plan", "stream", "box") == nil {
-		t.Errorf("the box: %v", get(m.m, "view", "plan"))
-	}
-
-	// Through the dip and the second run at the cap, the box stays; the
-	// fact goes with the dip (else the dip proves nothing).
-	dipSeen := false
-	for m = nextMsg(t, msgs, 15*time.Second, "the box's end"); m.box(); m = nextMsg(t, msgs, 15*time.Second, "the box's end") {
-		if !m.fact() && get(m.m, "view", "segs", 1, "show") == true && get(m.m, "view", "key") == statusview.KeyCachedTier {
-			dipSeen = true
-		}
-	}
-	if !dipSeen {
-		t.Error("no message with the box and without the fact: the dip never read under the cap")
-	}
-	last := node.sessFrameAt(lastCap)
-	if last.IsZero() {
-		t.Fatalf("the box went before the second run at the cap ended (dip from %v): %v",
-			node.sessFrameAt(dipFrom).Sub(start).Round(time.Millisecond), m.m["view"])
-	}
-	within(t, "the box's end after the cap was last seen", m.at.Sub(last), ownerBoxHold, time.Second)
-	// Still downloading: it is the hold that ended, not the viewer.
-	if get(m.m, "view", "nodes", 2, "show") != true || get(m.m, "view", "key") != statusview.KeyCachedFlow || get(m.m, "view", "plan") != nil {
-		t.Errorf("after the box: %v", m.m["view"])
-	}
-}
-
 // planTail is thp's event after the viewer's requests closed: none open,
 // active only on the event that sees the close, the window still holding
 // the bytes and the waiting.
@@ -243,7 +152,7 @@ func TestStatusStream_PlanBurstShowsTheFactOnly(t *testing.T) {
 		planRun{6, planIdle},
 	)
 	node := newFakeNode(t, nil, func(n *fakeNode) { n.sessFrames = frames })
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
@@ -278,7 +187,7 @@ func TestStatusStream_PlanTailRaisesNoBox(t *testing.T) {
 		planRun{6, planIdle},
 	)
 	node := newFakeNode(t, nil, func(n *fakeNode) { n.sessFrames = frames })
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
@@ -317,7 +226,7 @@ func TestStatusStream_PlanYoungRingIsNotTheCap(t *testing.T) {
 		young(0.60, 0.60), young(0.76, 0.76), young(0.56, 0.56), young(0.66, 0.66),
 	)
 	node := newFakeNode(t, nil, func(n *fakeNode) { n.sessFrames = frames })
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

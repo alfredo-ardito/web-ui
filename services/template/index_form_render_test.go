@@ -47,7 +47,6 @@ func renderIndexMain(t *testing.T, tool *hc.Tool, extra ...map[string]interface{
 		"canonicalURL": func(lang, p string) string { return p },
 		"domain":       func() string { return "" },
 		"isPaid":       func(any) bool { return true },
-		"promoOffer":   func() bool { return false },
 		"withContext": func(ctx, data interface{}) interface{} {
 			return map[string]interface{}{"Ctx": ctx, "Data": data}
 		},

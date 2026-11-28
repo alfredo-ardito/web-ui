@@ -120,15 +120,6 @@
                 </li>
 
             </ul>
-            {{ if not (.Claims | isPaid) }}
-                <div class="mt-4 bg-w-pink/5 border border-w-pink/20 rounded-xl p-4 text-center">
-                    <p class="text-sm text-w-sub">
-                        {{ t $.Lang "profile.backends.premiumNote" }}
-                    </p>
-                    <a href="{{ langPath $.Lang "/donate" }}" class="text-sm font-semibold text-w-pinkL link link-hover mt-2 inline-block" target="_blank" data-umami-event="donate-streaming-backend">{{ t $.Lang "profile.backends.upgrade" }}</a>
-                </div>
-            {{ end }}
-
             <input type="hidden" name="backend_order" id="backend_order" value="{{ range $i, $b := $backends }}{{ if $i }},{{ end }}{{ $b.ID }}{{ end }}">
             <input type="hidden" name="deleted_backends" id="deleted_backends" value="">
 

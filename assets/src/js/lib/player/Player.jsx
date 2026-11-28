@@ -43,9 +43,7 @@ import {
 } from './track-dialog.js';
 import { Controls } from './Controls';
 import { LoadingSpinner, ShareIcon } from './icons';
-import { BufferingPill, capCardOpen, closeCapCard, onCapCard, openCapCard } from './BufferingLabel';
-import { answerLabel, capLock, lockKey, statusSpoke } from './buffering-label';
-import { currentPlayerCause, currentPlayerLabel, onPlayerLabel } from '../playerLabel';
+import { BufferingPill } from './BufferingLabel';
 import { init as initI18n, t, tf } from './i18n';
 import { getLang } from '../i18n';
 import { shareResource } from '../share/share';
@@ -132,7 +130,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     const graceAnswerRef = useRef(null);
     // The popup on screen, for the render: no lock on the buffering label
     // while it is (buffering-label.js capLock).
-    const [graceOpen, setGraceOpen] = useState(false);
+    const [, setGraceOpen] = useState(false);
     useEffect(() => () => graceHoldRef.current.dispose(), []);
     // streamStarted is tracked via a ref, not state — the value is only
     // read to gate the one-shot Umami event below, never to drive UI, so
@@ -1856,98 +1854,9 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         };
     }, []);
 
-    // ---- the buffering label (BufferingLabel.jsx, buffering-label.js) ----
-    //
-    // Where the spinner was, with its visibility: "Buffering". At the plan's
-    // cap it is the lock, the button that opens the status's stream plan
-    // card. Whether the viewer is held at the cap is the transfer status's
-    // word (lib/transferStatus.js playerLabel), carried here from the
-    // status's bundle by lib/playerLabel.js -- none in an embed; capLock adds
-    // what only the player knows at this very moment, and one word of its
-    // own that comes before the status's: the viewer's answer to its grace
-    // popup, with the card the stream job rendered for it (answerLabel).
-    const [capLabel, setCapLabel] = useState(() => currentPlayerLabel());
-    // With it the cause the status names when a wait is not the cap's (the
-    // swarm, no seeders, pieces nobody has, nothing flowing): the answer's
-    // lock below gives way to it.
-    const [capCause, setCapCause] = useState(() => currentPlayerCause());
-    // The same lock by this player's own word once the viewer has answered
-    // its grace popup (buffering-label.js answerLabel): the card the stream
-    // job rendered on the element, read once -- the element's for its life.
-    const answerRef = useRef(undefined);
-    if (answerRef.current === undefined) answerRef.current = answerLabel(videoEl);
-    // Read again on subscribing: a label published between the first render
-    // and this effect would otherwise wait for the next change.
-    useEffect(() => {
-        setCapLabel(currentPlayerLabel());
-        setCapCause(currentPlayerCause());
-        return onPlayerLabel((label, cause) => {
-            setCapLabel(label);
-            setCapCause(cause);
-        });
-    }, []);
-    // Whether the card the lock opens is open. The card is the page's, not
-    // this player's (BufferingLabel.jsx openCapCard): only the viewer closes
-    // it -- not the film playing again, not the status taking its word back
-    // (owner, 2026-09-26), not the next file's player replacing this one. A
-    // player mounted under an open card reads it on mounting.
-    const [capCardUp, setCapCardUp] = useState(() => capCardOpen());
-    useEffect(() => {
-        setCapCardUp(capCardOpen());
-        return onCapCard(setCapCardUp);
-    }, []);
+    // ---- the buffering label (BufferingLabel.jsx): "Buffering", where the
+    // spinner was ----
     const bufferingShown = showControls && isVideo && !recoverCard && (sessionSeeking || preHolding || nextLoading || (backgroundRestarting && (state.loading || !state.playing)) || (awaitingStart && !state.playing) || (state.playing && state.loading));
-    // The grace popup is up, or comes up in this very render's effect (the
-    // clock, a session seek's target included, has just crossed the window):
-    // the frame before it must not draw the lock, nor count it seen.
-    const graceUp = graceOpen || (!!graceDurationSec && !graceShownRef.current
-        && state.currentTime >= graceDurationSec && !!document.querySelector('#grace-cta'));
-    // The viewer's answer to this player's grace popup, on its element
-    // (data-grace-cta-answered, set with the popup's close, which re-renders):
-    // the rest of this film is at the cap, the lock at once. Not while the
-    // next file loads: that wait is the next file's start, inside its own
-    // grace window, and the next element starts without the mark. Not for a
-    // file the stream job says fits under the cap (data-status-fits-cap),
-    // and not where the status names another cause for the wait (capCause).
-    const answered = 'graceCtaAnswered' in videoEl.dataset && !nextLoading;
-    // The answer's lock covers only the gap before the status's word: once
-    // the status's own label has been up on this stretch past the window,
-    // its taking it back is its word too (buffering-label.js statusSpoke).
-    // Every render, the pill shown or not: the label comes and goes while
-    // the film plays as well.
-    const spokeRef = useRef(false);
-    spokeRef.current = statusSpoke(spokeRef.current, {
-        label: capLabel, answered, graceSec: graceDurationSec, movieTime: state.currentTime,
-    });
-    const lock = bufferingShown ? capLock({
-        label: capLabel, answer: answerRef.current, answered, fitsCap: 'statusFitsCap' in videoEl.dataset,
-        cause: capCause, spoke: spokeRef.current, graceSec: graceDurationSec, movieTime: state.currentTime, graceUp,
-    }) : null;
-    // The lock's impression, once per player and set of props: a film at
-    // the cap stalls again and again, and one lock seen is one lock seen --
-    // the answer's lock the status then takes over too (lockKey: all but
-    // `source`, which says who raised it first).
-    const lockSeenRef = useRef(new Set());
-    useEffect(() => {
-        if (!lock) return;
-        const key = lockKey(lock);
-        if (lockSeenRef.current.has(key)) return;
-        lockSeenRef.current.add(key);
-        track('player-label-lock-shown', lock.props);
-    }, [lock]);
-    // Opening the card is its button's impression: on screen because the
-    // viewer asked for it (the status box's counts half on screen for 1 s).
-    // A modal card makes the lock unreachable while it is open; without
-    // showModal (the class fallback) the lock toggles it.
-    const toggleCapCard = useCallback(() => {
-        if (capCardOpen()) {
-            closeCapCard();
-            return;
-        }
-        if (!lock) return;
-        track('donate-player-label-shown', lock.props);
-        openCapCard(lock);
-    }, [lock]);
 
     const handleVideoClick = useCallback((e) => {
         if (!isVideo || sessionSeekingRef.current || showResumePromptRef.current) return;
@@ -2092,17 +2001,16 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             })()}
 
             {/* The buffering label, where the spinner was (a stall of the
-                playing film, a start, a seek, a hold); at the plan's cap the
-                lock (capLock above). Said by a live region of its own that is
+                playing film, a start, a seek, a hold). Said Said by a live region of its own that is
                 there before its words: one created with them -- the pill's
                 role=status, mounted with the pill -- is not read out by most
                 screen readers, and the lock, a button, said nothing. */}
             <span class="sr-only" role="status" data-buffering-live>
-                {bufferingShown ? (lock ? tf('player.bufferingCap', lock.rate) : t('player.buffering')) : ''}
+                {bufferingShown ? t('player.buffering') : ''}
             </span>
             {bufferingShown && (
-                <div class={`wt-player-overlay wt-buffering${lock ? ' wt-buffering--cap' : ''}`}>
-                    <BufferingPill label={lock} open={!!lock && capCardUp} onToggle={toggleCapCard} />
+                <div class="wt-player-overlay wt-buffering">
+                    <BufferingPill />
                 </div>
             )}
 
@@ -2451,10 +2359,6 @@ export function destroyPlayer({ keepStage = false } = {}) {
     // listener, which is wired by wireTrackHandlers rather than by the
     // mount and so outlives it.
     releaseTrackDialog();
-    // The card the lock opened is the viewer's to close, not the player's
-    // (BufferingLabel.jsx openCapCard): a move to the next file (keepStage)
-    // leaves it open; leaving the page takes it.
-    if (!keepStage) closeCapCard();
     if (!_currentPlayer) return;
     const { stage, mountEl, playerContainer, videoEl } = _currentPlayer;
 

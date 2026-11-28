@@ -18,7 +18,6 @@ import (
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/stremio"
 )
 
@@ -78,8 +77,6 @@ func TestStreamVideoRenders(t *testing.T) {
 		"json":        func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":       func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":     func(interface{}) bool { return false },
-		"promoOffer":  func() *offer.Offer { return nil },
-		"trialURL":    offer.TrialURL,
 		"tn":          func(lang, key string, n int, args ...any) string { return key },
 		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":           echo,
@@ -355,8 +352,6 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 		"json":        func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":       func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":     func(interface{}) bool { return false },
-		"promoOffer":  func() *offer.Offer { return nil },
-		"trialURL":    offer.TrialURL,
 		"tn":          func(lang, key string, n int, args ...any) string { return key },
 		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":           echo,
@@ -447,7 +442,6 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 		`aria-disabled="true"`, // a locked chip is not activatable
 		`id="translate-cta"`,   // the CTA card
 		`action.stream.translate.locked`,
-		`action.stream.translate.cta`,
 		`action.stream.locked.aria`, // the lock is an icon plus this sr-only text
 		// I3: a locked translation is an upsell, not an action on offer, so
 		// its chip is unchanged — the language name, not the verb.
@@ -685,8 +679,6 @@ func TestStreamVideoRendersMySubtitlesTab(t *testing.T) {
 		"json":        func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":       func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":     func(interface{}) bool { return true },
-		"promoOffer":  func() *offer.Offer { return nil },
-		"trialURL":    offer.TrialURL,
 		"tn":          func(lang, key string, n int, args ...any) string { return key },
 		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":           echo,
@@ -818,8 +810,6 @@ func TestStreamVideoRendersUploadChipsInsideTheTrackRow(t *testing.T) {
 		"json":          func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":         func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":       func(interface{}) bool { return true },
-		"promoOffer":    func() *offer.Offer { return nil },
-		"trialURL":      offer.TrialURL,
 		"tn":            func(lang, key string, n int, args ...any) string { return key },
 		"bitsForHumans": func(int64) string { return "1 KB" },
 		"withContext":   func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
@@ -950,8 +940,6 @@ func TestStreamVideoSubtitlesToggleFollowsTheDefault(t *testing.T) {
 		"json":        func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":       func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":     func(interface{}) bool { return false },
-		"promoOffer":  func() *offer.Offer { return nil },
-		"trialURL":    offer.TrialURL,
 		"tn":          func(lang, key string, n int, args ...any) string { return key },
 		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":           echo,
@@ -1081,8 +1069,6 @@ func TestStreamVideoRendersASuggestedUpload(t *testing.T) {
 		"bitsForHumans": func(int64) string { return "1 KB" },
 		// The uploads partial renders its chips only for a signed-in viewer.
 		"hasAuth":     func(interface{}) bool { return true },
-		"promoOffer":  func() *offer.Offer { return nil },
-		"trialURL":    offer.TrialURL,
 		"tn":          func(lang, key string, n int, args ...any) string { return key },
 		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":           echo,
@@ -1208,8 +1194,6 @@ func TestStreamVideoRendersTheTranslationOffer(t *testing.T) {
 		"json":        func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":       func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":     func(interface{}) bool { return false },
-		"promoOffer":  func() *offer.Offer { return nil },
-		"trialURL":    offer.TrialURL,
 		"tn":          func(lang, key string, n int, args ...any) string { return key },
 		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":           echo,
@@ -1400,8 +1384,6 @@ func TestStreamVideoOfferAndRestoreAreTwoChips(t *testing.T) {
 		"json":        func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":       func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":     func(interface{}) bool { return false },
-		"promoOffer":  func() *offer.Offer { return nil },
-		"trialURL":    offer.TrialURL,
 		"tn":          func(lang, key string, n int, args ...any) string { return key },
 		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":           echo,
@@ -1546,8 +1528,6 @@ func TestStreamVideoRendersASavedTranslationAsPlaying(t *testing.T) {
 		"json":        func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":       func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":     func(interface{}) bool { return false },
-		"promoOffer":  func() *offer.Offer { return nil },
-		"trialURL":    offer.TrialURL,
 		"tn":          func(lang, key string, n int, args ...any) string { return key },
 		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":           echo,
@@ -1669,8 +1649,6 @@ func TestStreamVideoRendersEnglishBesideTheOffer(t *testing.T) {
 		"json":        func(v interface{}) template.JS { return template.JS("{}") },
 		"asset":       func(p string) template.HTML { return template.HTML(p) },
 		"hasAuth":     func(interface{}) bool { return false },
-		"promoOffer":  func() *offer.Offer { return nil },
-		"trialURL":    offer.TrialURL,
 		"tn":          func(lang, key string, n int, args ...any) string { return key },
 		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
 		"t":           echo,

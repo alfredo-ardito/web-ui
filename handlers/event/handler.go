@@ -12,7 +12,6 @@ import (
 	"github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/notification"
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/vault"
 )
 
@@ -22,18 +21,6 @@ type Handler struct {
 	vault  *vault.Vault
 	claims *claims.Claims
 	ns     *notification.Service
-	// billing feeds the tier-welcome message; zero when no provider is on.
-	billing notification.Billing
-	// offers is the storefront catalog: the tier's benefit lines and trial
-	// length in that message come from it, and so does the discount code of
-	// the winback letter.
-	offers *offer.Service
-	// winbackHoldout is the percent of eligible accounts kept out of the
-	// winback letter as a control group (winbackHeldOut).
-	winbackHoldout int
-	// winbackTrialEndedFrom: a cancelled trial earns the winback letter from
-	// this instant on; zero keeps that reason off.
-	winbackTrialEndedFrom time.Time
 	// ci follows the seeder's cache events (cached.go); nil leaves them unread.
 	ci   cacheIndexer
 	subs []*nats.Subscription
@@ -42,7 +29,7 @@ type Handler struct {
 	done   chan struct{}
 }
 
-func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Claims, ns *notification.Service, billing notification.Billing, offers *offer.Service, index *cache_index.CacheIndex) *Handler {
+func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Claims, ns *notification.Service, index *cache_index.CacheIndex) *Handler {
 	if !c.Bool(useEventHandlerFlag) {
 		return nil
 	}
@@ -51,34 +38,14 @@ func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Cl
 		ci = index
 	}
 	return &Handler{
-		ci:      ci,
-		nats:    nats,
-		pg:      pg,
-		vault:   v,
-		claims:  cl,
-		ns:      ns,
-		billing: billing,
-		offers:  offers,
-		done:    make(chan struct{}),
-
-		winbackHoldout:        c.Int(winbackHoldoutFlag),
-		winbackTrialEndedFrom: parseWinbackFrom(c.String(winbackTrialEndedFromFlag)),
+		ci:     ci,
+		nats:   nats,
+		pg:     pg,
+		vault:  v,
+		claims: cl,
+		ns:     ns,
+		done:   make(chan struct{}),
 	}
-}
-
-// parseWinbackFrom reads WINBACK_TRIAL_ENDED_FROM. A value that does not
-// parse keeps the reason off and says so at startup, rather than guessing a
-// date the owner did not write.
-func parseWinbackFrom(v string) time.Time {
-	if v == "" {
-		return time.Time{}
-	}
-	t, err := time.Parse(time.RFC3339, v)
-	if err != nil {
-		log.WithError(err).WithField("value", v).Error("WINBACK_TRIAL_ENDED_FROM is not RFC 3339: the cancelled-trial winback letter stays off")
-		return time.Time{}
-	}
-	return t
 }
 
 func (h *Handler) Serve() error {
@@ -96,10 +63,6 @@ func (h *Handler) Serve() error {
 		return err
 	}
 	err = h.subscribe(js, "common", "resource.banned", "web-ui-resource-banned", h.resourceBanned, 0)
-	if err != nil {
-		return err
-	}
-	err = h.subscribe(js, "common", "user.updated", "web-ui-user-updated", h.userUpdated, 0)
 	if err != nil {
 		return err
 	}

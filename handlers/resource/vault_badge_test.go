@@ -78,8 +78,8 @@ func TestPresent_DashboardCarriesTheBadge(t *testing.T) {
 	loc := ruLoc().Localizer("ru")
 	for _, c := range dashStates() {
 		t.Run(c.design, func(t *testing.T) {
-			dash := &viewEnv{lang: "ru", loc: loc, tier: "free", offers: txOffers{}}
-			page := &viewEnv{lang: "ru", loc: loc, tier: "free", offers: txOffers{}, withView: true}
+			dash := &viewEnv{lang: "ru", loc: loc, tier: "free"}
+			page := &viewEnv{lang: "ru", loc: loc, tier: "free", withView: true}
 			d, p := c.st(), c.st()
 			dash.present(d, statusview.Viewer{}, statusview.Viewer{}, 0, 0, dashT0)
 			page.present(p, statusview.Viewer{}, statusview.Viewer{}, 0, 0, dashT0)
@@ -153,7 +153,7 @@ func TestPresent_DashboardBadgeHoldsThroughAGap(t *testing.T) {
 // and loop against the fake rest-api -- carries the badge, and no view.
 func TestStatusStream_DashboardCarriesTheBadge(t *testing.T) {
 	node := newFakeNode(t, atCapEvents(3))
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -278,7 +278,7 @@ func TestStatusBadgeTitleIsItsWholeText(t *testing.T) {
 // same request in test mode is the preview -- the query is not what fails.
 func TestStatusStream_DebugPreviewIsInertInRelease(t *testing.T) {
 	node := newFakeNode(t, atCapEvents(3))
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	prev := gin.Mode()
 	t.Cleanup(func() { gin.SetMode(prev) })

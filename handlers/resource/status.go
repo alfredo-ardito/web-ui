@@ -20,7 +20,6 @@ import (
 	uclaims "github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics"
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/statusview"
 	vault "github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
@@ -675,7 +674,6 @@ type viewEnv struct {
 	signedIn bool
 	// claimCap is the cap in the viewer's own claims, Mbps; 0 — none.
 	claimCap float64
-	offers   statusview.Offers
 	// withView: the resource page's stream — build the view and follow the
 	// viewer's thp session.
 	withView bool
@@ -700,33 +698,10 @@ func (s *Handler) viewEnv(c *gin.Context, claims *api.Claims) *viewEnv {
 		tier:     uclaims.GetFromContext(c).GetContext().GetTier().GetName(),
 		signedIn: auth.GetUserFromContext(c).HasAuth(),
 	}
-	// Only a real catalog: a nil *offer.Service in the interface would be
-	// a non-nil Offers.
-	if s.offers != nil {
-		e.offers = s.offers
-	}
 	if claims != nil {
 		e.claimCap = statusview.RateMbps(claims.Rate)
 	}
 	return e
-}
-
-// sampleOffers stands in for an empty catalog in a debugStatus preview: the
-// promo plan as production sells it, so the plan box can be looked at. Its
-// /trial link is a 404 on such an instance — it is there to be seen.
-type sampleOffers struct{ statusview.Offers }
-
-func (o sampleOffers) Promo() *offer.Offer {
-	if o.Offers != nil {
-		if p := o.Offers.Promo(); p != nil {
-			return p
-		}
-	}
-	return &offer.Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, TrialDays: 7}
-}
-
-func (o sampleOffers) FasterOnSale(r float64) bool {
-	return (o.Offers != nil && o.Offers.FasterOnSale(r)) || r < 50
 }
 
 // present labels a status's piece bar and, for the resource page, builds its view
@@ -796,10 +771,6 @@ func (s *Handler) initialView(c *gin.Context, st *TorrentStatus) *statusview.Vie
 // (statusview.Input.LastViewer); heldBps: the swarm's rate as the hold keeps
 // it (statusview.Input.HeldBps).
 func (e *viewEnv) build(st *TorrentStatus, viewer, last statusview.Viewer, sizeBytes int64, bitrateMbps float64, pending bool, heldBps float64) *statusview.View {
-	offers := e.offers
-	if e.debug {
-		offers = sampleOffers{offers}
-	}
 	return statusview.Build(statusview.Input{
 		Lang:         e.lang,
 		Loc:          e.loc,
@@ -809,7 +780,6 @@ func (e *viewEnv) build(st *TorrentStatus, viewer, last statusview.Viewer, sizeB
 		Tier:         e.tier,
 		SignedIn:     e.signedIn,
 		ClaimCapMbps: e.claimCap,
-		Offers:       offers,
 		SizeBytes:    sizeBytes,
 		BitrateMbps:  bitrateMbps,
 		HeldBps:      heldBps,

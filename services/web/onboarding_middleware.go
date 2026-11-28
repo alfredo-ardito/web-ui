@@ -8,7 +8,6 @@ import (
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
-	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/onboarding"
 )
 
@@ -56,6 +55,8 @@ func loadOnboarding(svc *onboarding.Service, c *gin.Context) *models.OnboardingC
 	if u == nil || !u.HasAuth() {
 		return nil
 	}
+	// Everyone is treated as paid: this instance sells nothing, so no step is
+	// locked behind a plan.
 	// Accounts past the activation window never reach the database — that is
 	// most signed-in traffic, and the age comes free from the user row the
 	// session already carries. A zero CreatedAt means "unknown" rather than
@@ -63,7 +64,7 @@ func loadOnboarding(svc *onboarding.Service, c *gin.Context) *models.OnboardingC
 	if age := u.CreatedAt; !age.IsZero() && time.Since(age) >= onboarding.ActivationWindow {
 		return nil
 	}
-	cl, err := svc.Get(c.Request.Context(), u.ID, onboarding.PaidTier(claims.GetFromContext(c)), time.Now())
+	cl, err := svc.Get(c.Request.Context(), u.ID, true, time.Now())
 	if err != nil {
 		// Debug, not Warn: this runs per page render for a slice of users, and
 		// a persistent failure would otherwise flood the logs and drown the

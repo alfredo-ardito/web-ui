@@ -2,14 +2,11 @@ package speedtest
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"net"
 	"net/http"
 	"net/url"
-	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -18,8 +15,6 @@ import (
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
-	"github.com/webtor-io/web-ui/services/offer"
-	"github.com/webtor-io/web-ui/services/payments"
 	"github.com/webtor-io/web-ui/services/template"
 	w "github.com/webtor-io/web-ui/services/web"
 )
@@ -28,8 +23,6 @@ type Handler struct {
 	tb   template.Builder[*w.Context]
 	sapi *api.Api
 	pg   *cs.PG
-	// offers holds the storefront catalog the plan list is read from.
-	offers *offer.Service
 }
 
 type Data struct {
@@ -45,21 +38,12 @@ type QualityTier struct {
 	Ok       bool
 }
 
-type Plan struct {
-	Name      string
-	Speed     int
-	Label     string
-	IsCurrent bool
-	Supported bool
-}
-
 type ResultData struct {
 	SpeedMbps    float64
 	SpeedDisplay string
 	TierName     string
 	RateLimit    uint64
 	Quality      []QualityTier
-	Plans        []Plan
 	RateLimited  bool
 	ShareURL     string
 }
@@ -75,44 +59,11 @@ var qualityTiers = []struct {
 	{"4K Ultra HD", 37.5},
 }
 
-// catalogPlans lists the tiers a viewer can be on or move to — free plus
-// every tier with a plan on sale — with the download cap each grants, from
-// the storefront catalog. No catalog: no list (a deployment without a
-// storefront has no plans to compare against).
-func catalogPlans(c *payments.Catalog) []Plan {
-	if c == nil {
-		return nil
-	}
-	sold := map[int]bool{}
-	for _, p := range c.Prices {
-		sold[p.TierID] = true
-	}
-	var out []Plan
-	for _, t := range c.Tiers {
-		if t.TierID != 0 && !sold[t.TierID] {
-			continue
-		}
-		if t.Name == "" {
-			// Broken reference data; the rest of the table still compares.
-			continue
-		}
-		p := Plan{Name: strings.ToUpper(t.Name[:1]) + t.Name[1:], Label: "∞"}
-		if t.DownloadRate != nil {
-			p.Speed = int(*t.DownloadRate)
-			p.Label = fmt.Sprintf("%d\u00a0Mbps", p.Speed)
-		}
-		out = append(out, p)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Speed != 0 && (out[j].Speed == 0 || out[i].Speed < out[j].Speed) })
-	return out
-}
-
-func RegisterHandler(r *gin.Engine, tm *template.Manager[*w.Context], sapi *api.Api, pg *cs.PG, offers *offer.Service) {
+func RegisterHandler(r *gin.Engine, tm *template.Manager[*w.Context], sapi *api.Api, pg *cs.PG) {
 	h := &Handler{
-		tb:     tm.MustRegisterViews("speedtest/*").WithLayout("main"),
-		sapi:   sapi,
-		pg:     pg,
-		offers: offers,
+		tb:   tm.MustRegisterViews("speedtest/*").WithLayout("main"),
+		sapi: sapi,
+		pg:   pg,
 	}
 	r.GET("/speedtest", h.get)
 	r.GET("/speedtest/:id", h.getShared)
@@ -254,12 +205,6 @@ func (s *Handler) buildResultData(speedMbps float64, tierName string, rateLimit 
 		})
 	}
 
-	planList := catalogPlans(s.offers.Catalog())
-	for i := range planList {
-		planList[i].IsCurrent = strings.EqualFold(planList[i].Name, tierName)
-		planList[i].Supported = speedMbps >= float64(planList[i].Speed)
-	}
-
 	rateLimited := rateLimit > 0 && speedMbps >= float64(rateLimit)*0.9
 
 	return &ResultData{
@@ -268,7 +213,6 @@ func (s *Handler) buildResultData(speedMbps float64, tierName string, rateLimit 
 		TierName:     tierName,
 		RateLimit:    rateLimit,
 		Quality:      quality,
-		Plans:        planList,
 		RateLimited:  rateLimited,
 		ShareURL:     shareURL,
 	}

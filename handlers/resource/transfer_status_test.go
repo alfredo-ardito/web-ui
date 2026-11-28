@@ -14,7 +14,6 @@ import (
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/statusview"
 	w "github.com/webtor-io/web-ui/services/web"
 )
@@ -28,16 +27,6 @@ import (
 // render would, without ever adding or removing a node.
 
 const txTorrentName = "Sintel.2010.1080p.WEB-DL"
-
-// txOffers is the storefront of 2026-09-24 (as in services/statusview's
-// tests): silver, 50 Mbps with a 7-day trial, is the promo plan; something
-// faster than 100 Mbps is not on sale.
-type txOffers struct{}
-
-func (txOffers) Promo() *offer.Offer {
-	return &offer.Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, TrialDays: 7, URL: "https://pay.example/silver"}
-}
-func (txOffers) FasterOnSale(r float64) bool { return r < 100 }
 
 // txMbps is a swarm rate in bytes a second that reads v Mbps (the rate
 // claim's megabit, 2^20 bits).
@@ -155,7 +144,7 @@ func txStates(t *testing.T) []txState {
 	for _, r := range rows {
 		v := statusview.Build(statusview.Input{
 			Lang: "ru", Loc: loc, Torrent: r.torrent, Viewer: r.viewer, LastViewer: r.last, ClaimCapMbps: 5,
-			Offers: txOffers{}, SizeBytes: gb12, BitrateMbps: r.bitrate,
+			SizeBytes: gb12, BitrateMbps: r.bitrate,
 		})
 		st := &TorrentStatus{State: r.torrent.State, Progress: r.torrent.Progress, Seeders: r.torrent.Seeders, Peers: r.torrent.Peers, View: v}
 		if r.torrent.Pieces {
@@ -198,7 +187,7 @@ func txTemplates(t *testing.T) *template.Template {
 // Vault database's word (idle) read as "checking", the viewer not drawn.
 func txPage() *w.Context {
 	st := &TorrentStatus{State: "idle"}
-	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free", offers: txOffers{}}
+	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free"}
 	gd := &GetData{
 		Args: &GetArgs{ID: intentHash, Page: 1, PageSize: pageSize},
 		Resource: &ExtendedResource{ResourceResponse: &ra.ResourceResponse{
@@ -246,9 +235,6 @@ func TestTransferStatusSSR(t *testing.T) {
 				"data-tx-seg":    2,
 				"data-tx-badge ": 1,
 				"data-tx-row":    4,
-				"data-tx-pbox":   2,
-				"data-tx-cta ":   2,
-				"data-tx-pclose": 2,
 				"data-tx-hint":   1,
 				"data-tx-vault":  1,
 				"data-tx-bar":    1,
@@ -321,10 +307,6 @@ func TestTransferStatusSSR(t *testing.T) {
 					hidden++
 				}
 			}
-			box := v.Plan != nil && v.Plan.Download.Box != nil
-			if !box {
-				hidden += 3
-			}
 			hint := v.Hint
 			if v.Plan != nil && v.Plan.Download.Hint != "" {
 				hint = v.Plan.Download.Hint
@@ -337,12 +319,6 @@ func TestTransferStatusSSR(t *testing.T) {
 			}
 			if n := count(html, " hidden"); n != hidden {
 				t.Errorf("%d hidden slots, want %d", n, hidden)
-			}
-			if box && st.Player == "none" {
-				b := v.Plan.Download.Box
-				if !strings.Contains(html, `href="`+b.CTA.URL+`"`) || !strings.Contains(html, `data-umami-event-state="`+st.Design+`"`) {
-					t.Errorf("the download box without its link or state:\n%s", html)
-				}
 			}
 		})
 	}

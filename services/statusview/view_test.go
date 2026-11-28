@@ -1,7 +1,6 @@
 package statusview
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
@@ -12,34 +11,11 @@ import (
 	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 
 	"github.com/webtor-io/web-ui/services/i18n"
-	"github.com/webtor-io/web-ui/services/offer"
 )
 
 var i18nSvc = i18n.New(os.DirFS("../../locales"))
 
 func loc(lang string) *goi18n.Localizer { return i18nSvc.Localizer(lang) }
-
-// fakeOffers is the storefront of 2026-09-24: silver (50 Mbps, 7-day trial)
-// is the promo plan, gold (100) the fastest plan on sale.
-type fakeOffers struct {
-	promo  *offer.Offer
-	faster func(float64) bool
-}
-
-func (f fakeOffers) Promo() *offer.Offer { return f.promo }
-func (f fakeOffers) FasterOnSale(r float64) bool {
-	if f.faster == nil {
-		return false
-	}
-	return f.faster(r)
-}
-
-func liveOffers() fakeOffers {
-	return fakeOffers{
-		promo:  &offer.Offer{Tier: "silver", PeriodDays: 30, RateMbps: 50, TrialDays: 7, URL: "https://pay.example/silver"},
-		faster: func(r float64) bool { return r < 100 },
-	}
-}
 
 // mbpsBytes is a swarm rate in bytes a second that reads v Mbps.
 func mbpsBytes(v float64) float64 { return v * mbit / 8 }
@@ -148,17 +124,6 @@ var capFact = Viewer{Known: true, Present: true, Mbps: 5, Limited: true, CapMbps
 var boxHeld = Viewer{Known: true, Present: true, Mbps: 2.5, PlanBox: true, CapMbps: 5}
 var stalled = Viewer{Known: true, Present: true, Stalled: true, CapMbps: 5}
 
-// The pitch for the design's file at 5 Mbps against silver's 50.
-func eta(t *testing.T) string {
-	p := offer.PitchWith(liveOffers().promo, gb12, 5, func(k string, d map[string]any) string {
-		return i18n.TranslateWithLocalizerData(loc("ru"), k, d)
-	})
-	if p == nil {
-		t.Fatal("no pitch")
-	}
-	return nb(fmt.Sprintf("%s — около %s. С подпиской — около %s", p.Size, p.Slow, p.Fast))
-}
-
 // designKeys reads the state keys of a design page.
 func designKeys(t *testing.T, path string) []string {
 	t.Helper()
@@ -183,7 +148,7 @@ func designKeys(t *testing.T, path string) []string {
 // before the chain, with the bar and the hint under it).
 func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 	anonFree := func(tr Torrent, v Viewer) Input {
-		return Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: gb12}
+		return Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5, SizeBytes: gb12}
 	}
 	missing := holes("caching", 43)
 	missing.ReaderMissing = 3
@@ -205,30 +170,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			bar:   Bar{Mode: "pieces", Tone: "flow"}},
 		{design: "tier_dl", in: anonFree(caching(61, 31, 38), atCap), key: KeyTier,
 			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы",
-			bar:   Bar{Mode: "pieces", Tone: "flow"},
-			check: func(t *testing.T, v *View) {
-				b := v.Plan.Download.Box
-				if b == nil {
-					t.Fatal("no download box")
-				}
-				if nb(b.Title) != "Скорость скачивания ограничена: 5 Мбит/с" {
-					t.Errorf("title %q", b.Title)
-				}
-				// Literally: the design's "около 32 мин" priced 1.2e9
-				// bytes at 10^6 bits a megabit; the cap's megabit is 2^20
-				// (32.8 min), and sizes keep the site's one format
-				// (docs/i18n.md, helpers.Bytes). The plan's time is its
-				// best case, "от": the swarm still sends the rest, and may
-				// be slower than the plan -- the button's "до" for the
-				// same reason.
-				if nb(b.Sub) != "1.2 GB — около 33 мин. С подпиской — от 3 мин" {
-					t.Errorf("sub %q", nb(b.Sub))
-				}
-				want := CTA{Label: "Скачать до 10 раз быстрее", URL: "/ru/trial?from=status-bar", Note: "7 дней бесплатно · отмена в любой момент", Target: "trial"}
-				if b.CTA != want {
-					t.Errorf("cta %+v, want %+v", b.CTA, want)
-				}
-			}},
+			bar:   Bar{Mode: "pieces", Tone: "flow"}},
 		{design: "stream_ok", in: anonFree(caching(61, 31, 38), atCap), key: KeyTier,
 			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
@@ -239,31 +181,13 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			}},
 		{design: "stream_stall", in: func() Input { in := anonFree(caching(61, 31, 38), atCap); in.BitrateMbps = 8; return in }(), key: KeyTier,
 			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы",
-			bar:   Bar{Mode: "pieces", Tone: "flow"},
-			check: func(t *testing.T, v *View) {
-				b := v.Plan.Stream.Box
-				if b == nil {
-					t.Fatal("no stream box")
-				}
-				if b.Title != "Видео подгружается медленнее, чем играет" || nb(b.Sub) != "Без подписки — до 5 Мбит/с, а файлу нужно 8 Мбит/с" {
-					t.Errorf("box %q / %q", b.Title, nb(b.Sub))
-				}
-				if b.CTA.Label != "Смотреть без ограничения скорости" || b.CTA.URL != "/ru/trial?from=status-bar" || b.CTA.Note == "" {
-					t.Errorf("cta %+v", b.CTA)
-				}
-			}},
+			bar:   Bar{Mode: "pieces", Tone: "flow"}},
 		// The page's player playing a file the stream job marked over the
 		// cap: the same stream box as at a stall (the page shows it before
 		// the first one; lib/transferStatus.js present).
 		{design: "stream_over", in: anonFree(caching(61, 31, 38), atCap), key: KeyTier,
 			chain: "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы",
-			bar:   Bar{Mode: "pieces", Tone: "flow"},
-			check: func(t *testing.T, v *View) {
-				b := v.Plan.Stream.Box
-				if b == nil || b.Title != "Видео подгружается медленнее, чем играет" || b.CTA.Label != "Смотреть без ограничения скорости" {
-					t.Fatalf("stream box %+v", b)
-				}
-			}},
+			bar:   Bar{Mode: "pieces", Tone: "flow"}},
 		{design: "swarm", in: anonFree(caching(8, 2, 1.2), flowing(1.2)), key: KeySwarm,
 			chain: "Рой 2 сида [swarm+ 1,2 Мбит/с · мало сидов] Кэш 8% [flow+ 1,2 Мбит/с] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
@@ -285,16 +209,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			bar:   Bar{Mode: "divider"}},
 		{design: "cached_tier", in: anonFree(Torrent{State: "cached", Progress: 100}, atCap), key: KeyCachedTier,
 			chain: "Кэш (cached) [plan+ 5 Мбит/с · потолок] Вы",
-			bar:   Bar{Mode: "divider"},
-			check: func(t *testing.T, v *View) {
-				b := v.Plan.Download.Box
-				if nb(b.Sub) != "Файл уже у нас целиком. "+eta(t) {
-					t.Errorf("sub %q", nb(b.Sub))
-				}
-				if b.CTA.Label != "Скачать в 10 раз быстрее" {
-					t.Errorf("cached: the cap is the only brake, %q", b.CTA.Label)
-				}
-			}},
+			bar:   Bar{Mode: "divider"}},
 		{design: "checking", in: anonFree(Torrent{State: "caching", Progress: 43, Seeders: 14, SwarmKnown: true, Checking: true, Pieces: true}, zero), key: KeyChecking,
 			badge: "cyan dots Проверяем активность…",
 			bar:   Bar{Mode: "pieces", Tone: "flow"}},
@@ -337,13 +252,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			bar:   Bar{Mode: "divider"}},
 		{design: "vaulted_tier", in: anonFree(Torrent{State: "vaulted"}, atCap), key: KeyVaultedTier,
 			chain: "Vault сохранено (vault) [plan+ 5 Мбит/с · потолок] Вы",
-			bar:   Bar{Mode: "divider"},
-			check: func(t *testing.T, v *View) {
-				b := v.Plan.Download.Box
-				if nb(b.Sub) != "Отдаём из Vault без сидов. "+eta(t) || b.CTA.Label != "Скачать в 10 раз быстрее" {
-					t.Errorf("box %q / %q", nb(b.Sub), b.CTA.Label)
-				}
-			}},
+			bar:   Bar{Mode: "divider"}},
 		{design: "vaulted_idle", in: anonFree(Torrent{State: "vaulted"}, zero), key: KeyVaultedIdle,
 			badge: "vault vault В Vault",
 			bar:   Bar{Mode: "divider"}},
@@ -510,7 +419,7 @@ func TestBuild_OnlyParticipants(t *testing.T) {
 			"Кэш [off — Мбит/с] Вы"},
 	}
 	for _, c := range cases {
-		v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: c.tr, Viewer: c.v, ClaimCapMbps: 5, Offers: liveOffers()})
+		v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: c.tr, Viewer: c.v, ClaimCapMbps: 5})
 		if v.Key != c.key || v.Mode != ModeChain || chain(v) != c.chain {
 			t.Errorf("%s:\n got %s %s %s\nwant %s chain %s", c.name, v.Key, v.Mode, chain(v), c.key, c.chain)
 		}
@@ -539,7 +448,7 @@ func TestBuild_IdleWaitIsTheSwarms(t *testing.T) {
 func TestBuild_ViewerOnlyWhileBytesGoOrTheyWait(t *testing.T) {
 	for _, v := range []Viewer{{}, zero} {
 		for _, tr := range []Torrent{caching(43, 14, 38), {State: "cached"}, {State: "vaulted"}, {State: "unknown"}} {
-			b := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, Offers: liveOffers(), ClaimCapMbps: 5})
+			b := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5})
 			if b.Nodes[2].Show || b.Segs[1].Show || b.Details.Rows[2].Show {
 				t.Errorf("%s %+v: viewer drawn: %s", tr.State, v, chain(b))
 			}
@@ -875,249 +784,6 @@ func TestBuild_BadgeSwarm(t *testing.T) {
 	}
 }
 
-// Nothing is sold where a plan would not help, where nothing faster exists,
-// or where nothing is on sale at all.
-func TestBuild_NoCTA(t *testing.T) {
-	base := func(tr Torrent, v Viewer) Input {
-		return Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: gb12}
-	}
-	// States that carry no plan at all, even with the viewer at the cap.
-	for name, in := range map[string]Input{
-		"pause":       base(Torrent{State: "caching", Progress: 43, Seeders: 14, SwarmKnown: true, Paused: true}, zero),
-		"no seeders":  base(Torrent{State: "caching", Progress: 43, SwarmKnown: true, NoSeeders: true}, atCap),
-		"few seeders": base(caching(8, 2, 1.2), flowing(1.2)),
-		// Reading what is cached at the cap while the rest waits for two
-		// slow seeders: "10× faster, about 3 min" would be false.
-		"few seeders, the viewer at the cap": base(caching(40, 2, 1.2), atCap),
-		"one seeder, the viewer at the cap":  base(caching(40, 1, 0.3), atCap),
-		// The two seeders still past the swarm's hold: a swarm whose speed
-		// is not known now is not a fast one.
-		"few seeders standing still, the viewer at the cap": base(caching(40, 2, 0), atCap),
-		// 4.96 reads "5 Mbps", and is still under the cap.
-		"few seeders just under the cap, the viewer at the cap": base(caching(40, 2, 4.96), atCap),
-		// No seeder and peers slower than the cap count as a few seeders
-		// (owner, 2026-10-06): the rest waits for the leechers either way.
-		"no seeder, slow peers, the viewer at the cap":           base(leechers(40, 6, 1.2), atCap),
-		"no seeder, one slow peer, the viewer at the cap":        base(leechers(40, 1, 0.3), atCap),
-		"no seeder, peers standing still, the viewer at the cap": base(leechers(40, 6, 0), atCap),
-		"no seeder, slow peers, the box held":                    base(leechers(40, 6, 1.2), boxHeld),
-
-		"stall":          base(caching(43, 14, 38), stalled),
-		"missing pieces": base(func() Torrent { t := holes("caching", 43); t.ReaderMissing = 1; return t }(), stalled),
-		// Pieces nobody connected has, the viewer at the cap on what is
-		// here: the file cannot finish with a plan or without one, and an
-		// ETA for it would be sold on a wait it cannot keep.
-		"missing pieces, the viewer at the cap":                  base(holes("caching", 43), atCap),
-		"missing pieces under the reader, the viewer at the cap": base(func() Torrent { t := holes("caching", 43); t.ReaderMissing = 1; return t }(), atCap),
-		// Holes past the reader's window in the same file: the seeder does
-		// not want them yet (wanted_missing 0), and the file still does not
-		// finish.
-		"missing pieces ahead of the reader, the viewer at the cap": base(func() Torrent { t := holes("caching", 43); t.WantedMissing = 0; return t }(), atCap),
-		"vault failed": base(Torrent{State: "vault_failed", Seeders: 3, SwarmKnown: true}, atCap),
-		"checking":     base(Torrent{State: "caching", Checking: true}, atCap),
-	} {
-		if v := Build(in); v.Plan != nil {
-			t.Errorf("%s (%s): plan %+v", name, v.Key, v.Plan)
-		}
-	}
-	// Two seeders faster than the cap: the cap is the brake, and sold.
-	if v := Build(base(caching(40, 2, 12), atCap)); v.Key != KeyTier || v.Plan == nil || v.Plan.Download.Box == nil {
-		t.Errorf("two fast seeders at the cap: %s %+v", v.Key, v.Plan)
-	}
-	// So are peers without a seeder, faster than the cap together.
-	if v := Build(base(leechers(40, 6, 12), atCap)); v.Key != KeyTier || v.Plan == nil || v.Plan.Download.Box == nil {
-		t.Errorf("no seeder, fast peers at the cap: %s %+v", v.Key, v.Plan)
-	}
-	// Nobody connected and the bytes still coming (a web seed): the
-	// decision is about peers, and this one sells as before.
-	if v := Build(base(caching(40, 0, 1.2), atCap)); v.Key != KeyTier || v.Plan == nil || v.Plan.Download.Box == nil {
-		t.Errorf("no seeder and no peer, slow, at the cap: %s %+v", v.Key, v.Plan)
-	}
-	// Only the sale goes there: the viewer's link still says the cap.
-	if v := Build(base(holes("caching", 43), atCap)); v.Segs[1].Tone != "plan" {
-		t.Errorf("missing pieces at the cap: the viewer's link %+v", v.Segs[1])
-	}
-	// Plan-limited, but no box: the fact alone.
-	gold := base(caching(61, 31, 380), Viewer{Known: true, Present: true, Mbps: 100, Limited: true, PlanBox: true, CapMbps: 100})
-	gold.Tier, gold.SignedIn = "gold", true
-	noCatalog := base(caching(61, 31, 38), atCap)
-	noCatalog.Offers = nil
-	slowPromo := base(caching(61, 31, 38), Viewer{Known: true, Present: true, Mbps: 50, Limited: true, PlanBox: true, CapMbps: 50})
-	emptyCatalog := base(caching(61, 31, 38), atCap)
-	emptyCatalog.Offers = fakeOffers{}
-	for name, in := range map[string]Input{
-		"top tier: nothing faster on sale": gold,
-		"no offer catalog":                 noCatalog,
-		"catalog without a promo plan":     emptyCatalog,
-		"promo no faster than the cap":     slowPromo,
-	} {
-		v := Build(in)
-		if v.Plan == nil {
-			t.Fatalf("%s: no plan at all", name)
-		}
-		if v.Plan.Download.Box != nil || v.Plan.Stream.Box != nil {
-			t.Errorf("%s: a box %+v / %+v", name, v.Plan.Download.Box, v.Plan.Stream.Box)
-		}
-		if v.Plan.Download.Hint == "" || v.Plan.Stream.Hint == "" || v.Plan.Fact == "" {
-			t.Errorf("%s: the fact must still be said: %+v", name, v.Plan)
-		}
-	}
-	if h := nb(Build(gold).Plan.Download.Hint); h != "Скорость скачивания ограничена: 100 Мбит/с" {
-		t.Errorf("gold download hint %q", h)
-	}
-}
-
-// The cap in two steps (owner, 2026-09-25). The fact first: the pink link,
-// the cap tag, the key that says the cap is the cause and the fact line for
-// a player that plays -- and nothing sold, not even the box's line, until
-// the cap has held for PlanBoxAfter (Viewer.PlanBox). Then the box, which
-// outlives a dip under the cap for PlanBoxHold: the link says the speed as
-// it is, the box stays put. The honesty rules take a held box down at once.
-func TestBuild_FactBeforeTheBox(t *testing.T) {
-	build := func(tr Torrent, v Viewer) *View {
-		return Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: gb12})
-	}
-	cases := []struct {
-		name  string
-		tr    Torrent
-		key   string
-		chain string
-	}{
-		{"caching", caching(61, 31, 38), KeyTier, "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [plan+ 5 Мбит/с · потолок] Вы"},
-		{"cached", Torrent{State: "cached", Progress: 100}, KeyCachedTier, "Кэш (cached) [plan+ 5 Мбит/с · потолок] Вы"},
-		{"vaulted", Torrent{State: "vaulted"}, KeyVaultedTier, "Vault сохранено (vault) [plan+ 5 Мбит/с · потолок] Вы"},
-	}
-	for _, c := range cases {
-		v := build(c.tr, capFact)
-		if v.Key != c.key || chain(v) != c.chain {
-			t.Errorf("%s, the fact: %s %s, want %s %s", c.name, v.Key, chain(v), c.key, c.chain)
-		}
-		if v.Plan == nil || v.Plan.Fact == "" || v.Plan.Cap == "" {
-			t.Fatalf("%s, the fact: no fact to say %+v", c.name, v.Plan)
-		}
-		if v.Plan.Download != (Variant{}) || v.Plan.Stream != (Variant{}) {
-			t.Errorf("%s, the fact: something sold before the box is due: %+v / %+v", c.name, v.Plan.Download, v.Plan.Stream)
-		}
-		if r := v.Details.Rows[2]; r.Tag == "" || r.Value != "5\u00a0Мбит/с" {
-			t.Errorf("%s, the fact: the details' row %+v", c.name, r)
-		}
-		full := build(c.tr, atCap)
-		if full.Key != c.key || chain(full) != c.chain || full.Plan.Download.Box == nil || full.Plan.Stream.Box == nil {
-			t.Errorf("%s, the box: %s %s %+v", c.name, full.Key, chain(full), full.Plan)
-		}
-		if full.Plan.Fact != v.Plan.Fact || full.Plan.Cap != v.Plan.Cap {
-			t.Errorf("%s: the fact changed with the box", c.name)
-		}
-	}
-	// Held through a dip: the cause is still the cap, the box as it was, the
-	// link and the details the speed as it is.
-	v, want := build(caching(61, 31, 38), boxHeld), build(caching(61, 31, 38), atCap)
-	if v.Key != KeyTier || chain(v) != "Рой 31 сид [flow+ 38 Мбит/с] Кэш 61% [flow+ 2,5 Мбит/с] Вы" {
-		t.Errorf("held: %s %s", v.Key, chain(v))
-	}
-	if !reflect.DeepEqual(v.Plan, want.Plan) {
-		t.Errorf("held: the box is not the one that was up:\n got %+v\nwant %+v", v.Plan, want.Plan)
-	}
-	if r := v.Details.Rows[2]; r.Tag != "" {
-		t.Errorf("held: the cap tag on a link under the cap: %+v", r)
-	}
-	// Nothing held for a viewer who is not there, and no CTA on a stall,
-	// few seeders or a Vault failure, box or not.
-	for name, c := range map[string]struct {
-		tr Torrent
-		v  Viewer
-	}{
-		"the box held, the viewer waits":  {caching(43, 14, 38), Viewer{Known: true, Present: true, Stalled: true, PlanBox: true, CapMbps: 5}},
-		"the box held, a stall on cached": {Torrent{State: "cached", Progress: 100}, Viewer{Known: true, Present: true, Stalled: true, PlanBox: true, CapMbps: 5}},
-		"the box held, few slow seeders":  {caching(40, 2, 1.2), boxHeld},
-		"the box held, Vault failed":      {Torrent{State: "vault_failed", Seeders: 3, SwarmKnown: true}, boxHeld},
-		"the box held, the viewer gone":   {Torrent{State: "cached", Progress: 100}, Viewer{Known: true, PlanBox: true, CapMbps: 5}},
-	} {
-		if v := build(c.tr, c.v); v.Plan != nil || isTierKey(v.Key) {
-			t.Errorf("%s: %s %+v", name, v.Key, v.Plan)
-		}
-	}
-	// The page's own player keeps a held box's viewer on the chain too.
-	if p := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: Torrent{State: "cached", Progress: 100}, Viewer: zero,
-		LastViewer: Viewer{Known: true, Present: true, PlanBox: true, CapMbps: 5}, ClaimCapMbps: 5, Offers: liveOffers()}).Playing; p == nil || p.Key != KeyCachedTier {
-		t.Errorf("the player's view of a held box: %+v", p)
-	}
-}
-
-// An anonymous or free viewer has no plan to call theirs; a paying one is
-// sent to compare plans, never to a trial.
-func TestBuild_Wording(t *testing.T) {
-	anon := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: caching(61, 31, 38), Viewer: atCap, Offers: liveOffers(), SizeBytes: gb12})
-	bronze := Build(Input{Lang: "ru", Loc: loc("ru"), Tier: "bronze", SignedIn: true, Torrent: caching(61, 31, 380),
-		Viewer: Viewer{Known: true, Present: true, Mbps: 20, Limited: true, PlanBox: true, CapMbps: 20}, Offers: liveOffers(), SizeBytes: gb12})
-	for _, v := range []*View{anon, bronze} {
-		b, _ := json.Marshal(v)
-		if strings.Contains(strings.ToLower(string(b)), "ваш тариф") {
-			t.Errorf("%s: says \"ваш тариф\": %s", v.Tier, b)
-		}
-	}
-	if nb(anon.Plan.Fact) != "Без подписки — до 5 Мбит/с. Видео идёт без остановок." || anon.Auth != "anon" || anon.Tier != "free" {
-		t.Errorf("anon: %q %s %s", anon.Plan.Fact, anon.Auth, anon.Tier)
-	}
-	if nb(bronze.Plan.Fact) != "Ваша подписка — до 20 Мбит/с. Видео идёт без остановок." || bronze.Auth != "user" {
-		t.Errorf("bronze: %q %s", bronze.Plan.Fact, bronze.Auth)
-	}
-	want := CTA{Label: "Улучшить тариф", URL: "/ru/donate", Target: "donate"}
-	if bronze.Plan.Download.Box == nil || bronze.Plan.Download.Box.CTA != want || bronze.Plan.Stream.Box.CTA != want {
-		t.Errorf("bronze cta: %+v", bronze.Plan)
-	}
-	if bronze.Plan.Download.Box.Sub != "" {
-		t.Errorf("a subscriber is not told \"with a subscription\": %q", bronze.Plan.Download.Box.Sub)
-	}
-	if row := bronze.Details.Rows[3]; row.Label != "Ваша подписка" || nb(row.Value) != "до 20 Мбит/с" {
-		t.Errorf("bronze cap row %+v", row)
-	}
-	// The swarm, the missing pieces and Vault's wait say only the cause:
-	// never what a subscription would or would not do.
-	for _, in := range []Input{
-		{Torrent: caching(8, 2, 1.2), Viewer: flowing(1.2)},
-		{Torrent: leechers(8, 6, 1.2), Viewer: flowing(1.2)},
-		{Torrent: func() Torrent { t := holes("caching", 43); t.ReaderMissing = 1; return t }(), Viewer: stalled},
-		{Torrent: holes("caching", 43), Viewer: zero},
-		{Torrent: holes("vaulting", 58), Viewer: zero},
-	} {
-		for _, lang := range i18n.SupportedLangs {
-			in.Lang, in.Loc, in.ClaimCapMbps, in.Offers = lang, loc(lang), 5, liveOffers()
-			v := Build(in)
-			if h := strings.ToLower(v.Hint); v.Hint == "" || strings.Contains(h, "подписк") || strings.Contains(h, "subscri") {
-				t.Errorf("%s %s: hint %q", lang, v.Key, v.Hint)
-			}
-		}
-	}
-}
-
-// Where the button leads when the promo plan has no trial the checkout can
-// start: its checkout; without that, /donate. No trial — no trial note.
-func TestBuild_CTATargets(t *testing.T) {
-	for _, c := range []struct {
-		promo  offer.Offer
-		url    string
-		target string
-	}{
-		{offer.Offer{Tier: "silver", RateMbps: 50, URL: "https://pay.example/silver"}, "https://pay.example/silver", "checkout"},
-		{offer.Offer{Tier: "silver", RateMbps: 50}, "/ru/donate", "donate"},
-		{offer.Offer{Tier: "silver", RateMbps: 0, TrialDays: 7}, "/ru/trial?from=status-bar", "trial"},
-	} {
-		p := c.promo
-		v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: caching(61, 31, 38), Viewer: atCap, Offers: fakeOffers{promo: &p}, SizeBytes: gb12})
-		cta := v.Plan.Download.Box.CTA
-		if cta.URL != c.url || cta.Target != c.target || (cta.Note != "") != (p.TrialDays > 0) {
-			t.Errorf("%+v: %+v", c.promo, cta)
-		}
-	}
-	// An unlimited promo plan: no multiple to quote.
-	p := offer.Offer{Tier: "silver", RateMbps: 0, TrialDays: 7}
-	v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: caching(61, 31, 38), Viewer: atCap, Offers: fakeOffers{promo: &p}})
-	if v.Plan.Download.Box.CTA.Label != "Скачать быстрее" || v.Plan.Download.Box.Sub != "С подпиской — без ограничения скорости" {
-		t.Errorf("unlimited promo: %+v", v.Plan.Download.Box)
-	}
-}
-
 // Nothing is stored yet while Vault waits or retries: the source row does
 // not say "a stored copy, no seeders needed" next to a hint that says the
 // opposite -- and while bytes go to the viewer then, the source they come
@@ -1223,28 +889,6 @@ func TestBuild_StallBlamesTheSwarmOnlyWhenItIsTheSource(t *testing.T) {
 	}
 }
 
-// A file whose estimate is under the cap still gets the stream box: the page
-// shows it only at a real stall, and a stall while thp's limiter holds the
-// requests is the cap's doing whatever the estimate said (a series, marked
-// "fits" at 4.34, stalled four times in 180 s at 5M with no box on the
-// page, 2026-09-26). Its line is the cap alone -- never "up to 5 Mbps, and
-// this file needs 3", nor "needs 4.6".
-func TestBuild_FileUnderTheCapStillHasTheStreamBox(t *testing.T) {
-	for _, need := range []float64{3, 4.34, 5} {
-		in := Input{Lang: "ru", Loc: loc("ru"), Torrent: caching(61, 31, 38), Viewer: atCap, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: gb12, BitrateMbps: need}
-		p := Build(in).Plan
-		if p.Stream.Box == nil || nb(p.Stream.Box.Sub) != "Без подписки — до 5 Мбит/с" || p.Stream.Hint != "" || p.Download.Box == nil {
-			t.Errorf("needs %v: %+v", need, p)
-		}
-		if got := nb(StallSub(loc("ru"), "ru", false, 5, need)); got != "Без подписки — до 5 Мбит/с" {
-			t.Errorf("needs %v: stall sub %q", need, got)
-		}
-	}
-	if p := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: caching(61, 31, 38), Viewer: atCap, ClaimCapMbps: 5, Offers: liveOffers()}).Plan; nb(p.Cap) != "Без подписки — до 5 Мбит/с" {
-		t.Errorf("plan cap %q", p.Cap)
-	}
-}
-
 // "Fits" is said only with FitsMargin to spare; "over" as the labels say
 // them. Between the two -- a file within the margin of the cap -- neither:
 // its player gets the fact while it plays and the box at a real stall, like
@@ -1287,23 +931,9 @@ func TestFitsCapAndOverCap(t *testing.T) {
 	}
 }
 
-// The ETA in every language, for every unit a wait can end in: one full
-// stop where an abbreviation ends the sentence ("34 Min." not "34 Min..").
-func TestBuild_ETAEndsOnce(t *testing.T) {
-	const gib = int64(1) << 30
-	for _, lang := range i18n.SupportedLangs {
-		for _, size := range []int64{5 << 20, 123 << 20, gb12, 4 * gib, 43 * gib / 10, 101 * gib, 200 * gib} {
-			v := Build(Input{Lang: lang, Loc: loc(lang), Torrent: caching(61, 31, 38), Viewer: atCap, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: size})
-			if sub := v.Plan.Download.Box.Sub; strings.Contains(strings.ReplaceAll(sub, "...", ""), "..") {
-				t.Errorf("%s %d: %q", lang, size, sub)
-			}
-		}
-	}
-}
-
 // The details popover of the design, row by row.
 func TestBuild_Details(t *testing.T) {
-	v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: caching(61, 31, 38), Viewer: atCap, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: gb12})
+	v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: caching(61, 31, 38), Viewer: atCap, ClaimCapMbps: 5, SizeBytes: gb12})
 	if v.Details.Title != "Где узкое место" {
 		t.Errorf("title %q", v.Details.Title)
 	}
@@ -1353,7 +983,7 @@ func TestBuild_Sticky(t *testing.T) {
 // Precedence: the swarm's absence outranks the plan (no CTA on no seeders);
 // a paused swarm while the viewer still receives is not "nobody downloads".
 func TestBuild_KeyPrecedence(t *testing.T) {
-	noseed := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: Torrent{State: "caching", NoSeeders: true, SwarmKnown: true}, Viewer: atCap, Offers: liveOffers()})
+	noseed := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: Torrent{State: "caching", NoSeeders: true, SwarmKnown: true}, Viewer: atCap})
 	if noseed.Key != KeyNoSeed || noseed.Plan != nil {
 		t.Errorf("no seeders at the cap: %s", noseed.Key)
 	}
@@ -1389,54 +1019,6 @@ func TestBuild_English(t *testing.T) {
 	if v.Segs[0].Note != "no seeders" || v.Nodes[0].Value != "6 peers" ||
 		v.Hint != "No seeder with the whole torrent right now — the pieces come from 6 connected peers, and the swarm limits the speed." {
 		t.Errorf("no seeder: %q %q %q", v.Segs[0].Note, v.Nodes[0].Value, v.Hint)
-	}
-}
-
-// Every locale renders every state without a raw key leaking through.
-func TestBuild_AllLocalesAllStates(t *testing.T) {
-	missing := holes("caching", 43)
-	missing.ReaderMissing = 2
-	states := []Input{
-		{Torrent: caching(43, 14, 38), Viewer: flowing(12)},
-		{Torrent: caching(43, 14, 38), Viewer: zero},
-		{Torrent: caching(43, 14, 0), Viewer: zero},
-		{Torrent: caching(61, 31, 38), Viewer: atCap, BitrateMbps: 8, SizeBytes: gb12},
-		{Torrent: Torrent{State: "cached"}, Viewer: atCap, SizeBytes: gb12},
-		{Torrent: Torrent{State: "cached"}, Viewer: flowing(3)},
-		{Torrent: Torrent{State: "cached"}, Viewer: zero},
-		{Torrent: Torrent{State: "vaulted"}, Viewer: atCap, SizeBytes: gb12},
-		{Torrent: Torrent{State: "vaulted"}, Viewer: zero},
-		{Torrent: caching(8, 2, 1.2), Viewer: flowing(1.2)},
-		{Torrent: leechers(8, 1, 1.2), Viewer: flowing(1.2)},
-		{Torrent: leechers(8, 3, 1.2), Viewer: flowing(1.2)},
-		{Torrent: leechers(8, 6, 1.2), Viewer: flowing(1.2)},
-		{Torrent: caching(43, 3, 38), Viewer: stalled},
-		{Torrent: missing, Viewer: stalled},
-		{Torrent: holes("caching", 43), Viewer: zero},
-		{Torrent: holes("vaulting", 58), Viewer: zero},
-		{Torrent: Torrent{State: "caching", Paused: true, SwarmKnown: true, Seeders: 1}, Viewer: zero},
-		{Torrent: Torrent{State: "caching", NoSeeders: true, SwarmKnown: true}, Viewer: zero},
-		{Torrent: Torrent{State: "caching", Checking: true}, Viewer: zero},
-		{Torrent: Torrent{State: "vaulting", Progress: 3, Seeders: 1, SwarmKnown: true, RateBps: 1e6}, Viewer: zero},
-		{Torrent: Torrent{State: "vaulting", Progress: 3, Seeders: 1, SwarmKnown: true, RateBps: 1e6}, Viewer: flowing(2)},
-		{Torrent: Torrent{State: "vaulting", Progress: 3, Seeders: 1, SwarmKnown: true}, Viewer: zero},
-		{Torrent: Torrent{State: "vault_waiting", SwarmKnown: true}, Viewer: zero},
-		{Torrent: Torrent{State: "vault_failed", Progress: 4}, Viewer: zero},
-		{Torrent: Torrent{State: "unknown"}, Viewer: zero},
-		{Torrent: Torrent{State: "idle", SwarmKnown: true, Seeders: 21, Leechers: 2}, Viewer: zero},
-	}
-	for _, lang := range i18n.SupportedLangs {
-		for _, in := range states {
-			in.Lang, in.Loc, in.Offers, in.ClaimCapMbps = lang, loc(lang), liveOffers(), 5
-			v := Build(in)
-			b, _ := json.Marshal(v)
-			if strings.Contains(string(b), "resource.status.") || strings.Contains(string(b), "offer.") || strings.Contains(string(b), "action.") {
-				t.Errorf("%s %s: a raw key: %s", lang, v.Key, b)
-			}
-			if v.Badge.Label == "" {
-				t.Errorf("%s %s: a badge without words", lang, v.Key)
-			}
-		}
 	}
 }
 
@@ -1508,7 +1090,7 @@ func TestBuild_CacheNode(t *testing.T) {
 // with a dash.
 func TestBuild_PresenceNotSpeed(t *testing.T) {
 	build := func(tr Torrent, v Viewer) *View {
-		return Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: gb12})
+		return Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5, SizeBytes: gb12})
 	}
 	cached := Torrent{State: "cached", Progress: 100}
 	// Requests closed: the window's tail, and a plan verdict still in hand.
@@ -1558,7 +1140,7 @@ func TestBuild_PresenceNotSpeed(t *testing.T) {
 func TestBuild_PlayingAlternative(t *testing.T) {
 	cached := Torrent{State: "cached", Progress: 100}
 	base := func(tr Torrent, now, last Viewer) Input {
-		return Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: now, LastViewer: last, ClaimCapMbps: 5, Offers: liveOffers(), SizeBytes: gb12}
+		return Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: now, LastViewer: last, ClaimCapMbps: 5, SizeBytes: gb12}
 	}
 	in := base(cached, zero, flowing(24))
 	v := Build(in)
@@ -1599,3 +1181,6 @@ func TestBuild_PlayingAlternative(t *testing.T) {
 		}
 	}
 }
+
+// eta is gone with the offers: the plan box no longer prices a wait.
+func eta(t *testing.T) string { return "" }

@@ -98,7 +98,6 @@
         {{- else }}<a class="tx-vlink" data-tx-vault href="{{ langPath $lang "/login" }}?from=vault&return-url={{ $page }}" data-async-target="main" data-umami-event="vault-clicked-anonymous" data-umami-event-location="status"{{ if not .Vault }} hidden{{ end }}>
         {{- end }}<svg aria-hidden="true"><use href="#tx-i-vault"></use></svg><span>{{ t $lang "resource.status.vaultLink" }}</span></a>
         {{- end }}</p>
-    {{- template "resource/status_pbox" $ }}
     {{- /* "Where the bottleneck is". popover="auto": opens from the chain,
          closes on Esc and on a press outside with no script at all; the
          script only places it under the chain (lib/transferStatus.js). */}}
@@ -113,7 +112,6 @@
             <div class="tx-rv" data-tx-rv>{{ .Value }}</div>
         </div>
         {{- end }}
-        <div class="tx-dplan" data-tx-dplan{{ if not (and .Plan .Plan.Download.Box) }} hidden{{ end }}>{{ template "resource/status_pbox" $ }}</div>
     </div>
 </div>
 {{- end }}
@@ -133,33 +131,3 @@
 <span class="tx-seg" data-tx-seg data-tone="{{ .Tone }}"{{ if .On }} data-moving{{ end }}{{ if .Dots }} data-dots{{ end }}{{ if not .Show }} hidden{{ end }}><span class="tx-trk"><span class="tx-ln"></span><svg class="tx-lk" aria-hidden="true"><use href="#tx-i-lock"></use></svg><span class="tx-sp"><svg class="tx-pz" aria-hidden="true"><use href="#tx-i-pause"></use></svg><span class="tx-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tx-spd">{{ .Speed }}</span><i class="tx-note">{{ with .Note }}· {{ . }}{{ end }}</i></span><svg class="tx-hd" aria-hidden="true"><use href="#tx-i-head"></use></svg></span></span>
 {{- end }}
 
-{{/* The plan box: bolt, title and ETA; the button and the trial note under
-     it; the viewer's × in the top-right corner. Called with the block's own
-     (withContext $ view). Rendered twice per block -- under the bar and in
-     the details (whose copy shows no ×: the popover has its own close) --
-     and hidden unless the plan binds and there is something faster to sell.
-     Once up on a page view it stays until the × (lib/transferStatus.js
-     keepBox; owner, 2026-09-27). The clicks are Umami's own
-     (data-umami-event: the button's, the ×'s dismiss, the same props); the
-     impression is counted by the script when the button has been at least
-     half on screen for a second. The ×'s name says what it does -- the box
-     goes for a day on every torrent -- not the popover's plain "Close". */}}
-{{ define "resource/status_pbox" }}
-{{- $v := .Data }}{{ $box := false }}
-{{- with $v.Plan }}{{ with .Download.Box }}{{ $box = . }}{{ end }}{{ end }}
-{{- $key := $v.Key }}{{ if eq $v.Key "tier" }}{{ $key = "tier_dl" }}{{ end }}
-<div class="tx-pbox" data-tx-pbox{{ if not $box }} hidden{{ end }}>
-    <div class="tx-pl"><svg class="tx-bolt" aria-hidden="true"><use href="#tx-i-bolt"></use></svg><div class="min-w-0"><div class="tx-pt" data-tx-pt>{{ if $box }}{{ $box.Title }}{{ end }}</div><div class="tx-ps" data-tx-ps>{{ if $box }}{{ $box.Sub }}{{ end }}</div></div></div>
-    <div class="tx-pr">
-        <a class="tx-sbtn" data-tx-cta{{ if $box }} href="{{ $box.CTA.URL }}"{{ end }} target="_blank" rel="noopener"
-           data-umami-event="donate-status-bar" data-umami-event-ctx="download" data-umami-event-location="card"
-           data-umami-event-auth="{{ $v.Auth }}" data-umami-event-state="{{ $key }}" data-umami-event-tier="{{ $v.Tier }}"
-           data-umami-event-target="{{ if $box }}{{ $box.CTA.Target }}{{ end }}"><svg aria-hidden="true"><use href="#tx-i-bolt"></use></svg><span data-tx-cta-label>{{ if $box }}{{ $box.CTA.Label }}{{ end }}</span></a>
-        <span class="tx-pn" data-tx-pn>{{ if $box }}{{ $box.CTA.Note }}{{ end }}</span>
-    </div>
-    <button type="button" class="tx-px" data-tx-pclose aria-label="{{ t .Ctx.Lang "resource.status.dismissBox" }}"
-            data-umami-event="donate-status-bar-dismiss" data-umami-event-ctx="download" data-umami-event-location="card"
-            data-umami-event-auth="{{ $v.Auth }}" data-umami-event-state="{{ $key }}" data-umami-event-tier="{{ $v.Tier }}"
-            data-umami-event-target="{{ if $box }}{{ $box.CTA.Target }}{{ end }}"><svg aria-hidden="true"><use href="#tx-i-close"></use></svg></button>
-</div>
-{{- end }}

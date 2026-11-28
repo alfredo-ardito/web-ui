@@ -145,7 +145,7 @@ func newResourceRouterAs(t *testing.T, restAPI *httptest.Server, v *vault.Vault,
 	tm := template.NewManager[*web.Context](re)
 	// A database handle without a host (Get is nil): an anonymous visitor's
 	// page renders without a database, a signed-in one's does not.
-	RegisterHandler(c, r, tm, api.New(c, restAPI.Client()), nil, &cs.PG{}, v, nil, nil)
+	RegisterHandler(c, r, tm, api.New(c, restAPI.Client()), nil, &cs.PG{}, v, nil)
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)

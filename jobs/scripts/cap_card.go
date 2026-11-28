@@ -2,7 +2,6 @@ package scripts
 
 import (
 	"github.com/webtor-io/web-ui/services/i18n"
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -40,13 +39,6 @@ type CapCard struct {
 	// name or "free".
 	Auth string
 	Tier string
-}
-
-// Sells: the promo plan o is on sale and faster than the viewer's cap -- the
-// status box's own test for a button (statusview.PromoFaster). Template
-// usage: {{ if $card.Sells . }} inside {{ with promoOffer }}.
-func (cc *CapCard) Sells(o *offer.Offer) bool {
-	return cc != nil && statusview.PromoFaster(o, cc.CapMbps)
 }
 
 // NewCapCard is the card for the viewer of c, in their language; nil without

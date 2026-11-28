@@ -55,7 +55,7 @@ func TestStatusStream_AvailabilityEndToEnd(t *testing.T) {
 				`"availability":1,"availability_known":true,"wanted_missing":0,"reader_missing":0,"missing":null,"missing_unchanged":false}`},
 		}
 	})
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	// Parallel only past the setup: statusServer's i18n.New writes the
 	// package's globals.
@@ -131,7 +131,7 @@ func TestStatusStream_BadgeTenSecondsAfterTheLastPiece(t *testing.T) {
 			64<<20, (8+4*i)<<20, 8+i, avail)})
 	}
 	node := newFakeNode(t, nil, func(n *fakeNode) { n.stats = frames })
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	// Parallel only past the setup: statusServer's i18n.New writes the
 	// package's globals.
@@ -202,7 +202,7 @@ func TestStatusStream_CompleteTorrentStaysCachedWhenTheStreamCloses(t *testing.T
 		}
 		f.statsEnd = true
 	})
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -265,7 +265,7 @@ func TestStatusStream_SeederRolloutMidDownloadReconnects(t *testing.T) {
 		f.statsNext = []statFrame{{0, statsFrameJSON(n, n, 5, 2, "")}}
 		f.statsEnd = true
 	})
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -311,7 +311,7 @@ func TestStatusStream_FirstMessageWaitsForTheFirstFrame(t *testing.T) {
 	node := newFakeNode(t, nil, func(n *fakeNode) {
 		n.stats = []statFrame{{1500 * time.Millisecond, statsFrameJSON(64, 40, 5, 2, "")}}
 	})
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -329,7 +329,7 @@ func TestStatusStream_FirstMessageWaitIsCapped(t *testing.T) {
 	node := newFakeNode(t, nil, func(n *fakeNode) {
 		n.stats = []statFrame{{firstStatusWait + 5*time.Second, statsFrameJSON(64, 40, 5, 2, "")}}
 	})
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -362,7 +362,7 @@ func TestStatusStream_EveryMessageSaysSomethingNew(t *testing.T) {
 	for _, q := range []string{"&session=1", ""} {
 		t.Run("query"+q, func(t *testing.T) {
 			node := newFakeNode(t, nil, func(f *fakeNode) { f.stats = frames })
-			h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+			h := &Handler{api: testAPI(t, node.srv)}
 			srv := statusServer(t, h, "free", "5M")
 			ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 			defer cancel()

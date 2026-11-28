@@ -15,7 +15,6 @@ import (
 	"github.com/webtor-io/web-ui/handlers/discover"
 	"github.com/webtor-io/web-ui/handlers/discover_ai"
 	"github.com/webtor-io/web-ui/handlers/discover_watchlist"
-	"github.com/webtor-io/web-ui/handlers/donate"
 	we "github.com/webtor-io/web-ui/handlers/embed"
 	wee "github.com/webtor-io/web-ui/handlers/embed/example"
 	"github.com/webtor-io/web-ui/handlers/embed_domain"
@@ -44,7 +43,6 @@ import (
 	"github.com/webtor-io/web-ui/handlers/support"
 	"github.com/webtor-io/web-ui/handlers/tests"
 	"github.com/webtor-io/web-ui/handlers/torznab_indexer"
-	"github.com/webtor-io/web-ui/handlers/trial"
 	ush "github.com/webtor-io/web-ui/handlers/user_subtitle"
 	uvsh "github.com/webtor-io/web-ui/handlers/user_video_status"
 	vh "github.com/webtor-io/web-ui/handlers/vault"
@@ -62,9 +60,7 @@ import (
 	"github.com/webtor-io/web-ui/services/memwatch"
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/notification"
-	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/onboarding"
-	npg "github.com/webtor-io/web-ui/services/payments"
 	rec "github.com/webtor-io/web-ui/services/recommendations"
 	rss "github.com/webtor-io/web-ui/services/release_subscription"
 	rum "github.com/webtor-io/web-ui/services/request_url_mapper"
@@ -141,10 +137,8 @@ func configureServe(c *cli.Command) {
 	c.Flags = turnstile.RegisterFlags(c.Flags)
 	c.Flags = vault.RegisterApiFlags(c.Flags)
 	c.Flags = vault.RegisterFlags(c.Flags)
-	c.Flags = npg.RegisterFlags(c.Flags)
 	c.Flags = usv.RegisterFlags(c.Flags)
 	c.Flags = thumb.RegisterFlags(c.Flags)
-	c.Flags = donate.RegisterFlags(c.Flags)
 	c.Flags = memwatch.RegisterFlags(c.Flags)
 	c.Flags = streamprefs.RegisterFlags(c.Flags)
 	c.Flags = transcodercaps.RegisterFlags(c.Flags)
@@ -171,28 +165,13 @@ func serve(c *cli.Context) error {
 	// Setting i18n (must be before template manager for helper registration)
 	i18nSvc := newI18n()
 
-	// Setting Payments client (shared by profile and donate) and the offers
-	// built on its storefront catalog. Before the template manager: every
-	// upsell template reads the offers through its helper.
-	payClient := npg.New(c)
-	var offerSrc offer.Source
-	if payClient != nil {
-		offerSrc = payClient
-	}
-	offers := offer.New(offerSrc, donate.Checkout(c))
-	offers.Start()
-	defer offers.Close()
-
 	tm := template.NewManager[*w.Context](re).
 		WithHelper(w.NewHelper(c)).
 		WithHelper(umami.NewHelper(c)).
 		WithHelper(rec.NewHelper(c)).
 		WithHelper(si18n.NewHelper(i18nSvc)).
 		WithHelper(turnstile.NewHelper(c)).
-		WithHelper(stremios.NewHelper()).
-		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
-			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
-		}))
+		WithHelper(stremios.NewHelper())
 
 	var servers []cs.Servable
 	// Setting Probe
@@ -379,9 +358,7 @@ func serve(c *cli.Context) error {
 	//
 	// The exempt prefixes are of two kinds, and the difference matters when
 	// judging a new one. Most carry their own authentication: the JSON API
-	// checks its key, the Stremio addon its token, S3 its signature. /donate
-	// carries none -- it is exempt because it is meant to be public, which is
-	// a deliberate policy rather than an oversight. Everything else added
+	// checks its key, the Stremio addon its token, S3 its signature. Everything else added
 	// later is closed by default, which is the direction we want a mistake
 	// to fall.
 	if c.Bool(common.OnlyAuthorized) {
@@ -422,7 +399,7 @@ func serve(c *cli.Context) error {
 	// feature tables and keeps no state of its own. Mounted globally, before
 	// any route is registered, because the navbar shows a progress counter on
 	// every page — and after auth/claims, which the resolver reads.
-	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers)
+	onboardingSvc := onboarding.New(pg, vaultApi != nil)
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
 
 	// Mounted here for the same reason the onboarding middleware above is:
@@ -486,7 +463,7 @@ func serve(c *cli.Context) error {
 	about.RegisterHandler(r, tm)
 
 	// Setting Speedtest
-	speedtest.RegisterHandler(r, tm, sapi, pg, offers)
+	speedtest.RegisterHandler(r, tm, sapi, pg)
 
 	// Setting DomainSettings
 	ds, err := embed.NewDomainSettings(c, pg, uc)
@@ -503,12 +480,8 @@ func serve(c *cli.Context) error {
 		vh.RegisterHandler(r, v, tm, pg)
 	}
 
-	// Setting the /trial short link (the Stremio paywall clip's QR code).
-	// Before ResourceHandler: its /:resource_id would take "trial" as an id.
-	trial.RegisterHandler(r, offers)
-
 	// Setting ResourceHandler
-	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers)
+	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en)
 
 	// Setting IndexHandler
 	wi.RegisterHandler(r, tm, pg)
@@ -535,10 +508,10 @@ func serve(c *cli.Context) error {
 
 	// Setting NotificationHandler (the in-app feed behind the navbar bell —
 	// ns is the same Service the unread-count middleware above reads from).
-	notifications.RegisterHandler(r, tm, ns, donate.Billing(c), offers)
+	notifications.RegisterHandler(r, tm, ns)
 
 	// Setting ProfileHandler
-	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, payClient, releaseSubSvc, ns, redis.Get(), sapi)
+	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, releaseSubSvc, ns, redis.Get(), sapi)
 
 	// Setting device authorization confirmation page (the human half of the
 	// device flow; the API half lives in handlers/api)
@@ -560,7 +533,6 @@ func serve(c *cli.Context) error {
 	ext.RegisterHandler(r, tm)
 
 	// Setting Donate (crypto checkout appears when the gateway is configured)
-	donate.RegisterHandler(c, r, tm, payClient, jobs)
 
 	// Setting RequestURLMapper
 	requestURLMapper, err := rum.NewRequestURLMapper(c)
@@ -619,9 +591,8 @@ func serve(c *cli.Context) error {
 	// Setting LinkResolver
 	linkResolver := lr.New(cl, pg, sapi, cacheIndex)
 
-	// Setting Stremio (offers: a free viewer's click on a stream only Webtor
-	// can serve plays the paywall clip when a plan with a trial is on sale)
-	err = stremio.RegisterHandler(c, r, ats, sb, pg, linkResolver, offers)
+	// Setting Stremio
+	err = stremio.RegisterHandler(c, r, ats, sb, pg, linkResolver)
 	if err != nil {
 		return err
 	}
@@ -661,7 +632,7 @@ func serve(c *cli.Context) error {
 
 	// Setting Events
 	if nats != nil {
-		eh := event.New(c, nats, pg, v, uc, ns, donate.Billing(c), offers, cacheIndex)
+		eh := event.New(c, nats, pg, v, uc, ns, cacheIndex)
 		if eh != nil {
 			servers = append(servers, eh)
 			defer eh.Close()
@@ -721,12 +692,6 @@ func serve(c *cli.Context) error {
 //     gating it answers the confirmation with a login form and loses it.
 //     Deliberately narrower than /profile: only this subtree opens.
 //
-//   - /donate is the one entry that authenticates nothing. Asking someone to
-//     sign in before they may give money is backwards, and on an instance
-//     whose whole interface is gated the page would otherwise be unreachable
-//     for exactly the visitors most likely to want it. It exposes no user
-//     data: the handler renders payment options and takes a checkout.
-//
 //   - /user-subtitle/file is addressed by the SHA-256 of the blob, which is
 //     the capability: guessing a URL takes the file itself. The player never
 //     asks for it; external-proxy does, behind torrent-http-proxy's /ext/,
@@ -737,7 +702,7 @@ func serve(c *cli.Context) error {
 // Kept as a named function rather than inline so the policy is greppable and
 // can be asserted in a test.
 func onlyAuthorizedExempt() []string {
-	return []string{libapi.MountPath, "/stremio", s3svc.MountPath, "/embed", "/donate", "/profile/email/verify", "/user-subtitle/file"}
+	return []string{libapi.MountPath, "/stremio", s3svc.MountPath, "/embed", "/profile/email/verify", "/user-subtitle/file"}
 }
 
 // requireSessionSecret refuses to start without SESSION_SECRET.

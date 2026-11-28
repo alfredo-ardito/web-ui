@@ -74,7 +74,7 @@ func TestStatusStream_ViewerLeavesWithTheirConnection(t *testing.T) {
 		held{0, 0}, held{0, 0}, held{0, 0}, held{0, 0},
 	)...)
 	node := newFakeNode(t, nil, func(n *fakeNode) { n.sessFrames = frames })
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	// Parallel only past the setup: statusServer's i18n.New writes the
 	// package's globals.
@@ -142,7 +142,7 @@ func TestStatusStream_ConnectionGapsUnderTheDebounce(t *testing.T) {
 		held{6, 0}, held{5, 0}, held{4, 0}, held{3, 0}, held{0, 0}, held{0, 0},
 	)...)
 	node := newFakeNode(t, nil, func(n *fakeNode) { n.sessFrames = frames })
-	h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+	h := &Handler{api: testAPI(t, node.srv)}
 	srv := statusServer(t, h, "free", "5M")
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -235,7 +235,7 @@ func TestStatusStream_PagePlayerHLSViewerIsOnTheChain(t *testing.T) {
 				evs = append(evs, hlsEvent(bps, tc.no))
 			}
 			node := newFakeNode(t, nil, func(n *fakeNode) { n.sessFrames = sessEvents(evs...) })
-			h := &Handler{api: testAPI(t, node.srv), offers: liveOffers()}
+			h := &Handler{api: testAPI(t, node.srv)}
 			srv := statusServer(t, h, "silver", "")
 			t.Parallel()
 			ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)

@@ -41,30 +41,6 @@
       {{ end }}
     </div>
 
-    <!-- Plan recommendations: tiers and caps from the storefront catalog;
-         no catalog, no list -->
-    {{ if .Data.Plans }}
-    <h2 class="text-lg font-bold mb-3">{{ t $.Lang "speedtest.planRecommendations" }}</h2>
-    <div class="space-y-2 mb-8">
-      {{ range .Data.Plans }}
-      <div class="flex items-center gap-3 p-3 rounded-lg bg-base-200 {{ if .IsCurrent }}ring-2 ring-w-cyan bg-w-cyan/5{{ end }}">
-        {{ if .Supported }}
-        <span class="text-green-400">&#10003;</span>
-        {{ else }}
-        <span class="text-w-muted">&#10007;</span>
-        {{ end }}
-        <span class="flex-1 font-medium">{{ .Name }}</span>
-        <span class="text-w-sub text-sm">{{ .Label }}</span>
-        {{ if .IsCurrent }}
-        <span class="badge badge-sm bg-w-cyan/20 text-w-cyan border-0">{{ t $.Lang "speedtest.yourPlan" }}</span>
-        {{ else if .Supported }}
-        <a href="{{ langPath $.Lang "/donate" }}" class="link text-w-cyan text-xs" data-async-target="main" data-umami-event="donate-speedtest">{{ t $.Lang "speedtest.upgrade" }}</a>
-        {{ end }}
-      </div>
-      {{ end }}
-    </div>
-    {{ end }}
-
     {{ if .Data.RateLimited }}
     <div class="alert bg-w-purple/10 text-w-purpleL text-sm mb-8">
       {{ printf (t $.Lang "speedtest.rateLimited") .Data.RateLimit }}

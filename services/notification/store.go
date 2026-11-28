@@ -85,7 +85,7 @@ func (s *pgNotificationStore) MarkAllRead(ctx context.Context, userID uuid.UUID)
 }
 
 func (s *pgNotificationStore) PruneKeepingNewest(ctx context.Context, keep int) error {
-	return models.PruneNotificationsKeepingNewest(ctx, s.db, keep, winbackKey)
+	return models.PruneNotificationsKeepingNewest(ctx, s.db, keep)
 }
 
 // AccountLang mirrors release_subscription's pgStore.AccountLang (the same

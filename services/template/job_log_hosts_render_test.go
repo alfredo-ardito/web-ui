@@ -30,7 +30,6 @@ func TestJobLogHostsRenderTheStage(t *testing.T) {
 		data         interface{}
 	}{
 		{"views/action/post.html", "main", map[string]interface{}{"Lang": "en", "Data": &actionData{Job: struct{}{}}}},
-		{"views/donate/crypto_success.html", "main", map[string]interface{}{"Lang": "en", "Data": map[string]interface{}{"Pending": true, "Job": struct{}{}, "Payment": &payment{}}}},
 		{"views/auth/login.html", "main", map[string]interface{}{"Lang": "en", "Data": map[string]interface{}{}}},
 		{"views/auth/logout.html", "main", map[string]interface{}{"Lang": "en"}},
 		{"partials/auth/form.html", "auth/form", map[string]interface{}{"Ctx": map[string]interface{}{"Lang": "en"}, "Data": map[string]interface{}{"ReturnURL": ""}}},

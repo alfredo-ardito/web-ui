@@ -19,7 +19,6 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
-	"github.com/webtor-io/web-ui/handlers/donate"
 	"github.com/webtor-io/web-ui/models"
 	at "github.com/webtor-io/web-ui/services/access_token"
 	"github.com/webtor-io/web-ui/services/adminauth"
@@ -32,7 +31,6 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/notification"
-	pay "github.com/webtor-io/web-ui/services/payments"
 	rss "github.com/webtor-io/web-ui/services/release_subscription"
 	"github.com/webtor-io/web-ui/services/s3"
 	"github.com/webtor-io/web-ui/services/stremio"
@@ -106,13 +104,6 @@ type Data struct {
 	// whether the form should be refused because ADMIN_PASSWORD governs it.
 	PasswordSet        bool
 	PasswordManagedEnv bool
-	// HasPayments toggles the "my payments" link: shown only when the user
-	// has at least one crypto payment (Patreon history lives on patreon.com).
-	HasPayments bool
-	// Billing feeds the "billed through <provider>, manage or cancel here"
-	// line on a paid tier card. 39% of 2026-08 support mail was "how do I
-	// cancel" from people who never connected the charge to the provider.
-	Billing notification.Billing
 	// ShowEmailSection gates the notification-email section. One capability:
 	// mail can actually be sent (notification.Service.MailConfigured()).
 	// Without SMTP there is nothing an address could achieve and no way to
@@ -142,15 +133,11 @@ type Handler struct {
 	claims       *claims.Claims
 	vault        *vault.Vault
 	userSettings *usettings.Service
-	payments     *pay.Client
 	releaseSubs  *rss.Service
 	notification *notification.Service
 	// restAPI holds the account's private tracker records, which the export
 	// reads through rest-api's internal endpoint.
-	restAPI *api.Api
-	// billing: who takes the money and where it is managed; zero when no
-	// provider is configured, and the tier card then says nothing about it.
-	billing       notification.Billing
+	restAPI       *api.Api
 	disableWebDAV bool
 	disableS3     bool
 	disableAPI    bool
@@ -183,7 +170,7 @@ type Handler struct {
 	emailLimiter *libapi.RateLimiter
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, v *vault.Vault, us *usettings.Service, payments *pay.Client, releaseSubs *rss.Service, ns *notification.Service, rdb redis.UniversalClient, restAPI *api.Api) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, v *vault.Vault, us *usettings.Service, releaseSubs *rss.Service, ns *notification.Service, rdb redis.UniversalClient, restAPI *api.Api) {
 	h := &Handler{
 		tb:               tm.MustRegisterViews("profile/*").WithLayout("main"),
 		at:               at,
@@ -192,11 +179,9 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		claims:           cl,
 		vault:            v,
 		userSettings:     us,
-		payments:         payments,
 		releaseSubs:      releaseSubs,
 		notification:     ns,
 		restAPI:          restAPI,
-		billing:          donate.Billing(c),
 		disableWebDAV:    c.Bool(common.DisableWebDAVFlag),
 		disableS3:        c.Bool(common.DisableS3Flag),
 		disableAPI:       c.Bool(common.DisableAPIFlag),
@@ -567,15 +552,6 @@ func (s *Handler) get(c *gin.Context) {
 		return
 	}
 
-	hasPayments := false
-	if s.payments != nil {
-		pctx, pcancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
-		items, perr := s.payments.ListPayments(pctx, u.ID.String())
-		pcancel()
-		// A history hiccup must not take the profile down — just hide the link.
-		hasPayments = perr == nil && len(items) > 0
-	}
-
 	// The email section's two capability gates: our own row must be the
 	// identity (not an external provider's) and mail must be sendable.
 	// Only then is a pending or confirmed address even worth reading.
@@ -624,8 +600,6 @@ func (s *Handler) get(c *gin.Context) {
 		VaultStats:            vaultStats,
 		UserSettings:          userSettings,
 		ErrKey:                c.Query("err"),
-		HasPayments:           hasPayments,
-		Billing:               s.billing,
 		DisableWebDAV:         s.disableWebDAV,
 		DisableS3:             s.disableS3,
 		DisableAPI:            s.disableAPI,

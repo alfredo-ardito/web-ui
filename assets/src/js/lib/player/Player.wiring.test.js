@@ -2540,44 +2540,6 @@ test('in fullscreen the popup leaves it, and the film stops', async (t) => {
     assert.equal(p.video.paused, true);
 });
 
-// iPhone fullscreen is the system player (video.webkitEnterFullscreen):
-// nothing of the page is drawn over it, the <dialog> in the top layer
-// included, and the hold puts back the system Play -- the film stopped at the
-// end of the window with nothing on screen to say why. The popup takes the
-// viewer out of it, and the answer (a tap) back in.
-test('in iPhone fullscreen the popup leaves it, and the answer goes back', async (t) => {
-    const calls = stubDialog(t);
-    t.after(() => destroyPlayer());
-    const p = await mountPlayer((page) => {
-        page.video.dataset.graceDurationSec = '30';
-        const cta = document.createElement('dialog');
-        cta.id = 'grace-cta';
-        cta.className = 'modal';
-        cta.setAttribute('data-upsell-surface', 'grace');
-        cta.innerHTML = '<button type="button" class="grace-cta-close"></button>'
-            + '<a class="btn" href="/trial?from=grace" target="_blank">trial</a>'
-            + '<button type="button" class="grace-cta-continue"></button>';
-        page.container.appendChild(cta);
-    });
-    const log = playback(p.video);
-    const fs = { exit: 0, enter: 0 };
-    p.video.webkitDisplayingFullscreen = true;
-    p.video.webkitExitFullscreen = () => { fs.exit++; p.video.webkitDisplayingFullscreen = false; };
-    p.video.webkitEnterFullscreen = () => { fs.enter++; p.video.webkitDisplayingFullscreen = true; };
-    await playPast(p, 31);
-    assert.deepEqual(calls, ['showModal'], 'the popup, as a dialog');
-    assert.equal(fs.exit, 1, 'out of the system player: the popup is on the page');
-    assert.equal(p.video.paused, true);
-    assert.deepEqual(p.events.find((e) => e.name === 'grace-soft-cta-shown').data, { paused: true, fs: 'native' });
-    assert.equal(fs.enter, 0, 'not back before the answer');
-
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    assert.equal(p.video.dataset.graceCtaAnswered, 'continue');
-    assert.equal(log.play, 1, 'the answer starts it');
-    assert.equal(fs.enter, 1, 'and takes the viewer back into fullscreen');
-});
-
 // A session seek past the window: the timeline shows the target at once, so
 // the popup comes up as the seek starts, and the seek's play() -- when the
 // transcoder's new run is ready -- would start the film behind it. The seek
@@ -3788,40 +3750,6 @@ test('the × on a start offer is for this page only', async (t) => {
     assert.equal(window.localStorage.getItem('wt-subtitle-offer'), null, 'nothing is remembered about an action the viewer can take');
 });
 
-test('a free viewer gets the upsell: a card, a CTA, and a way to never see it again', async (t) => {
-    t.after(() => destroyPlayer());
-    clearOfferMemory();
-    const p = await mountPlayer((page) => lockChip(page));
-    await startPlayback(p);
-    const pill = offerPill(p);
-    assert.ok(pill);
-    assert.equal(pill.dataset.kind, 'upsell');
-    assert.equal(offerCard(p), null, 'the card waits for a click');
-
-    click(pill.querySelector('.wt-offer-main'));
-    await settle();
-    const card = offerCard(p);
-    assert.ok(card);
-    const cta = card.querySelector('a.wt-offer-card-cta');
-    assert.ok(cta.getAttribute('href').endsWith('/donate'), 'the picker’s own link');
-    assert.equal(cta.getAttribute('target'), '_blank', 'paying must not cost the viewer the film');
-    assert.equal(p.puts().length, 0, 'nothing was selected');
-    assert.equal(p.events.filter((e) => e.name === 'subtitle-translate-start').length, 0, 'and no run starts');
-
-    const never = Array.from(card.querySelectorAll('.wt-offer-card-link')).find((b) => b.textContent === 'player.subtitleOfferNever');
-    click(never);
-    await settle();
-    assert.equal(offerPill(p), null);
-    assert.equal(offerCard(p), null);
-    assert.deepEqual(JSON.parse(window.localStorage.getItem('wt-subtitle-offer')), { never: true });
-
-    // The next film: same viewer, same state of the list.
-    destroyPlayer();
-    const again = await mountPlayer((page) => lockChip(page));
-    await startPlayback(again);
-    assert.equal(offerPill(again), null, 'asked not to be offered, not offered');
-});
-
 test('the × on the upsell is thirty days, not forever', async (t) => {
     t.after(() => destroyPlayer());
     clearOfferMemory();
@@ -4630,56 +4558,9 @@ test('cues a reload puts back are shifted by the run that is playing now', async
 // Go-generated fixture the status tests run on), not a hand-written
 // look-alike.
 
-const { publishPlayerLabel } = await import('../playerLabel.js');
-const { playerLabel } = await import('../transferStatus.js');
 const STALL_SUB = 'Без подписки — до 5 Мбит/с, а файлу нужно 8,7 Мбит/с';
-const CAP_LABEL = playerLabel(
-    JSON.parse(readFileSync(path.join(HERE, '../__fixtures__/transfer-status-states.json'), 'utf8'))
-        .find((s) => s.design === 'tier_dl').status.view,
-    { player: 'buffering', stallSub: STALL_SUB },
-);
 
 const bufferingPill = (p) => p.container.querySelector('.wt-buffering-pill');
-const lockButton = (p) => p.container.querySelector('button.wt-buffering-pill--cap');
-// The card is the page's, not the player's (it outlives a move to the next
-// file): looked for in the document.
-const capDialog = () => document.querySelector('dialog.wt-cap-dialog');
-const capCard = () => document.querySelector('.wt-cap-card');
-const lockSeen = (p) => p.events.filter((e) => e.name === 'player-label-lock-shown');
-
-// jsdom has <dialog> but neither showModal() nor close(). stubDialog teaches
-// them to its prototype for one test, as a browser does them: showModal()
-// opens it (the top layer is the browser's), close() closes it and fires
-// `close` a task later. Without the stub the card takes its fallback, the
-// class.
-function stubDialog(t) {
-    const proto = dom.window.HTMLDialogElement.prototype;
-    const calls = [];
-    proto.showModal = function showModal() {
-        calls.push('showModal');
-        this.setAttribute('open', '');
-    };
-    proto.close = function close() {
-        calls.push('close');
-        if (!this.hasAttribute('open')) return;
-        this.removeAttribute('open');
-        setTimeout(() => this.dispatchEvent(new dom.window.Event('close')), 0);
-    };
-    t.after(() => {
-        delete proto.showModal;
-        delete proto.close;
-    });
-    return calls;
-}
-// The film at the cap, stalled, the card opened from its lock.
-async function openCard(p, clock) {
-    publishPlayerLabel(CAP_LABEL);
-    await filmPlays(p, clock);
-    await filmStalls(p, clock);
-    click(lockButton(p));
-    await settle();
-    assert.ok(capCard(p), 'fixture: the card is open');
-}
 
 // filmClock moves the element's clock while the film plays -- what the
 // player's stall watchdog (stall-watch.js) reads as playback -- and stands
@@ -4713,582 +4594,6 @@ async function filmResumes(p, clock) {
     p.video.dispatchEvent(new dom.window.Event('playing'));
     await wait(400);
 }
-// The page's player: with controls (the label is part of them), as
-// stream_video.html renders it.
-async function mountLabelled(t, prepare) {
-    const p = await mountPlayer((page) => {
-        page.video.setAttribute('controls', '');
-        if (prepare) prepare(page);
-    });
-    const clock = filmClock(p);
-    t.after(() => {
-        clock.stop();
-        publishPlayerLabel(null);
-        destroyPlayer();
-    });
-    return { p, clock, log: playback(p.video) };
-}
-
-test('the spinner is a pill that says Buffering, with the spinner\'s visibility', async (t) => {
-    assert.ok(CAP_LABEL && CAP_LABEL.cta.url, 'fixture: the status\'s label at a stall at the cap');
-    const { p, clock } = await mountLabelled(t);
-    assert.equal(bufferingPill(p), null, 'paused: nothing');
-    await filmPlays(p, clock);
-    assert.equal(bufferingPill(p), null, 'playing: nothing');
-    await filmStalls(p, clock);
-    const pill = bufferingPill(p);
-    assert.ok(pill, 'a stall: the pill');
-    assert.equal(pill.tagName, 'SPAN', 'no status word on the cap: the plain pill, not a control');
-    assert.equal(pill.textContent, 'player.buffering');
-    assert.ok(pill.querySelector('svg.wt-buffering-spin'), 'its own small spinner');
-    assert.equal(p.container.querySelector('.wt-buffering .animate-spin'), null, 'the big spinner is gone');
-    assert.equal(lockButton(p), null);
-    await filmResumes(p, clock);
-    assert.equal(bufferingPill(p), null, 'playing again: gone');
-});
-
-// A live region created together with its words is not read out by most
-// screen readers: the pill's own role=status came and went with the pill,
-// and the lock (a button) said nothing at all. One region stands in the
-// player from the start, empty while nothing waits: the wait is said, and
-// at the cap the lock's reason.
-test('the buffering label is said: one live region, there before its words', async (t) => {
-    const { p, clock } = await mountLabelled(t);
-    const live = () => p.container.querySelector('[data-buffering-live]');
-    const region = live();
-    assert.ok(region, 'there from the start');
-    assert.equal(region.getAttribute('role'), 'status');
-    assert.equal(region.textContent, '', 'empty while nothing waits');
-    await filmPlays(p, clock);
-    await filmStalls(p, clock);
-    assert.equal(live(), region, 'the same element');
-    assert.equal(region.textContent, 'player.buffering');
-    assert.equal(bufferingPill(p).hasAttribute('role'), false, 'said once: the pill is not a region of its own');
-    publishPlayerLabel(CAP_LABEL);
-    await settle();
-    assert.ok(lockButton(p), 'fixture: the lock');
-    assert.equal(region.textContent, lockButton(p).getAttribute('aria-label'), 'at the cap: the lock\'s reason');
-    await filmResumes(p, clock);
-    assert.equal(live(), region);
-    assert.equal(region.textContent, '', 'playing again: nothing to say');
-});
-
-test('the lock only with the status\'s word on the cap, and only where the pill is', async (t) => {
-    const { p, clock, log } = await mountLabelled(t);
-    await filmPlays(p, clock);
-    publishPlayerLabel(CAP_LABEL);
-    await settle();
-    assert.equal(bufferingPill(p), null, 'the word alone, the film playing: nothing');
-    await filmStalls(p, clock);
-    const lock = lockButton(p);
-    assert.ok(lock, 'a stall at the cap: the lock');
-    assert.equal(lock.querySelector('.wt-buffering-cap').textContent, CAP_LABEL.rate, 'the viewer\'s own cap');
-    assert.equal(lock.textContent.replaceAll(' ', ' '), 'player.buffering5 Мбит/с');
-    assert.equal(lock.getAttribute('aria-expanded'), 'false');
-    assert.ok(lock.querySelector('.wt-buffering-chev'), 'the chevron: there is more');
-    assert.deepEqual(p.events.filter((e) => e.name === 'player-label-lock-shown').map((e) => e.data), [CAP_LABEL.props]);
-    // The word goes (the swarm, not the cap; the cap let go): plain again.
-    publishPlayerLabel(null);
-    await settle();
-    assert.equal(lockButton(p), null);
-    assert.equal(bufferingPill(p).tagName, 'SPAN', 'a swarm or network stall: the plain pill');
-    publishPlayerLabel(CAP_LABEL);
-    await settle();
-    assert.ok(lockButton(p));
-    assert.equal(p.events.filter((e) => e.name === 'player-label-lock-shown').length, 1, 'one lock seen is one lock seen');
-    // A label without the card's data (no link): the plain pill.
-    publishPlayerLabel({ ...CAP_LABEL, cta: { ...CAP_LABEL.cta, url: '' } });
-    await settle();
-    assert.equal(lockButton(p), null, 'no card to open: no lock');
-    assert.equal(bufferingPill(p).tagName, 'SPAN');
-    assert.equal(log.play + log.pause, 0, 'nothing played or paused the film');
-});
-
-test('a player mounted after the status has spoken reads its word', async (t) => {
-    publishPlayerLabel(CAP_LABEL);
-    const { p, clock } = await mountLabelled(t);
-    await filmPlays(p, clock);
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p));
-});
-
-// The status draws every second: a word published between the player's
-// first render and its subscription is read again on subscribing, not lost
-// until the next change.
-test('a word published while the player mounts is not lost', async (t) => {
-    const p = mount();
-    p.video.setAttribute('controls', '');
-    const clock = filmClock(p);
-    t.after(() => {
-        clock.stop();
-        publishPlayerLabel(null);
-        destroyPlayer();
-    });
-    await initPlayer(p.container);
-    publishPlayerLabel(CAP_LABEL);
-    await settle();
-    playback(p.video);
-    await filmPlays(p, clock);
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p));
-});
-
-// A native <dialog class="modal"> opened with showModal(), like the grace
-// popup and #subtitles: the top layer -- nothing in the player clips it, and
-// it shows over a fullscreen player (owner, 2026-09-26: the card inside the
-// player's frame was cut off).
-test('the lock opens the status\'s stream plan card in a modal dialog, with the player\'s own link', async (t) => {
-    const calls = stubDialog(t);
-    const { p, clock, log } = await mountLabelled(t);
-    await openCard(p, clock);
-    const dialog = capDialog(p);
-    assert.ok(dialog, 'a <dialog>');
-    assert.ok(dialog.classList.contains('modal'), 'DaisyUI\'s modal, as the other popups');
-    assert.deepEqual(calls, ['showModal'], 'opened with showModal(): the top layer');
-    assert.equal(dialog.open, true);
-    assert.equal(dialog.classList.contains('modal-open'), false, 'not the fallback');
-    assert.equal(dialog.getAttribute('aria-label'), CAP_LABEL.title);
-    const card = capCard(p);
-    assert.equal(card.parentElement, dialog);
-    assert.ok(card.classList.contains('modal-box') && card.classList.contains('tx-pbox'), 'the status\'s own box, as the modal\'s box');
-    assert.equal(document.activeElement, card, 'focus on the box itself: no ring on a button nobody tabbed to');
-    assert.equal(card.querySelector('.tx-pt').textContent, 'Видео подгружается медленнее, чем играет');
-    assert.equal(card.querySelector('.tx-ps').textContent, STALL_SUB, 'the stream job\'s line');
-    const a = card.querySelector('a.tx-sbtn');
-    assert.equal(a.getAttribute('href'), '/ru/trial?from=player-label', 'the trial through the player\'s own surface');
-    assert.equal(a.getAttribute('target'), '_blank');
-    assert.equal(a.textContent, 'Смотреть без ограничения скорости');
-    assert.equal(card.querySelector('.tx-pn').textContent, CAP_LABEL.cta.note);
-    assert.equal(a.getAttribute('data-umami-event'), 'donate-player-label');
-    assert.equal(a.getAttribute('data-umami-event-location'), 'player');
-    assert.equal(a.getAttribute('data-umami-event-state'), 'stream_stall');
-    assert.equal(a.getAttribute('data-umami-event-target'), 'trial');
-    const backdrop = dialog.querySelector('form[method="dialog"].modal-backdrop button');
-    assert.ok(backdrop, 'the backdrop, as #subtitles has');
-    // A click beside the card, not a stop for Tab or a word for a screen
-    // reader: an invisible screen-sized button saying "close" in English
-    // in every locale (the × and Esc are the keyboard's ways out).
-    assert.equal(backdrop.getAttribute('tabindex'), '-1', 'not in the Tab order');
-    assert.equal(backdrop.getAttribute('aria-hidden'), 'true', 'not read out');
-    assert.equal(lockButton(p).getAttribute('aria-expanded'), 'true');
-    assert.equal(lockButton(p).querySelector('.wt-buffering-chev'), null, 'open: the chevron goes');
-    assert.deepEqual(p.events.filter((e) => e.name === 'donate-player-label-shown').map((e) => e.data), [CAP_LABEL.props]);
-    // The clicks and keys are the card's: the film is neither toggled, nor
-    // sought, nor made fullscreen -- the player's keys are on the document,
-    // where the card's would bubble to.
-    const stage = p.container.querySelector('.wt-player-stage');
-    let fullscreens = 0;
-    stage.requestFullscreen = () => { fullscreens++; return Promise.resolve(); };
-    click(card);
-    click(card.querySelector('.tx-pt'));
-    card.dispatchEvent(new dom.window.MouseEvent('dblclick', { bubbles: true }));
-    card.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-    card.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await settle();
-    assert.equal(log.play + log.pause, 0, 'nothing played or paused the film');
-    assert.equal(fullscreens, 0, 'nor made it fullscreen');
-    assert.ok(capCard(p), 'still open');
-    p.container.querySelector('.wt-player').dispatchEvent(new dom.window.MouseEvent('dblclick', { bubbles: true }));
-    assert.equal(fullscreens, 1, 'fixture: the player\'s own double-click is fullscreen');
-    // Its X closes it; the lock stays while the film stalls.
-    click(card.querySelector('.wt-cap-card-x'));
-    await settle();
-    assert.equal(capDialog(p), null, 'closed');
-    assert.deepEqual(calls, ['showModal', 'close'], 'closed as a dialog: out of the top layer');
-    assert.ok(lockButton(p), 'the lock stays while the film stalls');
-    assert.equal(lockButton(p).getAttribute('aria-expanded'), 'false');
-    assert.equal(log.play + log.pause, 0);
-});
-
-for (const [how, act] of [
-    ['Esc', (dialog) => dialog.dispatchEvent(new dom.window.Event('cancel', { cancelable: true }))],
-    ['a click beside it', (dialog) => click(dialog.querySelector('.modal-backdrop button'))],
-    ['its button', (dialog) => {
-        const a = dialog.querySelector('a.tx-sbtn');
-        a.addEventListener('click', (e) => e.preventDefault()); // jsdom does not open tabs
-        click(a);
-    }],
-]) {
-    test(`the card closes on ${how}`, async (t) => {
-        const calls = stubDialog(t);
-        const { p, clock, log } = await mountLabelled(t);
-        await openCard(p, clock);
-        act(capDialog(p));
-        await settle();
-        assert.equal(capDialog(p), null, 'closed');
-        assert.deepEqual(calls, ['showModal', 'close']);
-        assert.ok(lockButton(p), 'the lock stays');
-        assert.equal(log.play + log.pause, 0, 'the film untouched');
-    });
-}
-
-// The browser closes a modal dialog itself as well: Chrome's close watcher
-// does not let every Esc be cancelled, and closes it then without asking.
-// The player follows -- the lock says closed, and one press opens it again.
-test('a card the browser closed itself is closed for the player too', async (t) => {
-    stubDialog(t);
-    const { p, clock } = await mountLabelled(t);
-    await openCard(p, clock);
-    capDialog(p).close();
-    await settle();
-    assert.equal(capDialog(p), null, 'gone');
-    assert.equal(lockButton(p).getAttribute('aria-expanded'), 'false');
-    click(lockButton(p));
-    await settle();
-    assert.ok(capCard(p), 'one press opens it again');
-});
-
-// A browser without showModal (and jsdom): DaisyUI's .modal-open shows it,
-// and the lock -- not made inert by a modal -- closes it as it opened it.
-test('without showModal the card is shown by its class, and closes the same ways', async (t) => {
-    assert.equal(typeof dom.window.HTMLDialogElement.prototype.showModal, 'undefined', 'fixture: jsdom has none');
-    const { p, clock, log } = await mountLabelled(t);
-    await openCard(p, clock);
-    const dialog = capDialog(p);
-    assert.ok(dialog.classList.contains('modal-open'), 'shown by its class');
-    assert.equal(document.activeElement, capCard(p), 'focus on the box');
-    click(lockButton(p));
-    await settle();
-    assert.equal(capDialog(p), null, 'the lock closes it');
-    click(lockButton(p));
-    await settle();
-    capDialog(p).dispatchEvent(new dom.window.Event('cancel', { cancelable: true }));
-    await settle();
-    assert.equal(capDialog(p), null, 'Esc');
-    click(lockButton(p));
-    await settle();
-    click(capDialog(p).querySelector('.modal-backdrop button'));
-    await settle();
-    assert.equal(capDialog(p), null, 'the backdrop');
-    click(lockButton(p));
-    await settle();
-    click(capDialog(p).querySelector('.wt-cap-card-x'));
-    await settle();
-    assert.equal(capDialog(p), null, 'the X');
-    assert.equal(log.play + log.pause, 0);
-});
-
-// Owner, 2026-09-26: only the viewer closes the card -- not the film playing
-// again, not the status taking its word back.
-test('the card stays open when the film plays again', async (t) => {
-    const calls = stubDialog(t);
-    const { p, clock } = await mountLabelled(t);
-    await openCard(p, clock);
-    await filmResumes(p, clock);
-    assert.equal(bufferingPill(p), null, 'playing: the pill goes');
-    assert.ok(capCard(p), 'the card stays');
-    assert.equal(capDialog(p).open, true);
-    assert.deepEqual(calls, ['showModal'], 'nobody closed it');
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p), 'the next stall: the lock');
-    assert.equal(document.querySelectorAll('.wt-cap-card').length, 1, 'and the one card');
-    assert.equal(lockButton(p).getAttribute('aria-expanded'), 'true');
-});
-
-test('the card stays open, saying what it said, when the status takes its word back', async (t) => {
-    const calls = stubDialog(t);
-    const { p, clock } = await mountLabelled(t);
-    await openCard(p, clock);
-    const before = capCard(p).innerHTML;
-    publishPlayerLabel(null);
-    await settle();
-    assert.ok(capCard(p), 'the card stays');
-    assert.equal(capCard(p).innerHTML, before, 'with its words and its link');
-    assert.equal(bufferingPill(p).tagName, 'SPAN', 'the pill: plain');
-    publishPlayerLabel({ ...CAP_LABEL, sub: 'другая строка' });
-    await settle();
-    assert.equal(capCard(p).innerHTML, before, 'another word meanwhile: the card as it was opened');
-    assert.deepEqual(calls, ['showModal']);
-    click(capCard(p).querySelector('.wt-cap-card-x'));
-    await settle();
-    assert.equal(capDialog(p), null, 'the viewer closes it');
-});
-
-// Nor the move to the next file (next-item-go.js): the player the card was
-// opened from is destroyed (destroyPlayer({ keepStage: true })) and another
-// mounted on the same stage, and the lock is drawn while the next file
-// loads -- a card opened there, or at a stall near the end before autoplay
-// moves on, is the viewer's to close. The card is the page's, not the
-// player's.
-// `prepare`: more for the first player's page (a grace popup, the stream
-// job's card); deliver(attrs): more attributes on the next file's <video>.
-async function mountWithNext(t, prepare) {
-    const saved = { DOMParser: globalThis.DOMParser, FormData: globalThis.FormData };
-    globalThis.DOMParser = dom.window.DOMParser;
-    globalThis.FormData = dom.window.FormData;
-    window._userId = 'u1'; // signed in: no Turnstile token to get
-    const streams = [];
-    window.EventSource = class { constructor(url) { this.url = url; streams.push(this); } close() {} };
-    t.after(() => {
-        globalThis.DOMParser = saved.DOMParser;
-        globalThis.FormData = saved.FormData;
-        delete window._userId;
-        delete window.EventSource;
-        window.sessionStorage.clear();
-    });
-    const { p, clock } = await mountLabelled(t, (page) => {
-        Object.assign(page.video.dataset, { nextItemId: 'i2', nextPath: 'ep2.mkv', nextKind: 'episode' });
-        // What canMoveOn looks for: the start form and #content.
-        const form = document.createElement('form');
-        form.setAttribute('action', '/stream-video');
-        form.setAttribute('data-async-target', '#content');
-        form.innerHTML = '<input name="item-id" value="i1">';
-        document.body.appendChild(form);
-        const content = document.createElement('div');
-        content.id = 'content';
-        document.body.appendChild(content);
-        if (prepare) prepare(page);
-    });
-    // The start's POST answers with its job log. Its body is FormData, which
-    // the harness's fetch (it records JSON bodies) cannot read: answered
-    // before it.
-    const harnessFetch = globalThis.fetch;
-    globalThis.fetch = (url, params) => {
-        if (params && params.method === 'POST' && String(url).endsWith('/stream-video')) {
-            return Promise.resolve({ ok: true, status: 200, text: async () => '<div data-async-progress-log="/log/1"></div>' });
-        }
-        return harnessFetch(url, params);
-    };
-    window.fetch = globalThis.fetch;
-    // The job's last message: the next file's player.
-    const deliver = async (attrs = '') => {
-        streams[streams.length - 1].onmessage({ data: JSON.stringify({
-            level: 'rendertemplate',
-            body: `<div class="relative"><video class="player" data-resource-id="res" data-path="ep2.mkv" controls${attrs}></video>${DIALOG}</div>`,
-        }) });
-        await settle();
-        await settle();
-    };
-    return { p, clock, streams, deliver };
-}
-
-test('the card outlives the move to the next file: only the viewer closes it', async (t) => {
-    const calls = stubDialog(t);
-    const { p, clock, streams, deliver } = await mountWithNext(t);
-    publishPlayerLabel(CAP_LABEL);
-    await filmPlays(p, clock, 1200);
-    keydown('n');
-    await settle();
-    assert.equal(streams.length, 1, 'fixture: the next file\'s start is under way');
-    assert.ok(lockButton(p), 'the next file loads at the cap: the lock');
-    click(lockButton(p));
-    await settle();
-    assert.ok(capCard(p), 'fixture: the card is open');
-    const before = capCard(p).innerHTML;
-    await deliver();
-    assert.equal(document.querySelector('video.player').getAttribute('data-path'), 'ep2.mkv', 'fixture: the next file\'s player is up');
-    assert.ok(capDialog(p), 'the card is still there');
-    assert.equal(capDialog(p).open, true, 'and open');
-    assert.deepEqual(calls, ['showModal'], 'nobody closed it');
-    assert.equal(capCard(p).innerHTML, before, 'saying what it said');
-    assert.equal(document.querySelectorAll('.wt-cap-card').length, 1, 'the one card');
-    // The new player's lock (its start waits at the cap) knows the card is open.
-    assert.equal(lockButton(p).getAttribute('aria-expanded'), 'true', 'the new player\'s lock: open');
-    click(capCard(p).querySelector('.wt-cap-card-x'));
-    await settle();
-    assert.equal(capDialog(p), null, 'the viewer closes it');
-    assert.deepEqual(calls, ['showModal', 'close']);
-    assert.equal(lockButton(p).getAttribute('aria-expanded'), 'false', 'and the new player\'s lock says so');
-});
-
-// The fallback (no showModal) the same way: the class, across the move.
-test('without showModal the card outlives the move to the next file too', async (t) => {
-    const { p, clock, deliver } = await mountWithNext(t);
-    publishPlayerLabel(CAP_LABEL);
-    await filmPlays(p, clock, 1200);
-    keydown('n');
-    await settle();
-    click(lockButton(p));
-    await settle();
-    await deliver();
-    assert.equal(document.querySelector('video.player').getAttribute('data-path'), 'ep2.mkv', 'fixture: the next file\'s player is up');
-    assert.ok(capDialog(p) && capDialog(p).classList.contains('modal-open'), 'still shown');
-    click(lockButton(p));
-    await settle();
-    assert.equal(capDialog(p), null, 'the new player\'s lock closes it, as the old one would have');
-});
-
-// In fullscreen: the modal card is over the fullscreen stage (the top
-// layer), and the viewer stays there; the fallback, a plain element on the
-// page outside the stage, would be hidden by it -- so it leaves fullscreen
-// first, as the grace popup's fallback does.
-for (const [how, modal, exits] of [['a modal card keeps', true, 0], ['the fallback leaves', false, 1]]) {
-    test(`in fullscreen ${how} it`, async (t) => {
-        if (modal) stubDialog(t);
-        let exited = 0;
-        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.body });
-        document.exitFullscreen = () => { exited++; return Promise.resolve(); };
-        t.after(() => {
-            delete document.fullscreenElement;
-            delete document.exitFullscreen;
-        });
-        const { p, clock } = await mountLabelled(t);
-        await openCard(p, clock);
-        assert.equal(exited, exits);
-        assert.equal(modal ? capDialog(p).open : capDialog(p).classList.contains('modal-open'), true, 'shown');
-    });
-}
-
-// The player the next file brings up mounts under the open card, and its
-// lock says open from its first frame -- and when the card opened between
-// that frame and its subscription (the status draws every second), on
-// subscribing.
-const { openCapCard, closeCapCard } = await import('./BufferingLabel.jsx');
-for (const [when, before] of [['on its first frame', true], ['on subscribing', false]]) {
-    test(`a player mounted under an open card reads it ${when}`, async (t) => {
-        const p = mount();
-        p.video.setAttribute('controls', '');
-        t.after(() => {
-            publishPlayerLabel(null);
-            destroyPlayer();
-        });
-        publishPlayerLabel(CAP_LABEL);
-        if (before) openCapCard(CAP_LABEL);
-        await initPlayer(p.container, { awaitStart: true });
-        // Rendered; its effects (the subscription) wait for the next frame.
-        assert.ok(lockButton(p), 'fixture: the start waits under the lock');
-        if (before) {
-            assert.equal(lockButton(p).getAttribute('aria-expanded'), 'true', 'the first frame: open');
-        } else {
-            openCapCard(CAP_LABEL);
-        }
-        await settle();
-        assert.equal(lockButton(p).getAttribute('aria-expanded'), 'true', 'open');
-        closeCapCard();
-        await settle();
-        assert.equal(lockButton(p).getAttribute('aria-expanded'), 'false', 'and closed when it closes');
-    });
-}
-
-// Leaving the page (the view's destroy: destroyPlayer() without keepStage)
-// takes the card with it -- as a dialog, out of the top layer.
-test('leaving the page takes the card with it', async (t) => {
-    const calls = stubDialog(t);
-    const { p, clock } = await mountLabelled(t);
-    await openCard(p, clock);
-    destroyPlayer();
-    await settle();
-    assert.equal(capDialog(p), null, 'gone');
-    assert.deepEqual(calls, ['showModal', 'close'], 'closed as a dialog');
-    assert.equal(document.querySelector('.wt-cap-card-host'), null, 'nothing left on the page');
-});
-
-// The status takes its word back inside the grace window; a word a second
-// old (a session seek back into the window) is the player's to refuse.
-test('inside the free grace window by movie time: the plain pill, whatever the word', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => { page.video.dataset.graceDurationSec = '600'; });
-    publishPlayerLabel(CAP_LABEL);
-    await filmPlays(p, clock, 30);
-    await filmStalls(p, clock);
-    assert.ok(bufferingPill(p), 'a stall');
-    assert.equal(lockButton(p), null, 'inside the window: no lock');
-    await filmResumes(p, clock);
-    // Past the window (no popup on this page to put up).
-    p.video.currentTime = 700;
-    await settle();
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p), 'past it: the lock');
-});
-
-test('no lock while the grace popup holds the film; a stall at the cap after the answer is the lock', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => gracePopup(page, 30));
-    publishPlayerLabel(CAP_LABEL); // a word the status has not taken back yet
-    await filmPlays(p, clock, 31);
-    assert.ok(popupUp(), 'fixture: the popup is up');
-    assert.equal(p.video.paused, true, 'fixture: and holds the film');
-    await filmStalls(p, clock);
-    assert.equal(lockButton(p), null, 'no lock behind the popup');
-    assert.equal(capCard(p), null);
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    assert.equal(p.video.paused, false, 'fixture: the answer plays it');
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p), 'past the window, the popup answered: the lock');
-});
-
-// Owner, 2026-09-26: "after a seek at the cap the pill says just Buffering,
-// but the seek wait is limited by the plan too" -- the lock wherever the pill
-// is shown.
-test('a session seek at the cap waits under the lock', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => {
-        page.video.dataset.sessionId = 's1';
-        page.video.dataset.sessionSeekUrl = '/session/seek';
-        page.video.setAttribute('data-duration', '3600');
-    });
-    let releasePost = null;
-    p.setResponse((url, params) => {
-        if (params && params.method === 'POST' && String(url).startsWith('/session/seek')) {
-            return new Promise((resolve) => {
-                releasePost = () => resolve({ ok: true, status: 200, json: async () => ({ offset: 900 }) });
-            });
-        }
-        return { ok: true, status: 200, headers: new dom.window.Headers(), json: async () => ({ offset: 0 }) };
-    });
-    p.video.load = () => {};
-    publishPlayerLabel(CAP_LABEL);
-    await filmPlays(p, clock);
-    assert.equal(bufferingPill(p), null, 'fixture: playing, no pill');
-    keydown('ArrowRight');
-    await settle();
-    assert.ok(releasePost, 'fixture: the seek is under way');
-    assert.ok(lockButton(p), 'the seek waits under the lock');
-    assert.equal(lockSeen(p).length, 1);
-    releasePost();
-    await settle();
-});
-
-// A player moved to by "next" (next-item-go.js), before its first frame.
-test('the next file\'s start at the cap waits under the lock', async (t) => {
-    const p = mount();
-    p.video.setAttribute('controls', '');
-    t.after(() => {
-        publishPlayerLabel(null);
-        destroyPlayer();
-    });
-    publishPlayerLabel(CAP_LABEL);
-    await initPlayer(p.container, { awaitStart: true });
-    await settle();
-    assert.equal(p.video.paused, true, 'fixture: not playing yet');
-    assert.ok(lockButton(p), 'the start waits under the lock');
-});
-
-// A session seek past the window puts the popup up as the seek starts, and
-// the seek's wait is on screen behind it: no lock while the popup is up --
-// not even for the frame before its effect puts it up -- and the lock once
-// the viewer has answered it.
-test('no lock behind the grace popup a session seek brings up; the lock after the answer', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => {
-        gracePopup(page, 10);
-        page.video.dataset.sessionId = 's1';
-        page.video.dataset.sessionSeekUrl = '/session/seek';
-        page.video.setAttribute('data-duration', '3600');
-    });
-    let releasePost = null;
-    p.setResponse((url, params) => {
-        if (params && params.method === 'POST' && String(url).startsWith('/session/seek')) {
-            return new Promise((resolve) => {
-                releasePost = () => resolve({ ok: true, status: 200, json: async () => ({ offset: 15 }) });
-            });
-        }
-        return { ok: true, status: 200, headers: new dom.window.Headers(), json: async () => ({ offset: 0 }) };
-    });
-    p.video.load = () => {};
-    publishPlayerLabel(CAP_LABEL); // a word the status has not taken back yet
-    await filmPlays(p, clock, 0);
-    keydown('ArrowRight'); // 0:00 -> 0:15, past the 10 s window
-    await settle();
-    assert.ok(popupUp(), 'fixture: the popup came up with the seek');
-    assert.ok(releasePost, 'fixture: the seek is under way');
-    assert.ok(bufferingPill(p), 'the seek waits');
-    assert.equal(lockButton(p), null, 'behind the popup: the plain pill');
-    assert.equal(lockSeen(p).length, 0, 'not even for a frame');
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    assert.equal(popupUp(), false, 'fixture: answered');
-    assert.ok(lockButton(p), 'the seek still waits, past the window, the popup answered: the lock');
-    releasePost();
-    await settle();
-});
 
 // ---- the lock by the viewer's answer to the grace popup -------------------
 //
@@ -5300,292 +4605,6 @@ test('no lock behind the grace popup a session seek brings up; the lock after th
 // <video> as stream_video.html renders it (the Go-generated fixture,
 // services/template/cap_card_render_test.go), not a look-alike -- and the
 // status's label takes over the moment it is there.
-
-const CARD_VIDEO = readFileSync(path.join(HERE, '__fixtures__/cap-card-video.html'), 'utf8');
-// The card's attributes and the file's line (data-status-stall-sub), as the
-// element's dataset has them.
-const JOB_CARD = (() => {
-    const holder = document.createElement('div');
-    holder.innerHTML = `${CARD_VIDEO}</video>`;
-    const { dataset } = holder.querySelector('video');
-    return Object.fromEntries(Object.entries(dataset).filter(([k]) => k.startsWith('capCard') || k === 'statusStallSub'));
-})();
-// The same as markup, for a <video> the next file's job renders.
-const JOB_CARD_ATTRS = Object.entries(JOB_CARD)
-    .map(([k, v]) => ` data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${v.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`)
-    .join('');
-const jobCard = (page) => Object.assign(page.video.dataset, JOB_CARD);
-const ANSWER_PROPS = { ctx: 'stream', location: 'player', auth: 'anon', state: 'stream_stall', tier: 'free', target: 'trial', source: 'grace-answer' };
-const shownCards = (p) => p.events.filter((e) => e.name === 'donate-player-label-shown').map((e) => e.data);
-
-// The film past a 30 s window, the popup up and holding it, a stall behind it.
-async function popupAt31(p, clock) {
-    await filmPlays(p, clock, 31);
-    assert.ok(popupUp(), 'fixture: the popup is up');
-    await filmStalls(p, clock);
-    assert.equal(lockButton(p), null, 'not before the answer');
-}
-
-test('fixture: the stream job\'s card says what the status\'s label says', () => {
-    assert.ok(JOB_CARD.capCardUrl && JOB_CARD.statusStallSub, 'the card and the file\'s line on the element');
-    const job = { rate: JOB_CARD.capCardRate, title: JOB_CARD.capCardTitle, cta: JOB_CARD.capCardCta, note: JOB_CARD.capCardNote, url: JOB_CARD.capCardUrl, sub: JOB_CARD.statusStallSub };
-    const status = { rate: CAP_LABEL.rate, title: CAP_LABEL.title, cta: CAP_LABEL.cta.label, note: CAP_LABEL.cta.note, url: CAP_LABEL.cta.url, sub: STALL_SUB };
-    // The status's line here is the harness's STALL_SUB (the stream job's
-    // line is on the element either way): compared by its words.
-    const words = (o) => ({ ...o, sub: o.sub.replaceAll(' ', ' ') });
-    assert.deepEqual(words(job), words(status), 'two Go renders, one set of words');
-});
-
-for (const [how, answer, act] of [
-    ['"continue at 5 Mbps"', 'continue', () => graceCta().querySelector('.grace-cta-continue').click()],
-    ['its close', 'dismiss', () => graceCta().querySelector('.grace-cta-close').click()],
-    ['Play', 'continue', () => keydown(' ')],
-]) {
-    test(`answered by ${how}: the next wait is the lock at once, with the stream job's card`, async (t) => {
-        const { p, clock } = await mountLabelled(t, (page) => {
-            gracePopup(page, 30);
-            jobCard(page);
-        });
-        await popupAt31(p, clock);
-        act();
-        await settle();
-        assert.equal(popupUp(), false, 'fixture: answered');
-        assert.equal(p.video.dataset.graceCtaAnswered, answer);
-        await filmStalls(p, clock);
-        const lock = lockButton(p);
-        assert.ok(lock, 'the lock, with no word from the status yet');
-        assert.equal(lock.querySelector('.wt-buffering-cap').textContent, JOB_CARD.capCardRate);
-        assert.deepEqual(lockSeen(p).map((e) => e.data), [ANSWER_PROPS], 'seen, raised by the answer');
-        click(lock);
-        await settle();
-        const card = capCard(p);
-        assert.ok(card, 'the card opens');
-        assert.equal(card.querySelector('.tx-pt').textContent, 'Видео подгружается медленнее, чем играет');
-        assert.equal(card.querySelector('.tx-ps').textContent.replaceAll(' ', ' '), 'Без подписки — до 5 Мбит/с, а файлу нужно 8,7 Мбит/с', 'the stream job\'s line');
-        const a = card.querySelector('a.tx-sbtn');
-        assert.equal(a.getAttribute('href'), '/ru/trial?from=player-label', 'the player\'s own surface');
-        assert.equal(a.textContent, 'Смотреть без ограничения скорости');
-        assert.equal(card.querySelector('.tx-pn').textContent, '7 дней бесплатно · отмена в любой момент');
-        assert.equal(a.getAttribute('data-umami-event'), 'donate-player-label');
-        assert.equal(a.getAttribute('data-umami-event-source'), 'grace-answer');
-        assert.equal(a.getAttribute('data-umami-event-target'), 'trial');
-        assert.equal(a.getAttribute('data-umami-event-state'), 'stream_stall');
-        assert.deepEqual(shownCards(p), [ANSWER_PROPS]);
-    });
-}
-
-// The owner's own case: a session seek past the window puts the popup up as it
-// starts, and after the answer the seek still waits -- under the lock, now.
-test('a session seek past the window, the popup answered "slow": the seek waits under the lock at once', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => {
-        gracePopup(page, 10);
-        jobCard(page);
-        page.video.dataset.sessionId = 's1';
-        page.video.dataset.sessionSeekUrl = '/session/seek';
-        page.video.setAttribute('data-duration', '3600');
-    });
-    let releasePost = null;
-    p.setResponse((url, params) => {
-        if (params && params.method === 'POST' && String(url).startsWith('/session/seek')) {
-            return new Promise((resolve) => {
-                releasePost = () => resolve({ ok: true, status: 200, json: async () => ({ offset: 15 }) });
-            });
-        }
-        return { ok: true, status: 200, headers: new dom.window.Headers(), json: async () => ({ offset: 0 }) };
-    });
-    p.video.load = () => {};
-    await filmPlays(p, clock, 0);
-    keydown('ArrowRight'); // 0:00 -> 0:15, past the 10 s window
-    await settle();
-    assert.ok(popupUp(), 'fixture: the popup came up with the seek');
-    assert.ok(releasePost, 'fixture: the seek is under way');
-    assert.equal(lockButton(p), null, 'behind the popup: the plain pill');
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    assert.equal(popupUp(), false, 'fixture: answered');
-    assert.ok(lockButton(p), 'the seek still waits: the lock, before the status has a word');
-    assert.deepEqual(lockSeen(p).map((e) => e.data), [ANSWER_PROPS]);
-    releasePost();
-    await settle();
-});
-
-// No answer, no lock of the player's own: a film past its window whose popup
-// never came (none on this page) waits under the plain pill as before.
-test('the stream job\'s card alone, not answered: the plain pill', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => {
-        page.video.dataset.graceDurationSec = '30';
-        jobCard(page);
-    });
-    await filmPlays(p, clock, 31);
-    await filmStalls(p, clock);
-    assert.ok(bufferingPill(p), 'fixture: a wait');
-    assert.equal(lockButton(p), null);
-    assert.equal(lockSeen(p).length, 0);
-});
-
-// The stream job says the file fits under the cap with room to spare: a wait
-// there is not the cap's as far as the player knows -- the status's word
-// alone makes it the lock (its own rules for such a file stand).
-test('answered, a file that fits the cap: the plain pill until the status says so', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => {
-        gracePopup(page, 30);
-        jobCard(page);
-        page.video.dataset.statusFitsCap = '';
-    });
-    await popupAt31(p, clock);
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    await filmStalls(p, clock);
-    assert.ok(bufferingPill(p), 'fixture: a wait');
-    assert.equal(lockButton(p), null, 'fits: no lock of the player\'s own');
-    publishPlayerLabel(CAP_LABEL);
-    await settle();
-    assert.ok(lockButton(p), 'the status\'s word: the lock');
-    assert.equal(lockSeen(p)[0].data.source, 'status');
-});
-
-// Nothing faster on sale (no catalog, a promo plan no faster than the cap):
-// the job renders no card, and there is nothing for the lock to open.
-test('answered, nothing on sale: the plain pill', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => gracePopup(page, 30));
-    await popupAt31(p, clock);
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    await filmStalls(p, clock);
-    assert.ok(bufferingPill(p), 'fixture: a wait');
-    assert.equal(lockButton(p), null);
-});
-
-// A seek back before the window's end plays at the grace rate again: not the
-// cap, whatever was answered. Past it again: the lock.
-test('answered, back inside the grace window: the plain pill; past it again, the lock', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => {
-        gracePopup(page, 30);
-        jobCard(page);
-    });
-    await popupAt31(p, clock);
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    await filmPlays(p, clock, 10);
-    await filmStalls(p, clock);
-    assert.ok(bufferingPill(p), 'fixture: a wait at 0:10');
-    assert.equal(lockButton(p), null, 'inside the window');
-    await filmPlays(p, clock, 40);
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p), 'past it: the lock');
-});
-
-// One source of truth: the status's label is the lock whenever it is there
-// -- over the answer's, and in its place once it comes. Taken back, it is
-// the status's word too (its box goes only after 10 s of the viewer under
-// the cap): the plain pill, not the answer's lock again -- until a seek back
-// inside the window starts a new stretch, whose gap before the verdict is
-// the answer's again.
-test('answered: the status\'s label is preferred when it is there', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => {
-        gracePopup(page, 30);
-        jobCard(page);
-    });
-    await popupAt31(p, clock);
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p), 'fixture: the answer\'s lock');
-    publishPlayerLabel(CAP_LABEL);
-    await settle();
-    assert.ok(lockButton(p), 'the status\'s word: the lock still');
-    assert.equal(lockSeen(p).length, 1, 'one lock seen: the status took over the one the answer raised');
-    click(lockButton(p));
-    await settle();
-    const a = capCard(p).querySelector('a.tx-sbtn');
-    assert.equal(a.getAttribute('data-umami-event-source'), 'status', 'the card is the status\'s');
-    assert.equal(capCard(p).querySelector('.tx-ps').textContent, CAP_LABEL.sub);
-    assert.deepEqual(shownCards(p).map((d) => d.source), ['status']);
-    click(capCard(p).querySelector('.wt-cap-card-x'));
-    await settle();
-    publishPlayerLabel(null);
-    await settle();
-    assert.ok(bufferingPill(p), 'fixture: still a wait');
-    assert.equal(lockButton(p), null, 'the status takes its word back: the plain pill, not the answer\'s lock');
-    await filmResumes(p, clock);
-    await filmStalls(p, clock);
-    assert.equal(lockButton(p), null, 'the next stall on this stretch: the status\'s word alone');
-    publishPlayerLabel(CAP_LABEL);
-    await settle();
-    assert.ok(lockButton(p), 'its word again: the lock');
-    publishPlayerLabel(null);
-    // A seek back inside the window, and past it again: a new stretch.
-    await filmPlays(p, clock, 10);
-    await filmStalls(p, clock);
-    assert.equal(lockButton(p), null, 'fixture: inside the window');
-    await filmPlays(p, clock, 40);
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p), 'past it again, before the status\'s verdict: the answer\'s lock');
-    click(lockButton(p));
-    await settle();
-    assert.equal(capCard(p).querySelector('a.tx-sbtn').getAttribute('data-umami-event-source'), 'grace-answer');
-});
-
-// The answer covers the gap before the status's word, not a word that says
-// no (review of 2026-09-27): a swarm-bound torrent -- a few seeders slower
-// than the cap -- no seeders, pieces nobody has, nothing flowing. The status
-// names the cause (lib/transferStatus.js playerCause), statusview refuses to
-// sell there on purpose, and a trial would not end the wait: the plain pill.
-// Before the status has spoken on this stretch its word follows the view:
-// the cause gone (the bytes flow again, no verdict yet), the answer's lock.
-test('answered, the status names another cause for the wait: the plain pill', async (t) => {
-    const { p, clock } = await mountLabelled(t, (page) => {
-        gracePopup(page, 30);
-        jobCard(page);
-    });
-    await popupAt31(p, clock);
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p), 'fixture: the answer\'s lock, no word yet');
-    for (const cause of ['swarm', 'noseed', 'missing', 'stalled']) {
-        publishPlayerLabel(null, window, cause);
-        await settle();
-        assert.ok(bufferingPill(p), `fixture: a wait (${cause})`);
-        assert.equal(lockButton(p), null, `the status says ${cause}: no lock, no trial pitch`);
-    }
-    await filmResumes(p, clock);
-    await filmStalls(p, clock);
-    assert.equal(lockButton(p), null, 'the next stall with the cause still named: plain');
-    publishPlayerLabel(null, window, '');
-    await settle();
-    assert.ok(lockButton(p), 'the cause gone, no verdict yet: the answer\'s lock');
-    assert.equal(lockSeen(p).length, 1, 'one lock seen');
-});
-
-// The next file is a new element, and a new grace window: it starts without
-// the answer -- and so does the wait while it loads, drawn by the player
-// being left. Plain until the status says so.
-test('the next file starts without the answer: plain until the status says so', async (t) => {
-    const { p, clock, deliver } = await mountWithNext(t, (page) => {
-        gracePopup(page, 30);
-        jobCard(page);
-    });
-    await popupAt31(p, clock);
-    graceCta().querySelector('.grace-cta-continue').click();
-    await settle();
-    await filmStalls(p, clock);
-    assert.ok(lockButton(p), 'fixture: answered, the lock');
-    keydown('n');
-    await settle();
-    assert.ok(bufferingPill(p), 'the next file loads');
-    assert.equal(lockButton(p), null, 'its start is not this film\'s cap');
-    await deliver(JOB_CARD_ATTRS);
-    const next = document.querySelector('video.player');
-    assert.equal(next.getAttribute('data-path'), 'ep2.mkv', 'fixture: the next file\'s player is up');
-    assert.ok(next.dataset.capCardUrl, 'fixture: with its own card');
-    assert.equal('graceCtaAnswered' in next.dataset, false, 'and no answer');
-    assert.ok(bufferingPill(p), 'its start waits');
-    assert.equal(lockButton(p), null, 'plain');
-    publishPlayerLabel(CAP_LABEL);
-    await settle();
-    assert.ok(lockButton(p), 'the status says so: the lock');
-});
 
 // ---- HEVC passthrough: the route in stream-start, the fallback, "Compatibility mode"
 
@@ -7786,56 +6805,6 @@ test('a restart that ends before any player: the next press of the button is pur
     assert.equal(rec.got[2]['force-slow'], undefined);
 });
 
-// The card's marks are this file's (review of iteration 3, F1): with the card
-// up, the viewer moves on to the next file (N; nothing prewarmed, the film is
-// paused under the card), and next-item-go.js started it from a copy of this
-// file's start form -- marks and all: a purge past the next file's job cache,
-// and a force-slow that skipped its own slow-download question.
-test('the card up, the viewer moves on to the next file: its start carries neither the purge nor the force-slow', async (t) => {
-    withHlsJs(t);
-    cleanRestart();
-    window.sessionStorage.setItem(RESTART_BUDGET_KEY, JSON.stringify({ 'res:movie.mkv': Date.now() - 60 * 1000 }));
-    const { p, streams, deliver } = await mountWithNext(t, (page) => {
-        sessionPlayer(page);
-        page.video.dataset.itemId = 'i1';
-        page.video.dataset.offerAnswered = 'continue-slow';
-        const rid = document.createElement('input');
-        rid.setAttribute('type', 'hidden');
-        rid.setAttribute('name', 'resource-id');
-        rid.setAttribute('value', 'res');
-        document.querySelector('form[action="/stream-video"]').appendChild(rid);
-    });
-    // A failed assertion before deliver() would leave the next file's render
-    // waiting out its 10-minute timeout, and the run with it.
-    t.after(() => { for (const s of streams) { try { s.onerror(); } catch (e) { /* closed */ } } });
-    const starts = [];
-    const inner = globalThis.fetch;
-    globalThis.fetch = (url, params) => {
-        if (params && params.method === 'POST' && String(url).endsWith('/stream-video')) starts.push(Object.fromEntries(params.body));
-        return inner(url, params);
-    };
-    window.fetch = globalThis.fetch;
-    await playPast(p, 50);
-    p.video.pause = () => { p.video.paused = true; };
-    window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
-    await settle();
-    assert.ok(p.container.querySelector('.wt-recover'), 'fixture: the card');
-    const form = document.querySelector('form[action="/stream-video"]');
-    assert.deepEqual(Object.fromEntries(new dom.window.FormData(form)),
-        { 'item-id': 'i1', 'resource-id': 'res', purge: 'true', 'force-slow': 'true' }, 'fixture: this file\'s form marked');
-    keydown('n');
-    await settle();
-    assert.equal(starts.length, 1, 'the next file\'s start');
-    assert.equal(starts[0]['item-id'], 'i2');
-    assert.equal(starts[0].purge, undefined, 'no purge: the next file\'s job cache is its own');
-    assert.equal(starts[0]['force-slow'], undefined, 'no force-slow: the next file asks its own question');
-    // Its job ends (else its render's 10-minute timeout holds the run): the
-    // next file's player is up, and it takes this file's marks off.
-    await deliver();
-    assert.equal(document.querySelector('video.player').getAttribute('data-path'), 'ep2.mkv', 'fixture: the next file\'s player is up');
-    assert.equal(document.querySelectorAll('input[data-stream-restart]').length, 0, 'the marks are gone from the page');
-});
-
 // ---- a fragment loaded again and again (fragment-loop.js) --------------------
 //
 // The player's answer to the watch: one fragment-loop event with what looped,
@@ -8224,6 +7193,77 @@ test('a second failed seek during background recovery becomes the replacement po
     await settle(); await settle();
     assert.equal(p.container.querySelector('video.player').currentTime, 80);
 });
+
+async function mountLabelled(t, prepare) {
+    const p = await mountPlayer((page) => {
+        page.video.setAttribute('controls', '');
+        if (prepare) prepare(page);
+    });
+    const clock = filmClock(p);
+    t.after(() => {
+        clock.stop();
+        destroyPlayer();
+    });
+    return { p, clock, log: playback(p.video) };
+}
+
+// Nor the move to the next file (next-item-go.js): the player the card was
+// opened from is destroyed (destroyPlayer({ keepStage: true })) and another
+// mounted on the same stage, and the lock is drawn while the next file
+// loads -- a card opened there, or at a stall near the end before autoplay
+// moves on, is the viewer's to close. The card is the page's, not the
+// player's.
+// `prepare`: more for the first player's page (a grace popup, the stream
+// job's card); deliver(attrs): more attributes on the next file's <video>.
+async function mountWithNext(t, prepare) {
+    const saved = { DOMParser: globalThis.DOMParser, FormData: globalThis.FormData };
+    globalThis.DOMParser = dom.window.DOMParser;
+    globalThis.FormData = dom.window.FormData;
+    window._userId = 'u1'; // signed in: no Turnstile token to get
+    const streams = [];
+    window.EventSource = class { constructor(url) { this.url = url; streams.push(this); } close() {} };
+    t.after(() => {
+        globalThis.DOMParser = saved.DOMParser;
+        globalThis.FormData = saved.FormData;
+        delete window._userId;
+        delete window.EventSource;
+        window.sessionStorage.clear();
+    });
+    const { p, clock } = await mountLabelled(t, (page) => {
+        Object.assign(page.video.dataset, { nextItemId: 'i2', nextPath: 'ep2.mkv', nextKind: 'episode' });
+        // What canMoveOn looks for: the start form and #content.
+        const form = document.createElement('form');
+        form.setAttribute('action', '/stream-video');
+        form.setAttribute('data-async-target', '#content');
+        form.innerHTML = '<input name="item-id" value="i1">';
+        document.body.appendChild(form);
+        const content = document.createElement('div');
+        content.id = 'content';
+        document.body.appendChild(content);
+        if (prepare) prepare(page);
+    });
+    // The start's POST answers with its job log. Its body is FormData, which
+    // the harness's fetch (it records JSON bodies) cannot read: answered
+    // before it.
+    const harnessFetch = globalThis.fetch;
+    globalThis.fetch = (url, params) => {
+        if (params && params.method === 'POST' && String(url).endsWith('/stream-video')) {
+            return Promise.resolve({ ok: true, status: 200, text: async () => '<div data-async-progress-log="/log/1"></div>' });
+        }
+        return harnessFetch(url, params);
+    };
+    window.fetch = globalThis.fetch;
+    // The job's last message: the next file's player.
+    const deliver = async (attrs = '') => {
+        streams[streams.length - 1].onmessage({ data: JSON.stringify({
+            level: 'rendertemplate',
+            body: `<div class="relative"><video class="player" data-resource-id="res" data-path="ep2.mkv" controls${attrs}></video>${DIALOG}</div>`,
+        }) });
+        await settle();
+        await settle();
+    };
+    return { p, clock, streams, deliver };
+}
 
 test('leaving a player cancels its pending Next job and a late result leaves the new player and URL alone', async (t) => {
     const { streams, deliver } = await mountWithNext(t);

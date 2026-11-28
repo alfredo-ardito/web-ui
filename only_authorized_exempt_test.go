@@ -13,13 +13,12 @@ import (
 
 // The exempt list is the one place where ONLY_AUTHORIZED can be undone by
 // omission, so pin what belongs on it. Most entries are surfaces with their
-// own authentication; /donate is the exception and is listed because it is
-// meant to be public. Anything not listed is closed, which is the direction a
+// own authentication. Anything not listed is closed, which is the direction a
 // mistake should fall.
 func TestOnlyAuthorizedExemptListsEverySelfAuthenticatingSurface(t *testing.T) {
 	got := strings.Join(onlyAuthorizedExempt(), " ")
 
-	for _, want := range []string{"/api/v1", "/stremio", "/s3", "/embed", "/donate", "/profile/email/verify", "/user-subtitle/file"} {
+	for _, want := range []string{"/api/v1", "/stremio", "/s3", "/embed", "/profile/email/verify", "/user-subtitle/file"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q is missing from the exempt list (%s); it authenticates by its own means and would break", want, got)
 		}
@@ -33,7 +32,7 @@ func TestOnlyAuthorizedExemptListsEverySelfAuthenticatingSurface(t *testing.T) {
 			t.Error("/profile itself is exempt; only /profile/email/verify may be")
 		}
 	}
-	if len(onlyAuthorizedExempt()) != 7 {
+	if len(onlyAuthorizedExempt()) != 6 {
 		t.Errorf("the exempt list has %d entries (%s); every addition widens what an unauthenticated visitor reaches, so it needs a reason here",
 			len(onlyAuthorizedExempt()), got)
 	}

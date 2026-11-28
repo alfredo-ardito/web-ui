@@ -413,25 +413,6 @@ test('fallbackURL drops file-idx and keeps the rest of the query', () => {
         '/ru/abc?x=1&file=a+b.mkv#action=stream&decode-fallback=user&decode-class=hevc8');
 });
 
-test('fallback in an embed: its POST again, with why, no declaration -- not a reload of the old one', () => {
-    for (const storageThrows of [false, true]) {
-        const win = declaringPage({ url: 'https://webtor.io/embed?id=e1', storageThrows });
-        win._embedSettings = { magnet: 'x', lang: 'en' };
-        win._CSRF = 'csrf';
-        win._sessionID = 'sid';
-        const posted = [];
-        win.HTMLFormElement.prototype.submit = function () { posted.push(Object.fromEntries(new win.FormData(this))); };
-        const p = player(win);
-        const how = fallbackToOldRoute({ video: p.v, reason: 'decode_error', win, doc: win.document, track: () => {} });
-        assert.equal(how, 'embed');
-        assert.equal(posted.length, 1);
-        assert.deepEqual(posted[0], {
-            _csrf: 'csrf', _sessionID: 'sid', settings: JSON.stringify({ magnet: 'x', lang: 'en' }),
-            'decode-fallback': 'decode_error', 'decode-class': 'hevc10-2160',
-        }, `storage throws: ${storageThrows}`);
-    }
-});
-
 test('fallback: a class the stream did not name is unknown, and strikes nothing', () => {
     const win = declaringPage();
     startForm(win);
@@ -1026,30 +1007,6 @@ test('fallbackAudio: only the decoder\'s and the media\'s failures strike the au
     assert.deepEqual([...AUDIO_STRIKING].sort(), ['decode_error', 'media_error']);
 });
 
-// Without storage (stage 5: such a browser takes part) the embed's own
-// page holds what it knows: the ?audio=on of its address and its probe's
-// answer -- the restart keeps them.
-test('fallbackAudio in an embed: its POST again, with the declaration it keeps', async () => {
-    for (const storageThrows of [false, true]) {
-        const win = audioDeclaringPage({ url: `https://webtor.io/embed?id=e1${storageThrows ? '&audio=on' : ''}`, storageThrows });
-        if (storageThrows) {
-            applyAudioUrlSwitch(win);
-            await startProbe(win, { load: async () => ({ declarationSupport: () => ({ path: 'mse', hevc: ['hevc8', 'hevc10', 'hevc8-2160', 'hevc10-2160'], pq: Promise.resolve(true), audio: Promise.resolve(['aac51', 'ac3', 'ec3']) }), envFromWindow: () => ({}) }) });
-            await win.__wtDecode.audio;
-        }
-        win._embedSettings = { magnet: 'x' };
-        win._CSRF = 'csrf';
-        win._sessionID = 'sid';
-        const posted = [];
-        win.HTMLFormElement.prototype.submit = function () { posted.push(Object.fromEntries(new win.FormData(this))); };
-        const how = fallbackAudio({ video: avPlayer(win, { audioClass: 'dolby' }).v, reason: 'decode_error', cls: 'dolby', win, doc: win.document, track: () => {} });
-        assert.equal(how, 'embed');
-        assert.equal(posted[0].decode, `${VIDEO},aac51`, `storage throws: ${storageThrows}`);
-        assert.equal(posted[0]['decode-class'], 'dolby');
-        assert.equal(posted[0]['decode-fallback'], 'decode_error');
-    }
-});
-
 test('fallbackAudio after a quiet move to the next file: the deep link carries the class, and the start it makes leaves Dolby out', () => {
     const win = audioDeclaringPage();
     startForm(win, { iid: 'ep1' });
@@ -1551,21 +1508,6 @@ test('fallbackToTranscoder: the start form again with vod_codecs and the whole d
     const m = loadMemory(win);
     assert.deepEqual(m.sources, {}, 'no file remembered');
     assert.deepEqual(m.strikes, {}, 'nothing struck');
-});
-
-test('fallbackToTranscoder in an embed: its POST with vod_codecs and the declaration', () => {
-    const win = declaringPage({ url: 'https://webtor.io/embed?id=e1' });
-    win._embedSettings = { magnet: 'x', lang: 'en' };
-    win._CSRF = 'csrf';
-    win._sessionID = 'sid';
-    const posted = [];
-    win.HTMLFormElement.prototype.submit = function () { posted.push(Object.fromEntries(new win.FormData(this))); };
-    const p = player(win);
-    assert.equal(fallbackToTranscoder({ video: p.v, win, doc: win.document, track: () => {} }), 'embed');
-    assert.equal(posted.length, 1);
-    assert.equal(posted[0]['decode-fallback'], 'vod_codecs');
-    assert.equal(posted[0]['decode-class'], 'vod');
-    assert.equal(posted[0].decode, 'hevc8,hevc10,hevc8-2160,hevc10-2160,hdr-pq');
 });
 
 // The rescued file stays rescued on the page: once the rescued player is up

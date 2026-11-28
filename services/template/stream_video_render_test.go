@@ -112,7 +112,6 @@ func TestStreamVideoRenders(t *testing.T) {
 		VideoStreamUserData:  &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
 		Settings:             &models.StreamSettings{},
 		ExternalData:         &models.ExternalData{},
-		DomainSettings:       nil,
 		TranscoderSession:    nil,
 		SubtitleOpts:         models.SubtitleOpts{},
 	}
@@ -138,8 +137,8 @@ func TestStreamVideoRenders(t *testing.T) {
 	// closable only by its own button.
 	html := buf.String()
 	parts := strings.Split(html, "<dialog")
-	if len(parts) != 3 {
-		t.Fatalf("expected 2 dialogs in stream_video.html, got %d", len(parts)-1)
+	if len(parts) != 2 {
+		t.Fatalf("expected 1 dialog in stream_video.html, got %d", len(parts)-1)
 	}
 	for _, d := range parts[1:] {
 		end := strings.Index(d, "</dialog>")
@@ -394,7 +393,6 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 		VideoStreamUserData:  &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
 		Settings:             &models.StreamSettings{},
 		ExternalData:         &models.ExternalData{},
-		DomainSettings:       nil,
 		TranscoderSession:    nil,
 		SubtitleOpts:         models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false},
 	}
@@ -718,7 +716,6 @@ func TestStreamVideoRendersMySubtitlesTab(t *testing.T) {
 		VideoStreamUserData:  &models.VideoStreamUserData{ResourceID: "res", ItemID: "item", SubtitleID: "us-1"},
 		Settings:             &models.StreamSettings{},
 		ExternalData:         &models.ExternalData{},
-		DomainSettings:       nil,
 		TranscoderSession:    nil,
 		SubtitleOpts:         models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true},
 	}

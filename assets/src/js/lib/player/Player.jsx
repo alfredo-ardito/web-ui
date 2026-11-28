@@ -1239,7 +1239,6 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             // this event measures) are the passthrough ones. '' without it.
             route: videoEl.dataset.videoRoute || '',
             pl: playbackPath(hlsRef.current, sourceUrl),
-            emb: !!window._embedSettings,
         });
         const stopCodec = whenPlaying(videoEl, () => reportCodecSupport(stream()));
         const stopQuality = watchPlaybackQuality(videoEl, stream);
@@ -1427,7 +1426,6 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             refresh(modal);
         }
     }, []);
-    const handleEmbedClick = useCallback(() => toggleDialog('embed'), []);
 
     // In-player share click — same handler as the header button (see
     // assets/src/js/lib/share/share.js), tagged `location:'player'` so we
@@ -2105,7 +2103,6 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                     onToggleMute={state.toggleMute}
                     onToggleFullscreen={state.toggleFullscreen}
                     onCaptionsClick={handleCaptionsClick}
-                    onEmbedClick={handleEmbedClick}
                     onNext={next ? () => goNext('button') : null}
                     nextBusy={nextLoading}
                     autoplayNext={autoplayNext}
@@ -2184,7 +2181,6 @@ function formatTime(seconds) {
 }
 
 function parseFeatures(settings, isVideo, duration, isSession) {
-    const adsOn = !!(window._domainSettings && window._domainSettings.ads === true);
     const defaults = {
         playpause: true,
         progress: true,
@@ -2194,25 +2190,12 @@ function parseFeatures(settings, isVideo, duration, isSession) {
         advancedtracks: isVideo,
         fullscreen: isVideo,
         chromecast: isVideo,
-        // The page renders the Embed dialog only on an instance that
-        // serves embeds (stream_video.html); no dialog, no button.
-        embed: isVideo && !!document.getElementById('embed'),
-        // In-player share button — same handler as the header button,
-        // fires share-resource Umami with location:'player'. Treated as
-        // a growth feature: locked on for ads-enabled (free) embed
-        // domains, so the override loop below ignores settings.features.share
-        // unless the domain has earned NoAds (paid tier). On the resource
-        // page itself there's no _domainSettings, so adsOn is false and
-        // the override is always honoured.
+        // In-player share button: same handler as the header button.
         share: true,
         availableprogress: duration > 0 && !isSession,
-        logo: adsOn,
     };
     if (settings && settings.features) {
         for (const name in settings.features) {
-            // Growth-feature lock: settings can only disable share when
-            // the host domain isn't already paying us back via ads.
-            if (name === 'share' && adsOn) continue;
             defaults[name] = settings.features[name];
         }
     }
@@ -2294,16 +2277,6 @@ export async function initPlayer(target, opts = {}) {
     const trackHooks = {};
     wireTrackHandlers(target, trackHooks);
 
-    // Wire embed copy button
-    wireEmbedCopy(target);
-
-    // Wire logo (ads download overlay) — only when ads enabled
-    let showLogo = !!(window._domainSettings && window._domainSettings.ads === true);
-    if (settings.features && settings.features.logo !== undefined) {
-        showLogo = settings.features.logo;
-    }
-    if (showLogo) wireLogo(target, mountEl);
-
     // Render Preact controls into the player container (after video)
     render(
         <PlayerComponent videoEl={videoEl} settings={settings} containerEl={playerContainer} showControls={showControls} fixedSize={!!(fixedWidth || fixedHeight)} trackContainer={target} trackHooks={trackHooks} awaitStart={!!opts.awaitStart} restartState={opts.restartState || null} />,
@@ -2311,28 +2284,6 @@ export async function initPlayer(target, opts = {}) {
     );
 
     _currentPlayer = { stage, mountEl, playerContainer, videoEl };
-}
-
-function wireEmbedCopy(container) {
-    // type="button" — deliberately not a method="dialog" submit, so copying
-    // leaves the embed dialog open.
-    const copy = container.querySelector('#embed .copy');
-    if (!copy) return;
-    copy.addEventListener('click', () => {
-        const textarea = container.querySelector('#embed textarea');
-        if (!textarea) return;
-        navigator.clipboard.writeText(textarea.value).then(() => {
-            if (window.toast) window.toast.success(t('player.copied'));
-        });
-    });
-}
-
-function wireLogo(container, playerContainer) {
-    const logo = container.querySelector('#logo');
-    if (!logo) return;
-    // Replace template classes with player-managed class for CSS transitions
-    logo.className = 'wt-player-logo';
-    playerContainer.appendChild(logo);
 }
 
 /**

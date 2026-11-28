@@ -87,7 +87,6 @@ func HTTPMiddleware(skipHosts []string) func(http.Handler) http.Handler {
 				strings.HasPrefix(path, "/pub/") ||
 				strings.HasPrefix(path, "/s/") ||
 				strings.HasPrefix(path, "/token/") ||
-				strings.HasPrefix(path, "/embed/") ||
 				strings.HasPrefix(path, "/stremio/") ||
 				strings.HasPrefix(path, "/user-subtitle/file/") ||
 				strings.HasPrefix(path, "/lib/poster/") ||

@@ -13,9 +13,6 @@ import (
 	wdev "github.com/webtor-io/web-ui/handlers/device"
 	"github.com/webtor-io/web-ui/handlers/discover"
 	"github.com/webtor-io/web-ui/handlers/discover_watchlist"
-	we "github.com/webtor-io/web-ui/handlers/embed"
-	wee "github.com/webtor-io/web-ui/handlers/embed/example"
-	"github.com/webtor-io/web-ui/handlers/embed_domain"
 	"github.com/webtor-io/web-ui/handlers/event"
 	"github.com/webtor-io/web-ui/handlers/ext"
 	hi18n "github.com/webtor-io/web-ui/handlers/i18n"
@@ -64,7 +61,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
-	"github.com/webtor-io/web-ui/services/embed"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
@@ -107,7 +103,6 @@ func configureServe(c *cli.Command) {
 	c.Flags = umami.RegisterFlags(c.Flags)
 	c.Flags = event.RegisterFlags(c.Flags)
 	c.Flags = library.RegisterFlags(c.Flags)
-	c.Flags = embed.RegisterFlags(c.Flags)
 	c.Flags = rum.RegisterFlags(c.Flags)
 	c.Flags = stremios.RegisterClientFlags(c.Flags)
 	c.Flags = configureEnricher(c.Flags)
@@ -412,12 +407,6 @@ func serve(c *cli.Context) error {
 	// Setting Speedtest
 	speedtest.RegisterHandler(r, tm, sapi, pg)
 
-	// Setting DomainSettings
-	ds, err := embed.NewDomainSettings(c, pg, uc)
-	if err != nil {
-		return err
-	}
-
 	// Setting Vault (vaultApi is built earlier — the onboarding middleware
 	// needs to know whether Vault is configured before any route is mounted)
 	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
@@ -455,18 +444,6 @@ func serve(c *cli.Context) error {
 	// Setting device authorization confirmation page (the human half of the
 	// device flow; the API half lives in handlers/api)
 	wdev.RegisterHandler(r, tm, pg, redis.Get())
-
-	// Setting EmbedDomainHandler
-	err = embed_domain.RegisterHandler(c, r, pg)
-	if err != nil {
-		return err
-	}
-
-	// Setting EmbedExamplesHandler
-	wee.RegisterHandler(c, r, tm)
-
-	// Setting EmbedHandler
-	we.RegisterHandler(c, cl, r, tm, jobs, ds, sapi)
 
 	// Setting ExtHandler
 	ext.RegisterHandler(r, tm)
@@ -602,7 +579,7 @@ func serve(c *cli.Context) error {
 // Kept as a named function rather than inline so the policy is greppable and
 // can be asserted in a test.
 func onlyAuthorizedExempt() []string {
-	return []string{libapi.MountPath, "/stremio", "/embed", "/profile/email/verify", "/user-subtitle/file"}
+	return []string{libapi.MountPath, "/stremio", "/profile/email/verify", "/user-subtitle/file"}
 }
 
 // requireSessionSecret refuses to start without SESSION_SECRET.

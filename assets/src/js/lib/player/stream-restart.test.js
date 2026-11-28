@@ -211,21 +211,6 @@ test('restart after "watch as is": force-slow with the purge, on the form and on
     assert.deepEqual(went, ['/ru/res1?file=S01%2Fep2.mkv#action=stream&purge=true&force-slow=true']);
 });
 
-test('restart in an embed: its POST again, the declaration it started with, and purge', () => {
-    const win = page({ url: 'https://webtor.io/embed?id=e1' });
-    win._embedSettings = { magnet: 'x', lang: 'en' };
-    win._CSRF = 'csrf';
-    win._sessionID = 'sid';
-    const posted = [];
-    win.HTMLFormElement.prototype.submit = function () { posted.push(Object.fromEntries(new win.FormData(this))); };
-    const p = player(win, { decode: 'hevc8,aac51' });
-    assert.equal(restartStream({ win, doc: win.document, video: p.v, root: p.root }), 'embed');
-    assert.deepEqual(posted, [{ _csrf: 'csrf', _sessionID: 'sid', settings: JSON.stringify({ magnet: 'x', lang: 'en' }), decode: 'hevc8,aac51', purge: 'true' }]);
-    const q = player(win);
-    restartStream({ win, doc: win.document, video: q.v, root: q.root });
-    assert.equal(posted[1].decode, undefined, 'no declaration: none');
-});
-
 // The recovery gave up (the card): the viewer's own press of the page's
 // button next replayed this job, dead session and all (Chrome, 2026-09-30,
 // 9c). The form is marked now, nothing is started, and the next start from
@@ -259,20 +244,6 @@ test('the card: this file\'s form marked for the next start -- purge, force-slow
     markNextStart({ win, doc: win.document, video: q.v, root: q.root });
     assert.equal(form.querySelector('input[name="purge"]').hasAttribute(PURGE_MARK), true);
     assert.equal(form.querySelector('input[name="force-slow"]'), null);
-});
-
-test('the card: no form of this file (another file\'s after a quiet move, an embed) -> nothing marked', () => {
-    const win = page();
-    startForm(win, { iid: 'ep1' });
-    const p = player(win, { iid: 'ep2', path: 'S01/ep2.mkv' });
-    assert.equal(markNextStart({ win, doc: win.document, video: p.v, root: p.root }), null);
-    assert.equal(win.document.querySelector('input[name="purge"]'), null);
-    const win2 = page({ url: 'https://webtor.io/embed?id=e1' });
-    win2._embedSettings = { magnet: 'x' };
-    startForm(win2);
-    const q = player(win2);
-    assert.equal(markNextStart({ win: win2, doc: win2.document, video: q.v, root: q.root }), null);
-    assert.equal(win2.document.querySelector('input[name="purge"]'), null);
 });
 
 // ---- the policy ------------------------------------------------------------
@@ -681,26 +652,6 @@ test('policy: a media error given up -> the card, reason media; not when blocked
     }
 });
 
-// A file rescued from nginx-vod's refused stream (fallbackToTranscoder) stays
-// rescued: the embed's restart carries vod_codecs, or it would land back on
-// nginx-vod. Another file's restart does not.
-test('restart in an embed of a file rescued from nginx-vod: vod_codecs again', async () => {
-    const { markVodRescue } = await import('./decode-declaration.js');
-    const win = page({ url: 'https://webtor.io/embed?id=e1' });
-    win._embedSettings = { magnet: 'x' };
-    const posted = [];
-    win.HTMLFormElement.prototype.submit = function () { posted.push(Object.fromEntries(new win.FormData(this))); };
-    markVodRescue(win, { resourceId: 'res1', itemId: 'item1' });
-    const p = player(win, { decode: 'hevc8,aac51', onElement: true });
-    restartStream({ win, doc: win.document, video: p.v, root: p.root });
-    assert.equal(posted[0]['decode-fallback'], 'vod_codecs');
-    assert.equal(posted[0]['decode-class'], 'vod');
-    assert.equal(posted[0].decode, 'hevc8,aac51');
-    const q = player(win, { iid: 'item2', onElement: true });
-    restartStream({ win, doc: win.document, video: q.v, root: q.root });
-    assert.equal(posted[1]['decode-fallback'], undefined, 'another file');
-});
-
 test('policy: a failed background attempt preserves the automatic budget and permits a manual retry', () => {
     const storage = page().sessionStorage;
     const x = policy({ storage });
@@ -715,4 +666,12 @@ test('policy: a failed background attempt preserves the automatic budget and per
     assert.equal(x.restarts.length, 2, 'manual retry remains possible');
     assert.equal(x.p.card, null);
     assert.equal(x.p.restarting, true);
+});
+
+test("the card: no form of this file (another file's after a quiet move) -> nothing marked", () => {
+    const win = page();
+    startForm(win, { iid: 'ep1' });
+    const p = player(win, { iid: 'ep2', path: 'S01/ep2.mkv' });
+    assert.equal(markNextStart({ win, doc: win.document, video: p.v, root: p.root }), null);
+    assert.equal(win.document.querySelector('input[name="purge"]'), null);
 });

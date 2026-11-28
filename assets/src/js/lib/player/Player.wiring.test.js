@@ -1318,7 +1318,6 @@ test('codec-support goes out on the first frame, not on mount, with the source c
     assert.equal(got[0].data.tc, false, 'no data-session-id: not a transcoder session');
     assert.equal(got[0].data.route, '', 'no route on the element: empty, not missing');
     assert.equal(got[0].data.pl, 'direct', 'no HLS source in this harness');
-    assert.equal(got[0].data.emb, false);
     assert.equal(got[0].data.mse, 'none', 'jsdom has no MSE; the probe ran against the page');
 
     p.video.dispatchEvent(new dom.window.Event('playing'));

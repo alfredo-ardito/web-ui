@@ -26,6 +26,6 @@ func RegisterHandler(r *gin.Engine) {
 			c.Redirect(http.StatusMovedPermanently, "/ext/magnet?"+p.Encode())
 			return
 		}
-		c.Redirect(http.StatusMovedPermanently, "/embed?"+params.Encode())
+		c.Redirect(http.StatusMovedPermanently, "/")
 	})
 }

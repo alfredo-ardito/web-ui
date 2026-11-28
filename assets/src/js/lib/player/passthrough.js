@@ -733,39 +733,6 @@ export function loadDocument(loc, url) {
     return 'assign';
 }
 
-// postEmbedStart starts the embed again the way it was started (app/embed/
-// check.js initEmbed: a POST of its settings) with `fields` ([name, value]
-// pairs, a null value left out) -- not a reload: the embed's page is the
-// answer to a POST, and a reload would send the same body again, `decode`
-// included. Also the stream restart's (stream-restart.js).
-export function postEmbedStart(win, doc, fields = []) {
-    const form = doc.createElement('form');
-    form.setAttribute('method', 'post');
-    form.setAttribute('enctype', 'multipart/form-data');
-    const add = (name, value) => {
-        const i = doc.createElement('input');
-        i.setAttribute('type', 'hidden');
-        i.setAttribute('name', name);
-        i.setAttribute('value', value);
-        form.append(i);
-    };
-    add('_csrf', win._CSRF || '');
-    add('_sessionID', win._sessionID || '');
-    add('settings', JSON.stringify(win._embedSettings));
-    for (const [name, value] of fields) {
-        if (value !== null && value !== undefined && value !== '') add(name, value);
-    }
-    doc.body.append(form);
-    form.submit();
-}
-
-// restartEmbed: the embed's POST again with the fallback's fields and
-// without a declaration. `decode` is the declaration an audio fallback keeps
-// (null: none).
-function restartEmbed(win, doc, reason, cls, decode = null) {
-    postEmbedStart(win, doc, [['decode', decode], ['decode-fallback', reason], ['decode-class', cls]]);
-}
-
 // restartFile starts the file again, visibly, from the start, with why --
 // the restart the video's fallback and the audio's share (below): the
 // embed's POST, the page's start form, the deep link, or a reload. What it
@@ -773,14 +740,6 @@ function restartEmbed(win, doc, reason, cls, decode = null) {
 // video class, the declaration without the class's drop for an audio one.
 function restartFile({ win, doc, d, resourceId, itemId, reason, cls, navigate, restart }) {
     if (restart) { restart({ reason, cls }); return 'background'; }
-    if (win._embedSettings) {
-        let decode = null;
-        if (isAudioClass(cls) || cls === VOD_FALLBACK_CLASS) {
-            try { decode = declarationFor(win, { resourceId, itemId }); } catch (e) { decode = null; }
-        }
-        restartEmbed(win, doc, reason, cls, decode);
-        return 'embed';
-    }
     const form = doc.querySelector(START_FORM);
     if (form && fieldValue(form, 'resource-id') === resourceId && fieldValue(form, 'item-id') === itemId) {
         setPendingFallback(win, { resourceId, itemId, reason, cls });

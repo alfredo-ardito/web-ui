@@ -18,7 +18,6 @@ import (
 	"github.com/pkg/errors"
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/models"
-	"github.com/webtor-io/web-ui/services/embed"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics"
@@ -63,7 +62,6 @@ type StreamContent struct {
 	Next              *NextItem
 	Settings          *models.StreamSettings
 	ExternalData      *models.ExternalData
-	DomainSettings    *embed.DomainSettingsData
 	TranscoderSession *api.TranscoderSession
 	SessionSeekURL    string
 	// GraceDurationSec is non-zero only for free-tier users when grace rules
@@ -565,11 +563,10 @@ func sessionSeekURL(baseURL string, sessionID string) (string, error) {
 	return u.String(), nil
 }
 
-func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Context, resourceID string, itemID string, template string, settings *models.StreamSettings, vsud *models.VideoStreamUserData, dsd *embed.DomainSettingsData) (err error) {
+func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Context, resourceID string, itemID string, template string, settings *models.StreamSettings, vsud *models.VideoStreamUserData) (err error) {
 	sc := &StreamContent{
 		Settings:       settings,
 		ExternalData:   &models.ExternalData{},
-		DomainSettings: dsd,
 		StatusAnswered: s.forceSlow,
 		// Here, not with the render's other fields: the status marks read
 		// it (setStatusMarks), and a passthrough's are made again before
@@ -653,7 +650,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	graceMode := s.grace.Enabled && isFreeTier(c)
 	if graceMode {
 		s.applyGraceRules(sc, resourceID, c)
-		s.setCapCard(sc, c, dsd != nil)
+		s.setCapCard(sc, c)
 	}
 	j.InProgress(s.t("job.retrievingData"))
 	resCtx, resCancel := context.WithTimeout(ctx, 30*time.Second)
@@ -709,7 +706,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	// happen at all -- no profile language, no TMDB credits. On a
 	// deployment with the flag off this is two DB round trips per stream
 	// page that never run. (The adult bit is not one of them: see below.)
-	translateEnabled, isEmbed := s.prefs.TranslateEnabled(), dsd != nil
+	translateEnabled := s.prefs.TranslateEnabled()
 	var preferred string
 	var castNames []string
 	// Read for every stream, embeds and flag-off deployments included: the
@@ -724,7 +721,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	// film costs a worse subtitle match, naming the wrong one is not
 	// undoable.
 	adult, hintWithheld := readAdultBit(ctx, s.prefs, resourceID)
-	if translateEnabled && !isEmbed {
+	if translateEnabled {
 		preferred = s.prefs.PreferredContentLang(ctx, c.User, pickedLang(vsud), acceptLangTags(vsud), c.Lang)
 		// The same language decides the audio default: the template's
 		// getAudioTracks and the ladder's fallbacks read it off vsud.
@@ -737,7 +734,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 			nCancel()
 		}
 	}
-	sc.SubtitleOpts = previewAsFree(subtitleOptsFor(translateEnabled, isEmbed, c, s.prefs.FreeForAll(), adult, preferred, castNames), s.debug)
+	sc.SubtitleOpts = previewAsFree(subtitleOptsFor(translateEnabled, c, s.prefs.FreeForAll(), adult, preferred, castNames), s.debug)
 
 	se, ok := exportResponse.ExportItems["stream"]
 	if !ok {
@@ -966,11 +963,8 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 			}
 		}
 	}
-	// What plays after this file (next_item.go). Not for the embed: there is
-	// no file list there to move through.
-	if dsd == nil {
-		sc.Next = s.resolveNextItem(ctx, c.ApiClaims, resourceID, sc.Item)
-	}
+	// What plays after this file (next_item.go).
+	sc.Next = s.resolveNextItem(ctx, c.ApiClaims, resourceID, sc.Item)
 	sc.UserSubtitlesEnabled = s.userSubtitles.Enabled()
 	sc.EIURL = se.URL
 	if exportResponse.Source.MediaFormat == ra.Video {
@@ -1091,16 +1085,16 @@ func (s *ActionScript) generateThumbnailAsync(claims *api.Claims, resourceID str
 	}()
 }
 
-func (s *ActionScript) previewImage(ctx context.Context, j *job.Job, c *web.Context, resourceID string, itemID string, settings *models.StreamSettings, vsud *models.VideoStreamUserData, dsd *embed.DomainSettingsData) error {
-	return s.streamContent(ctx, j, c, resourceID, itemID, "preview_image", settings, vsud, dsd)
+func (s *ActionScript) previewImage(ctx context.Context, j *job.Job, c *web.Context, resourceID string, itemID string, settings *models.StreamSettings, vsud *models.VideoStreamUserData) error {
+	return s.streamContent(ctx, j, c, resourceID, itemID, "preview_image", settings, vsud)
 }
 
-func (s *ActionScript) streamAudio(ctx context.Context, j *job.Job, c *web.Context, resourceID string, itemID string, settings *models.StreamSettings, vsud *models.VideoStreamUserData, dsd *embed.DomainSettingsData) error {
-	return s.streamContent(ctx, j, c, resourceID, itemID, "stream_audio", settings, vsud, dsd)
+func (s *ActionScript) streamAudio(ctx context.Context, j *job.Job, c *web.Context, resourceID string, itemID string, settings *models.StreamSettings, vsud *models.VideoStreamUserData) error {
+	return s.streamContent(ctx, j, c, resourceID, itemID, "stream_audio", settings, vsud)
 }
 
-func (s *ActionScript) streamVideo(ctx context.Context, j *job.Job, c *web.Context, resourceID string, itemID string, settings *models.StreamSettings, vsud *models.VideoStreamUserData, dsd *embed.DomainSettingsData) error {
-	return s.streamContent(ctx, j, c, resourceID, itemID, "stream_video", settings, vsud, dsd)
+func (s *ActionScript) streamVideo(ctx context.Context, j *job.Job, c *web.Context, resourceID string, itemID string, settings *models.StreamSettings, vsud *models.VideoStreamUserData) error {
+	return s.streamContent(ctx, j, c, resourceID, itemID, "stream_video", settings, vsud)
 }
 
 func (s *ActionScript) renderActionTemplate(j *job.Job, c *web.Context, data any, name string) error {
@@ -1691,7 +1685,6 @@ type ActionScript struct {
 	tb            template.Builder[*web.Context]
 	settings      *models.StreamSettings
 	vsud          *models.VideoStreamUserData
-	dsd           *embed.DomainSettingsData
 	warmup        WarmupSettings
 	grace         GraceSettings
 	forceSlow     bool
@@ -1768,11 +1761,11 @@ func (s *ActionScript) Run(ctx context.Context, j *job.Job) (err error) {
 	case "download-dir":
 		return s.download(ctx, j, s.c, s.resourceId, s.itemId)
 	case "preview-image":
-		return s.previewImage(ctx, j, s.c, s.resourceId, s.itemId, s.settings, s.vsud, s.dsd)
+		return s.previewImage(ctx, j, s.c, s.resourceId, s.itemId, s.settings, s.vsud)
 	case "stream-audio":
-		return s.streamAudio(ctx, j, s.c, s.resourceId, s.itemId, s.settings, s.vsud, s.dsd)
+		return s.streamAudio(ctx, j, s.c, s.resourceId, s.itemId, s.settings, s.vsud)
 	case "stream-video":
-		return s.streamVideo(ctx, j, s.c, s.resourceId, s.itemId, s.settings, s.vsud, s.dsd)
+		return s.streamVideo(ctx, j, s.c, s.resourceId, s.itemId, s.settings, s.vsud)
 	case "file-info":
 		return s.fileInfo(ctx, j, s.c, s.resourceId, s.itemId)
 	}
@@ -1918,7 +1911,7 @@ var actionClock = time.Now
 // purge is the start's own purge=true (the job queue runs it past the stored
 // job): not part of the id, only carried to the slow-download modal's
 // resubmit (SlowDownloadData.Purge).
-func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Service, userSubtitles *us.Service, thumbnailSvc *thumb.Service, enricher *enrich.Enricher, prefs *streamprefs.Service, cacheIndex CacheIndexer, c *web.Context, resourceID string, itemID string, action string, settings *models.StreamSettings, dsd *embed.DomainSettingsData, vsud *models.VideoStreamUserData, warmup WarmupSettings, grace GraceSettings, forceSlow bool, purge bool, debug string, archiveFormat string, selectedPaths []string) (r job.Runnable, id string) {
+func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Service, userSubtitles *us.Service, thumbnailSvc *thumb.Service, enricher *enrich.Enricher, prefs *streamprefs.Service, cacheIndex CacheIndexer, c *web.Context, resourceID string, itemID string, action string, settings *models.StreamSettings, vsud *models.VideoStreamUserData, warmup WarmupSettings, grace GraceSettings, forceSlow bool, purge bool, debug string, archiveFormat string, selectedPaths []string) (r job.Runnable, id string) {
 	vsudID := vsud.AudioID + "/" + vsud.SubtitleID + "/" + vsud.PreferredLang + "/" + fmt.Sprintf("%+v", vsud.AcceptLangTags) + "/" + vsud.Carry.Key()
 	// A render for one declaration must not be served to another: the
 	// transcoder may give the browser that declared HEVC the source as it
@@ -2017,7 +2010,6 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 			action:        action,
 			settings:      settings,
 			vsud:          vsud,
-			dsd:           dsd,
 			warmup:        warmup,
 			grace:         grace,
 			forceSlow:     forceSlow,

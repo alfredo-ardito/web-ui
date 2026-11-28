@@ -41,7 +41,6 @@ type Export struct {
 	// the adult-content toggle and the last-seen interface language. Absent
 	// when the account has never written one (everything at defaults).
 	UserSettings  *UserSettingsData  `json:"user_settings,omitempty"`
-	EmbedDomains  []EmbedDomainItem  `json:"embed_domains"`
 	UserSubtitles []UserSubtitleItem `json:"user_subtitles"`
 	AccessTokens  []AccessTokenItem  `json:"access_tokens"`
 	// PendingDeviceAuth lists in-flight device authorizations. Rows live
@@ -145,13 +144,6 @@ type StremioSettings struct {
 	UpdatedAt            time.Time                  `json:"updated_at"`
 }
 
-type EmbedDomainItem struct {
-	Domain    string    `json:"domain"`
-	Ads       bool      `json:"ads"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
 type UserSubtitleItem struct {
 	ResourceID   string    `json:"resource_id"`
 	Path         string    `json:"path"`
@@ -245,9 +237,6 @@ func Build(ctx context.Context, db *pg.DB, u *models.User) (*Export, error) {
 		return nil, err
 	}
 	if err := exp.fillUserSettings(ctx, db, u.UserID); err != nil {
-		return nil, err
-	}
-	if err := exp.fillEmbedAndBackends(ctx, db, u.UserID); err != nil {
 		return nil, err
 	}
 	if err := exp.fillSubtitlesAndTokens(ctx, db, u.UserID); err != nil {
@@ -452,28 +441,6 @@ func (e *Export) fillStremio(ctx context.Context, db *pg.DB, uID uuid.UUID) erro
 			PreferredLanguage:    s.Settings.PreferredLanguage,
 			UpdatedAt:            s.UpdatedAt,
 		}
-	}
-
-	return nil
-}
-
-func (e *Export) fillEmbedAndBackends(ctx context.Context, db *pg.DB, uID uuid.UUID) error {
-	domains, err := models.GetUserDomains(ctx, db, uID)
-	if err != nil {
-		return errors.Wrap(err, "failed to load embed domains")
-	}
-	e.EmbedDomains = make([]EmbedDomainItem, 0, len(domains))
-	for _, d := range domains {
-		ads := false
-		if d.Ads != nil {
-			ads = *d.Ads
-		}
-		e.EmbedDomains = append(e.EmbedDomains, EmbedDomainItem{
-			Domain:    d.Domain,
-			Ads:       ads,
-			CreatedAt: d.CreatedAt,
-			UpdatedAt: d.UpdatedAt,
-		})
 	}
 
 	return nil

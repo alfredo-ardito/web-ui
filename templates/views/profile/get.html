@@ -53,11 +53,6 @@
         {{ template "profile/devices" $ }}
     </div>
     {{ end }}
-    {{ if not .Data.DisableEmbed }}
-    <div id="embed-domains" data-async-layout="{{`{{ template "profile/embed_domains" (withContext $ .Data) }}`}}">
-        {{ template "profile/embed_domains" (withContext $ .Data) }}
-    </div>
-    {{ end }}
 
     {{/* Only when no external identity provider owns this account's identity
          does an administrator password exist to set at all — on webtor.io

@@ -162,11 +162,3 @@ test('explicit fallback fields keep the codec policy; the Dolby drop keeps video
     assert.equal(fields['decode-class'], 'dolby');
     assert.equal(fields['force-slow'], 'true');
 });
-
-test('embed uses its original settings through the same off-page form transport', () => {
-    const p = page(); p.w._embedSettings = { id: 'res', path: 'movie.mkv', features: { share: false } };
-    const f = restartStartForm(p.video, p.stage.parentNode, p.w, p.w.document);
-    assert.equal(f.action, p.w.location.href);
-    assert.deepEqual(JSON.parse(new p.w.FormData(f).get('settings')), p.w._embedSettings);
-    assert.equal(f.getAttribute('data-async-target'), null);
-});

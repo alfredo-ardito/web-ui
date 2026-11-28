@@ -14,7 +14,6 @@ import (
 // repeated starts for nothing.
 const (
 	goldenActionID = "a95e9c41040c89d71060c5bf48691c676bc86080"
-	goldenEmbedKey = "7febc81e2317163fdc90871f25ab39db96056fb1"
 )
 
 func pinClock(t *testing.T) {
@@ -24,30 +23,14 @@ func pinClock(t *testing.T) {
 }
 
 func actionID(vsud *models.VideoStreamUserData) string {
-	_, id := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", "stream-video", &models.StreamSettings{}, nil, vsud, WarmupSettings{}, GraceSettings{}, false, false, "", "", nil)
+	_, id := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", "stream-video", &models.StreamSettings{}, vsud, WarmupSettings{}, GraceSettings{}, false, false, "", "", nil)
 	return id
-}
-
-func embedKey(t *testing.T, decl models.DecodeRequest) string {
-	t.Helper()
-	_, hash, err := Embed(nil, nil, jobKeyContext(), nil, nil, nil, jobKeyEmbedSettings(), "", nil, WarmupSettings{}, decl)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return hash
 }
 
 func TestActionIDWithoutDeclarationIsUnchanged(t *testing.T) {
 	pinClock(t)
 	if got := actionID(jobKeyVSUD()); got != goldenActionID {
 		t.Errorf("job id %s, want %s (acf12dea)", got, goldenActionID)
-	}
-}
-
-func TestEmbedKeyWithoutDeclarationIsUnchanged(t *testing.T) {
-	pinClock(t)
-	if got := embedKey(t, models.DecodeRequest{}); got != goldenEmbedKey {
-		t.Errorf("embed key %s, want %s (acf12dea)", got, goldenEmbedKey)
 	}
 }
 
@@ -68,7 +51,7 @@ func TestJobKeysFollowTheDeclaration(t *testing.T) {
 		{Decode: "aac51,ac3,ec3"},
 		{Decode: "hevc8,hevc10,aac51"},
 	}
-	actions, embeds := map[string]int{}, map[string]int{}
+	actions := map[string]int{}
 	for i, r := range reqs {
 		v := jobKeyVSUD()
 		v.DecodeRequest = r
@@ -77,10 +60,5 @@ func TestJobKeysFollowTheDeclaration(t *testing.T) {
 			t.Errorf("action: requests %d and %d share the id %s", j, i, id)
 		}
 		actions[id] = i
-		k := embedKey(t, r)
-		if j, ok := embeds[k]; ok {
-			t.Errorf("embed: requests %d and %d share the key %s", j, i, k)
-		}
-		embeds[k] = i
 	}
 }

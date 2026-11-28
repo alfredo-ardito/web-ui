@@ -23,7 +23,3 @@ func jobKeyVSUD() *models.VideoStreamUserData {
 	v.AcceptLangTags = []language.Tag{language.English, language.Russian}
 	return v
 }
-
-func jobKeyEmbedSettings() *models.EmbedSettings {
-	return &models.EmbedSettings{Magnet: "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10", Path: "Sintel/Sintel.mp4", Referer: "https://example.com/page"}
-}

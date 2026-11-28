@@ -39,7 +39,7 @@
 
 ## This fork (branch `simplify`)
 
-Single-user, self-hosted build. Removed from the upstream app: payments, donations and trials (offers, `/donate`, `/trial`, the plan box and player lock card), the marketing/SEO surface (tool landing pages, `/about`, `/support`, `/legal`, sitemap, IndexNow, `llms.txt`), AI recommendations and the AI enrichment fallback (`services/ai_client`; AI *subtitle* translation is a separate service and stays), WebDAV, the user-facing S3 endpoint, release subscriptions, Torznab indexers, Real-Debrid/TorBox streaming backends (streams always play through Webtor itself), and the profile tier card. Database tables and migrations for removed features are kept. Documents under `docs/` that still mention these describe the upstream behaviour and are historical; the code is the source of truth.
+Single-user, self-hosted build. Removed from the upstream app: payments, donations and trials (offers, `/donate`, `/trial`, the plan box and player lock card), the marketing/SEO surface (tool landing pages, `/about`, `/support`, `/legal`, sitemap, IndexNow, `llms.txt`), AI recommendations and the AI enrichment fallback (`services/ai_client`; AI *subtitle* translation is a separate service and stays), WebDAV, the user-facing S3 endpoint, release subscriptions, embeds (the iframe player and the Embed Domains list), Torznab indexers, Real-Debrid/TorBox streaming backends (streams always play through Webtor itself), and the profile tier card. Database tables and migrations for removed features are kept. Documents under `docs/` that still mention these describe the upstream behaviour and are historical; the code is the source of truth.
 
 ## Documentation
 
@@ -76,7 +76,7 @@ Produces minimal 3-stage Alpine image. Exposes ports 8080, 8081. Entrypoint `./s
 ### Database Operations
 
 - **ALL database operations go in `models/`** — handlers must never contain direct DB queries.
-- Model files named after the entity (e.g., `models/embed_domain.go`).
+- Model files named after the entity (e.g., `models/watch_history.go`).
 - Model methods accept `*pg.DB` as first parameter.
 - Provide Get/List, Create, Update, Delete, Count/Exists methods per entity.
 - **New user-keyed table → must be added to the GDPR data export.** Whenever you introduce a table with a `user_id` (or any column that ties rows to a single account), you MUST also wire it into `services/data_export/export.go` so it appears in the `/profile/export` JSON. Steps and rationale are in `docs/data_export.md`. Skipping this leaves a real Art. 20 compliance gap — treat it as part of the schema change, not a follow-up.
@@ -88,7 +88,7 @@ All handlers must follow two-level separation:
 - **Level 1 (HTTP layer)**: Extracts params from `gin.Context`, calls Level 2, handles HTTP responses.
 - **Level 2 (Business logic)**: Pure functions, no `gin.Context` dependency, returns values and errors.
 - **Auth**: Use `auth.HasAuth` middleware via `r.Group().Use(auth.HasAuth)` — don't check auth manually in handlers.
-- **Reference**: `handlers/embed_domain/handler.go`, `handlers/vault/handler.go`, `handlers/streaming/backends/handler.go`
+- **Reference**: `handlers/vault/handler.go`
 
 ### Middleware chain and its dependencies (`serve.go`)
 
@@ -107,7 +107,7 @@ Rules:
 - Static files are registered right after the S3/API host rewrites and before everything that needs a dependency (`static_order_test.go`). Before 2026-10-06 they sat behind claims: when Postgres went away on 2026-10-05 (03:36–03:41Z) `/assets` and the manifest answered 503 together with the pages.
 - A dependency that fails never turns a signed-in user anonymous or into "no such dependency": the request ends on the error page. `pg.Get() == nil` means "Postgres not configured", never "Postgres down".
 - An anonymous visitor degrades to the last real answer, never to a made-up one (`makeAdminClaims` is "no provider", not "provider failed").
-- Still needed by an anonymous page: Redis (session) and, for an embed on a foreign domain, Postgres (`embed_domain`). A claims-provider that hangs instead of failing costs an anonymous request up to 10 s before the fallback: lazymap does not keep errors, so `ErrorExpire` does nothing here.
+- Still needed by an anonymous page: Redis (session). A claims-provider that hangs instead of failing costs an anonymous request up to 10 s before the fallback: lazymap does not keep errors, so `ErrorExpire` does nothing here.
 
 ### Frontend Development
 
@@ -118,7 +118,7 @@ Rules:
 - Use `data-async-target` and `data-async-push-state="false"` for partial page updates.
 - Handlers use `c.Redirect(http.StatusFound, c.GetHeader("X-Return-Url"))` for form processing.
 - Templates in `templates/partials/`, registered via TemplateManager before `tm.Init()`.
-- **Good examples**: Stremio (`templates/partials/profile/stremio.html`), WebDAV, Embed domains.
+- **Good examples**: Stremio (`templates/partials/profile/stremio.html`).
 
 #### Auto-updating Components
 
@@ -223,7 +223,6 @@ The project uses a custom design system on top of DaisyUI (night theme). All tok
 - Stremio addon: `STREMIO_ADDON_USER_AGENT`, `STREMIO_ADDON_PROXY`
 - Subtitle translation: `SUBTITLE_TRANSLATE_ENABLED`, `SUBTITLE_TRANSLATE_FREE` (см. `docs/subtitle_translate.md`)
 - Transcoder capability (Discover): `CONTENT_TRANSCODER_SERVICE_HOST` / `CONTENT_TRANSCODER_SERVICE_PORT` — k8s инжектит их для Service `content-transcoder`, self-hosted задаёт в common env. `services/transcodercaps` в фоне раз в 30 с спрашивает `GET /capabilities` («отдаёт ли транскодер HEVC как есть»), страница получает `window._passthrough`. Последний ответ живёт, пока транскодер не скажет иное; `unknown` — только до первого ответа после старта пода, и это не `off`. Плеер это не читает: маршрут решает транскодер по декларации браузера. См. `docs/discover.md`, «Transcoder capability»
-- Embeds (`/show` → `/embed` в iframe чужого сайта, SDK `embed-sdk-js`): включены, если `USE_EMBED` (в chart `embed.enable`, по умолчанию true) и не `DISABLE_EMBED` — один предикат `embed.Enabled`. Выключены — `/embed` остаётся смонтирован и отдаёт `embed/off` («недоступно» + ссылка на self-hosted), а кнопка Embed в плеере, домены в профиле, `/embed-domain/*`, `/embed/example`, карточка SDK на главной и ссылка в футере не рендерятся. webtor.io эмбеды не отдаёт с 2026-10 (DMCA-риск, ни пользователей, ни денег). `EMBED_ONLY_AUTHORIZED` — список доменов из профиля, но домен берётся из referer, который присылает клиент: от DMCA не защищает. `FRAME_ANCESTORS` — CSP `frame-ancestors` на все ответы, кроме `/embed` и `/show` (в проде `'self'`); пусто — заголовка нет, инстанс можно фреймить (дашборды у самохостеров)
 
 ## Workflow
 

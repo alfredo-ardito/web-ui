@@ -74,8 +74,8 @@ func NewCapCard(svc *i18n.Service, c *web.Context) *CapCard {
 // belongs to: not in an embed, where the player has never drawn the lock (no
 // transfer status there) and a new upsell on someone else's site is not this
 // change's to add.
-func (s *ActionScript) setCapCard(sc *StreamContent, c *web.Context, embed bool) {
-	if sc.GraceDurationSec == 0 || embed {
+func (s *ActionScript) setCapCard(sc *StreamContent, c *web.Context) {
+	if sc.GraceDurationSec == 0 {
 		return
 	}
 	sc.CapCard = NewCapCard(s.i18n, c)

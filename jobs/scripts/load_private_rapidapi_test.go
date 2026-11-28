@@ -1,6 +1,7 @@
 package scripts
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -10,6 +11,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/anacrolix/torrent/bencode"
+	"github.com/anacrolix/torrent/metainfo"
 	"github.com/urfave/cli"
 
 	"github.com/webtor-io/web-ui/services/api"
@@ -177,4 +180,19 @@ func TestRapidAPIModePublicUnchanged(t *testing.T) {
 			}
 		})
 	}
+}
+
+// embedTestTorrent is a .torrent, private=1 or not, and its infohash.
+func embedTestTorrent(t *testing.T, private bool) ([]byte, string) {
+	t.Helper()
+	info := metainfo.Info{Name: "probe", PieceLength: 16384, Length: 1, Pieces: make([]byte, 20)}
+	if private {
+		info.Private = &[]bool{true}[0]
+	}
+	mi := metainfo.MetaInfo{InfoBytes: bencode.MustMarshal(info), Announce: "http://tracker.invalid/announce"}
+	var b bytes.Buffer
+	if err := mi.Write(&b); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes(), mi.HashInfoBytes().HexString()
 }

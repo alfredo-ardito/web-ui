@@ -18,7 +18,7 @@ import (
 func TestOnlyAuthorizedExemptListsEverySelfAuthenticatingSurface(t *testing.T) {
 	got := strings.Join(onlyAuthorizedExempt(), " ")
 
-	for _, want := range []string{"/api/v1", "/stremio", "/embed", "/profile/email/verify", "/user-subtitle/file"} {
+	for _, want := range []string{"/api/v1", "/stremio", "/profile/email/verify", "/user-subtitle/file"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q is missing from the exempt list (%s); it authenticates by its own means and would break", want, got)
 		}
@@ -32,7 +32,7 @@ func TestOnlyAuthorizedExemptListsEverySelfAuthenticatingSurface(t *testing.T) {
 			t.Error("/profile itself is exempt; only /profile/email/verify may be")
 		}
 	}
-	if len(onlyAuthorizedExempt()) != 5 {
+	if len(onlyAuthorizedExempt()) != 4 {
 		t.Errorf("the exempt list has %d entries (%s); every addition widens what an unauthenticated visitor reaches, so it needs a reason here",
 			len(onlyAuthorizedExempt()), got)
 	}

@@ -27,7 +27,6 @@ import (
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/data_export"
-	"github.com/webtor-io/web-ui/services/embed"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/notification"
@@ -54,7 +53,6 @@ type Data struct {
 	API                 *APICredentials
 	APIDocsURL          string
 	Devices             []DeviceItem
-	EmbedDomains        []models.EmbedDomain
 	AddonUrls           []models.StremioAddonUrl
 	StremioSettings     *models.StremioSettingsData
 	Is4KAvailable       bool
@@ -63,7 +61,6 @@ type Data struct {
 	UserSettings        *models.UserSettings
 	ErrKey              string
 	DisableAPI          bool
-	DisableEmbed        bool
 	// IdentityEditable gates the administrator-password section: it must
 	// only ever render when no external identity provider owns this
 	// account's identity (auth.IdentityManagedExternally is false), never
@@ -109,12 +106,11 @@ type Handler struct {
 	notification *notification.Service
 	// restAPI holds the account's private tracker records, which the export
 	// reads through rest-api's internal endpoint.
-	restAPI      *api.Api
-	disableAPI   bool
-	disableEmbed bool
-	apiEndpoint  string
-	domain       string
-	adminStore   *adminauth.Store
+	restAPI     *api.Api
+	disableAPI  bool
+	apiEndpoint string
+	domain      string
+	adminStore  *adminauth.Store
 	// identityEditable is auth.IdentityManagedExternally negated: true when
 	// this deployment's own user row is the operator's identity (nothing
 	// external -- SuperTokens -- owns it). The password section gates on this
@@ -150,7 +146,6 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		notification:     ns,
 		restAPI:          restAPI,
 		disableAPI:       c.Bool(common.DisableAPIFlag),
-		disableEmbed:     !embed.Enabled(c),
 		apiEndpoint:      libapi.PublicEndpoint(c),
 		domain:           c.String(common.DomainFlag),
 		adminStore:       a.AdminStore(),
@@ -390,13 +385,7 @@ func (s *Handler) get(c *gin.Context) {
 		return
 	}
 
-	// Get user domains
 	db := s.pg.Get()
-	domains, err := models.GetUserDomains(c.Request.Context(), db, u.ID)
-	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get user domains"))
-		return
-	}
 
 	// Get user addon URLs
 	addonUrls, err := models.GetAllUserStremioAddonUrls(c.Request.Context(), db, u.ID)
@@ -476,14 +465,12 @@ func (s *Handler) get(c *gin.Context) {
 		API:                apiCreds,
 		APIDocsURL:         s.apiEndpoint + "/docs/index.html",
 		Devices:            devices,
-		EmbedDomains:       domains,
 		AddonUrls:          addonUrls,
 		StremioSettings:    ss,
 		VaultStats:         vaultStats,
 		UserSettings:       userSettings,
 		ErrKey:             c.Query("err"),
 		DisableAPI:         s.disableAPI,
-		DisableEmbed:       s.disableEmbed,
 		IdentityEditable:   s.identityEditable,
 		PasswordSet:        s.adminStore != nil && s.adminStore.IsConfigured(c.Request.Context()),
 		PasswordManagedEnv: s.adminStore != nil && s.adminStore.ManagedByEnv(),

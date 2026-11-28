@@ -45,9 +45,9 @@
 // be written (storage blocked, e.g. an embed with third-party storage off)
 // no automatic restart happens at all: an unrecorded restart is no limit.
 
-import { loadDocument, postEmbedStart } from './passthrough.js';
+import { loadDocument } from './passthrough.js';
 import { resubmit } from '../actionBusy.js';
-import { applyDeclaration, vodRescueFor, VOD_FALLBACK_REASON, VOD_FALLBACK_CLASS } from './decode-declaration.js';
+import { applyDeclaration } from './decode-declaration.js';
 
 export const AUTO_RESTART_EVERY_MS = 5 * 60 * 1000;
 export const BUDGET_KEY = 'wt-stream-restarts';
@@ -218,22 +218,10 @@ function markStart(form, doc, video) {
 // where the viewer answered the slow-download modal "watch as is" for this
 // run, with that answer (force-slow): without it the job runs its gate again
 // and the modal asks the same question before any player. Returns which path
-// it took: 'embed', 'form' or 'navigate'.
+// it took: 'form' or 'navigate'.
 export function restartStream({ win = window, doc = document, video, root = null,
     navigate = (u) => loadDocument(win.location, u) }) {
     const d = (video && video.dataset) || {};
-    if (win._embedSettings) {
-        // Nothing to carry: an embed's start never answers the modal (its
-        // job is started with forceSlow false, jobs/scripts/embed.go, and
-        // its POST reads no force-slow).
-        // A file rescued from nginx-vod's refused stream stays rescued
-        // (decode-declaration.js markVodRescue): the site's form gets it from
-        // applyDeclaration, the embed's POST here.
-        const vod = vodRescueFor(win, { resourceId: d.resourceId || '', itemId: d.itemId || '' })
-            ? [['decode-fallback', VOD_FALLBACK_REASON], ['decode-class', VOD_FALLBACK_CLASS]] : [];
-        postEmbedStart(win, doc, [['decode', d.decode || null], ['purge', 'true'], ...vod]);
-        return 'embed';
-    }
     const form = startFormOf(video, root, doc);
     if (form && typeof form.requestSubmit === 'function') {
         markStart(form, doc, video);
@@ -260,7 +248,6 @@ export function restartStream({ win = window, doc = document, video, root = null
 // back. Nothing in an embed (no page form: its card's button is its start).
 // Returns the form it marked, or null.
 export function markNextStart({ win = window, doc = document, video, root = null }) {
-    if (win._embedSettings) return null;
     const form = startFormOf(video, root, doc);
     if (!form) return null;
     markStart(form, doc, video);

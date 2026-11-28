@@ -9,17 +9,6 @@ import { readCarry } from './next-item.js';
 export const RESTART_RENDER_TIMEOUT_MS = 10 * 60 * 1000;
 
 export function restartStartForm(video, root, win = window, doc = document) {
-    if (win._embedSettings) {
-        const form = doc.createElement('form');
-        form.method = 'post';
-        form.action = win.location.href;
-        for (const [name, value] of Object.entries({ settings: JSON.stringify(win._embedSettings), _csrf: win._CSRF || '', _sessionID: win._sessionID || '' })) {
-            const input = doc.createElement('input');
-            Object.assign(input, { type: 'hidden', name, value });
-            form.append(input);
-        }
-        return form;
-    }
     const itemId = itemOf(video, root, doc);
     const resourceId = video.dataset.resourceId;
     // In fullscreen after Next, the page can still have the previous file's

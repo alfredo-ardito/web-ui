@@ -18,7 +18,6 @@ Some features to mention:
   - [x] Subtitles support
   - [x] OpenSubtitles support
   - [x] Chromecast support
-  - [x] Embed control
   - [x] Subtitle uploading support
   - [ ] Subtitle size control
 - [x] Authentication
@@ -32,7 +31,6 @@ Some features to mention:
   - [x] Allow magnet-url as query string
   - [x] Add dark/light theme switch
 - [x] Chrome extension integration
-- [x] Embed support
   - [x] Base version
   - [x] Extended version
 - [x] Library

@@ -1,4 +1,4 @@
-import { PlayIcon, PauseIcon, NextIcon, FullscreenIcon, ExitFullscreenIcon, CaptionsIcon, EmbedIcon } from './icons';
+import { PlayIcon, PauseIcon, NextIcon, FullscreenIcon, ExitFullscreenIcon, CaptionsIcon } from './icons';
 import { ProgressBar } from './ProgressBar';
 import { TimeDisplay } from './TimeDisplay';
 import { VolumeControl } from './VolumeControl';
@@ -13,7 +13,7 @@ import { t } from './i18n';
 export function Controls({
     playing, currentTime, duration, volume, muted, rate, fullscreen, buffered, seeking,
     onTogglePlay, onSeek, onVolumeChange, onRateChange, onToggleMute, onToggleFullscreen,
-    onCaptionsClick, onEmbedClick, onNext, nextLabel, nextBusy, autoplayNext, onToggleAutoplayNext,
+    onCaptionsClick, onNext, nextLabel, nextBusy, autoplayNext, onToggleAutoplayNext,
     onCompatMode, isVideo, features,
 }) {
     return (
@@ -53,7 +53,7 @@ export function Controls({
                     )}
                 </div>
 
-                {/* Right group: volume, speed, captions, embed, fullscreen, more */}
+                {/* Right group: volume, speed, captions, fullscreen, more */}
                 <div class="wt-player-controls-right">
                     {features.volume && (
                         <VolumeControl
@@ -71,12 +71,6 @@ export function Controls({
                     {features.advancedtracks && (
                         <button type="button" class="wt-player-btn" onClick={onCaptionsClick} aria-label={t('player.subtitlesAndAudio')}>
                             <CaptionsIcon />
-                        </button>
-                    )}
-
-                    {features.embed && (
-                        <button type="button" class="wt-player-btn" onClick={onEmbedClick} aria-label={t('player.embed')}>
-                            <EmbedIcon />
                         </button>
                     )}
 

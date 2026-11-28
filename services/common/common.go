@@ -374,7 +374,6 @@ var (
 	SessionSecretFlag = "secret"
 	DisableAPIFlag    = "disable-api"
 	APIDomainFlag     = "api-domain"
-	DisableEmbedFlag  = "disable-embed"
 )
 
 func RegisterFlags(f []cli.Flag) []cli.Flag {
@@ -470,11 +469,6 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			// the API is only reachable at DOMAIN/api/v1.
 			Usage:  "hostnames serving the json api at the root (comma-separated)",
 			EnvVar: "API_DOMAIN",
-		},
-		cli.BoolFlag{
-			Name:   DisableEmbedFlag,
-			Usage:  "disable embed",
-			EnvVar: "DISABLE_EMBED",
 		},
 	)
 

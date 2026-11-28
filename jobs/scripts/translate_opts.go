@@ -12,13 +12,10 @@ func isPaidForTranslate(c *web.Context) bool {
 // buildSubtitleOpts assembles the viewer-facing subtitle-ladder inputs.
 // adult switches the AI track off entirely for NSFW resources (spec decision 13):
 // no item, no lock, no CTA — the ladder simply never sees Translate=true.
-// embed does the same for the embed widget, which does not get AI
-// translation in phase 2: the CTA has nowhere to lead on a third-party
-// page, and the cost would be charged to a viewer we cannot identify.
-func buildSubtitleOpts(c *web.Context, enabled, freeForAll, adult, embed bool, preferred string, names []string) models.SubtitleOpts {
+func buildSubtitleOpts(c *web.Context, enabled, freeForAll, adult bool, preferred string, names []string) models.SubtitleOpts {
 	return models.SubtitleOpts{
 		PreferredLang: preferred,
-		Translate:     enabled && !adult && !embed,
+		Translate:     enabled && !adult,
 		Paid:          freeForAll || isPaidForTranslate(c),
 		Names:         names,
 	}
@@ -55,9 +52,9 @@ func previewAsFree(o models.SubtitleOpts, debug string) models.SubtitleOpts {
 	return o
 }
 
-func subtitleOptsFor(enabled, embed bool, c *web.Context, freeForAll, adult bool, preferred string, names []string) models.SubtitleOpts {
-	if !enabled || embed {
+func subtitleOptsFor(enabled bool, c *web.Context, freeForAll, adult bool, preferred string, names []string) models.SubtitleOpts {
+	if !enabled {
 		return models.SubtitleOpts{}
 	}
-	return buildSubtitleOpts(c, enabled, freeForAll, adult, embed, preferred, names)
+	return buildSubtitleOpts(c, enabled, freeForAll, adult, preferred, names)
 }

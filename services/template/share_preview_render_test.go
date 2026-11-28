@@ -9,7 +9,6 @@ import (
 	"testing"
 	"text/template/parse"
 
-	hc "github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/services/i18n"
 )
 
@@ -129,7 +128,6 @@ func metaContent(head, attr, name string) []string {
 // declared. The favicon used to be the og:image everywhere, and a vector icon
 // is not a preview any platform renders.
 func TestShareCardInEveryPreview(t *testing.T) {
-	tool := hc.Tools[0]
 	cases := []struct {
 		name, view string
 		data       any
@@ -137,8 +135,7 @@ func TestShareCardInEveryPreview(t *testing.T) {
 		// proves the head under test is the one the page really renders.
 		ogURL []string
 	}{
-		{"homepage", "index.html", map[string]any{"Tool": nil}, []string{shareDomain + "/"}},
-		{"tool page", "index.html", map[string]any{"Tool": tool}, []string{shareDomain + "/" + tool.Url}},
+		{"homepage", "index.html", map[string]any{}, []string{shareDomain + "/"}},
 		{"layout default", "", nil, nil},
 	}
 	for _, tc := range cases {

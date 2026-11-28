@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	"github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
 	sv "github.com/webtor-io/web-ui/services/common"
@@ -101,7 +100,6 @@ type PostData struct {
 	Job              *job.Job
 	Args             *PostArgs
 	Instruction      string
-	Tool             *common.Tool
 	ContinueWatching []*models.WatchHistory
 }
 
@@ -152,20 +150,6 @@ func (s *Handler) post(c *gin.Context) {
 
 // newPostData is the page a submit answers with: the view it was submitted
 // from, now carrying the load job's log.
-//
-// A tool page's forms send the page's path in the hidden `instruction` field.
-// Without the Tool the answer rendered the home page's H1 and <title> under
-// the tool's URL (the POST answers 202, so the address bar does not move) —
-// someone who came to convert a magnet saw the page change its mind. The
-// Tool also puts the tool's slug into the log host (partials/load/progress),
-// which is how it reaches the resource page after the redirect. The value is
-// looked up in common.Tools, so a forged one is dropped, Instruction included:
-// an unknown instruction used to render neither the home body nor a tool's.
 func newPostData(j *job.Job, args *PostArgs) PostData {
-	d := PostData{Job: j, Args: args}
-	if t := common.ToolByURL(args.Instruction); t != nil {
-		d.Tool = t
-		d.Instruction = t.Url
-	}
-	return d
+	return PostData{Job: j, Args: args}
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/gin-contrib/multitemplate"
 	"github.com/gin-gonic/gin"
 
-	"github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/web"
@@ -67,7 +66,6 @@ func get(r *gin.Engine, target string) *httptest.ResponseRecorder {
 // page itself stays indexable.
 func TestHomeWithErrIsNoindex(t *testing.T) {
 	r := newHomeRouter(t)
-	tool := "/" + common.Tools[0].Url
 
 	cases := []struct {
 		target    string
@@ -75,9 +73,7 @@ func TestHomeWithErrIsNoindex(t *testing.T) {
 		wantInBod string
 	}{
 		{"/", "index, follow", "[err=]"},
-		{tool, "index, follow", "[err=]"},
 		{"/?status=error&err=error.not_found&from=%2Fdeadbeef", "noindex", "[err=error.not_found]"},
-		{tool + "?status=error&err=error.invalid_resource&from=%2F", "noindex", "[err=error.invalid_resource]"},
 		// Not shown without status=error, but still an error-state URL.
 		{"/?err=error.not_found", "noindex", "[err=]"},
 		{"/?status=success&from=%2Fprofile", "index, follow", "[err=]"},
@@ -101,10 +97,8 @@ func TestHomeWithErrIsNoindex(t *testing.T) {
 // it shows, and only when they are numbers an infohash can have.
 func TestHomeErrorCarriesItsNumbers(t *testing.T) {
 	r := newHomeRouter(t)
-	tool := "/" + common.Tools[0].Url
 	cases := []struct{ target, want string }{
 		{"/?status=error&err=error.hash_length&err_count=39&err_full=40&from=%2F", "[err=error.hash_length][args=39/40]"},
-		{tool + "?status=error&err=error.hash_length&err_count=31&err_full=32&from=%2F", "[err=error.hash_length][args=31/32]"},
 		{"/?status=error&err=error.free_text&from=%2F", "[err=error.free_text][args=]"},
 		// forged or stray numbers are dropped
 		{"/?status=error&err=error.hash_length&err_count=39&err_full=7&from=%2F", "[args=]"},

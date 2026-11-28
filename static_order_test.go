@@ -81,7 +81,7 @@ func TestStaticAnswersWhileADependencyFails(t *testing.T) {
 		"/assets/app.css":       http.StatusOK,
 		"/manifest.webmanifest": http.StatusOK,
 		"/robots.txt":           http.StatusOK, // pub/
-		"/pub/llms.txt":         http.StatusOK,
+		"/pub/robots.txt":       http.StatusOK,
 		"/0123456789abcdef0123456789abcdef01234567": http.StatusServiceUnavailable,
 	} {
 		w := httptest.NewRecorder()

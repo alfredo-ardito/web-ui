@@ -7,7 +7,6 @@ import (
 
 	"github.com/pkg/errors"
 
-	"github.com/webtor-io/web-ui/handlers/about"
 	wa "github.com/webtor-io/web-ui/handlers/action"
 	japi "github.com/webtor-io/web-ui/handlers/api"
 	wau "github.com/webtor-io/web-ui/handlers/auth"
@@ -24,7 +23,6 @@ import (
 	wi "github.com/webtor-io/web-ui/handlers/index"
 	"github.com/webtor-io/web-ui/handlers/instructions"
 	wj "github.com/webtor-io/web-ui/handlers/job"
-	"github.com/webtor-io/web-ui/handlers/legal"
 	"github.com/webtor-io/web-ui/handlers/library"
 	wm "github.com/webtor-io/web-ui/handlers/migration"
 	"github.com/webtor-io/web-ui/handlers/notifications"
@@ -33,15 +31,12 @@ import (
 	wr "github.com/webtor-io/web-ui/handlers/resource"
 	s3 "github.com/webtor-io/web-ui/handlers/s3"
 	sess "github.com/webtor-io/web-ui/handlers/session"
-	"github.com/webtor-io/web-ui/handlers/sitemap"
 	"github.com/webtor-io/web-ui/handlers/speedtest"
 	sta "github.com/webtor-io/web-ui/handlers/static"
 	"github.com/webtor-io/web-ui/handlers/streaming/backends"
 	"github.com/webtor-io/web-ui/handlers/stremio"
 	"github.com/webtor-io/web-ui/handlers/stremio/settings"
 	"github.com/webtor-io/web-ui/handlers/stremio/stremio_addon_url"
-	"github.com/webtor-io/web-ui/handlers/support"
-	"github.com/webtor-io/web-ui/handlers/tests"
 	"github.com/webtor-io/web-ui/handlers/torznab_indexer"
 	ush "github.com/webtor-io/web-ui/handlers/user_subtitle"
 	uvsh "github.com/webtor-io/web-ui/handlers/user_video_status"
@@ -49,7 +44,6 @@ import (
 	wh "github.com/webtor-io/web-ui/handlers/watch_history"
 	"github.com/webtor-io/web-ui/handlers/webdav"
 	jj "github.com/webtor-io/web-ui/jobs"
-	as "github.com/webtor-io/web-ui/services/abuse_store"
 	at "github.com/webtor-io/web-ui/services/access_token"
 	ac "github.com/webtor-io/web-ui/services/ai_client"
 	ci "github.com/webtor-io/web-ui/services/cache_index"
@@ -120,7 +114,6 @@ func configureServe(c *cli.Command) {
 	c.Flags = sess.RegisterFlags(c.Flags)
 	c.Flags = sta.RegisterFlags(c.Flags)
 	c.Flags = cs.RegisterRedisClientFlags(c.Flags)
-	c.Flags = as.RegisterFlags(c.Flags)
 	c.Flags = cs.RegisterPprofFlags(c.Flags)
 	c.Flags = umami.RegisterFlags(c.Flags)
 	c.Flags = event.RegisterFlags(c.Flags)
@@ -443,24 +436,8 @@ func serve(c *cli.Context) error {
 	// Setting JobHandler
 	wj.RegisterHandler(r, queues)
 
-	// Setting AbuseStore
-	asc := as.New(c)
-
 	// Setting Turnstile
-	ts := turnstile.New(c)
 	actionTS := turnstile.NewAction(c)
-
-	if asc != nil {
-		defer asc.Close()
-		// Setting Support
-		support.RegisterHandler(r, tm, asc, ts)
-
-		// Setting Legal
-		legal.RegisterHandler(r, tm)
-	}
-
-	// Setting About
-	about.RegisterHandler(r, tm)
 
 	// Setting Speedtest
 	speedtest.RegisterHandler(r, tm, sapi, pg)
@@ -494,9 +471,6 @@ func serve(c *cli.Context) error {
 
 	// Setting WatchHistoryHandler
 	wh.RegisterHandler(r, pg, uvs)
-
-	// Setting SitemapHandler
-	sitemap.RegisterHandler(c, r)
 
 	// Setting ActionHandler
 	wa.RegisterHandler(r, tm, jobs, sapi, actionTS, streamPrefs)
@@ -623,9 +597,6 @@ func serve(c *cli.Context) error {
 
 	// Setting JSON API (same library tree again, plus vault and profile)
 	japi.RegisterHandler(c, r, pg, ats, sapi, jobs, v, userSettingsSvc, redis.Get())
-
-	// Setting Tests
-	tests.RegisterHandler(r, tm)
 
 	// Setting Instructions
 	instructions.RegisterHandler(c, r, tm, v)

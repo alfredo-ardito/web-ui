@@ -9,53 +9,22 @@
     <pre class="error">{{ if .ErrKey }}{{ with .ErrArgs }}{{ tn $.Lang $.ErrKey .Count "Full" .Full }}{{ else }}{{ t $.Lang $.ErrKey }}{{ end }}{{ else }}{{ t $.Lang "resource.status.unknown" }}{{ end }}</pre>
 </div>
 {{ end }}
-{{ define "title" }}{{ with .Data }}{{ if .Tool }}{{ t $.Lang .Tool.Title | seoFriendly }} – {{ t $.Lang .Tool.Benefit }}{{ else }}{{ t $.Lang "home.title" }}{{ end }}{{ end }}{{ end }}
+{{ define "title" }}{{ t $.Lang "home.title" }}{{ end }}
 {{ define "description" }}
-    <meta name="description" content="{{ with .Data }}{{ if .Tool }}{{ t $.Lang .Tool.Description }}{{ else }}{{ t $.Lang "home.description" }}{{ end }}{{ end }}">
+    <meta name="description" content="{{ t $.Lang "home.description" }}">
 {{ end }}
 {{ define "canonical" }}
-    {{ with .Data }}{{ if .Tool }}<link rel="canonical" href="{{ canonicalURL $.Lang (printf "/%s" .Tool.Url) }}">{{ else }}<link rel="canonical" href="{{ canonicalURL $.Lang "/" }}">{{ end }}{{ end }}
+    <link rel="canonical" href="{{ canonicalURL $.Lang "/" }}">
 {{ end }}
 {{ define "og" }}
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Webtor.io">
-    {{ with .Data }}
-    {{ if .Tool }}
-    <meta property="og:title" content="{{ t $.Lang .Tool.Title | seoFriendly }} – {{ t $.Lang .Tool.Benefit }}">
-    <meta property="og:description" content="{{ t $.Lang .Tool.Description }}">
-    <meta property="og:url" content="{{ canonicalURL $.Lang (printf "/%s" .Tool.Url) }}">
-    {{ else }}
     <meta property="og:title" content="{{ t $.Lang "home.ogTitle" }}">
     <meta property="og:description" content="{{ t $.Lang "home.ogDescription" }}">
     <meta property="og:url" content="{{ canonicalURL $.Lang "/" }}">
-    {{ end }}
-    {{ end }}
     {{ template "og_card" . }}
 {{ end }}
 {{ define "head_extra" }}
-    {{ with .Data }}{{ if .Tool }}
-    <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Webtor – {{ t $.Lang .Tool.Benefit | seoFriendly }}",
-        "description": "{{ t $.Lang .Tool.Description }}",
-        "url": "{{ canonicalURL $.Lang (printf "/%s" .Tool.Url) }}",
-        "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Any",
-        "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-        },
-        "provider": {
-            "@type": "Organization",
-            "name": "Webtor",
-            "url": "{{ domain }}"
-        }
-    }
-    </script>
-    {{ else }}
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -72,7 +41,6 @@
         }
     }
     </script>
-    {{ end }}{{ end }}
 {{ end }}
 {{ define "main" }}
 {{ with .Data }}
@@ -87,22 +55,6 @@
         </a>
     </div>
 
-    {{ if .Tool }}
-    <!-- Tool page hero -->
-    <div class="badge badge-lg bg-w-cyan/10 border-w-cyan/30 text-w-cyan gap-2 py-3 px-5 mb-8 relative z-10 text-sm font-medium">
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
-        {{ t $.Lang "home.toolBadge" }}
-    </div>
-
-    <div class="relative w-full flex flex-col items-center">
-        {{ template "hero_wave" }}
-        {{ template "tool_heading" (withContext $ .Tool) }}
-    </div>
-
-    <p class="relative z-10 text-lg text-w-sub max-w-[560px] mb-12 leading-relaxed">
-        {{ t $.Lang .Tool.Description }}
-    </p>
-    {{ else }}
     <!-- Homepage hero -->
     <div class="badge badge-lg bg-w-pink/10 border-w-pink/30 text-w-pinkL gap-2 py-3 px-5 mb-8 relative z-10 text-sm font-medium max-sm:text-xs max-sm:py-2 max-sm:px-3 max-sm:h-auto max-sm:whitespace-normal">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
@@ -120,7 +72,6 @@
     <p class="relative z-10 text-lg text-w-sub max-w-[560px] mb-12 leading-relaxed">
         {{ t $.Lang "home.subtitle" }}
     </p>
-    {{ end }}
 
     {{ if has . "Job" }}
     <div id="log-load" class="w-full max-w-[680px]" data-async-layout="{{`{{ template "load/progress" $ }}`}}">
@@ -140,25 +91,11 @@
         <!-- search -->
         <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="join w-full" data-async-target="main">
             <div class="join-item flex items-center bg-base-300 border border-w-line rounded-l-[14px] flex-1 h-12 focus-within:border-w-pink focus-within:shadow-[0_0_40px_rgba(232,67,147,0.12)] transition-all">
-                {{/* Tool pages say "Open" and show no loupe: the field takes a
-                     magnet or an infohash, and a search affordance is what
-                     brought titles into it (two thirds of refused inputs,
-                     2026-09-23). The home page keeps "Search" for now. The
-                     event name stays "search" so the series is continuous;
-                     the page prop follows the CTA partials. */}}
-                {{ if .Tool }}
-                <svg class="ml-4 shrink-0 text-w-muted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                {{ else }}
                 <svg class="ml-4 shrink-0 text-w-muted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-                {{ end }}
                 <input type="text" name="resource" value="{{ if has . "Args" }}{{ .Args.Query }}{{ end }}" placeholder="{{ t $.Lang "home.placeholder" }}" class="input bg-transparent border-0 focus:outline-none flex-1 text-base placeholder:text-w-muted font-sans" required />
             </div>
             <input name="instruction" value="{{ .Instruction }}" type="hidden" />
-            {{ if .Tool }}
-            <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search" data-umami-event-page="{{ .Tool.Url }}">{{ t $.Lang "home.open" }}</button>
-            {{ else }}
             <button type="submit" class="btn join-item btn-pink px-7 h-12 rounded-r-[14px]" data-umami-event="search">{{ t $.Lang "home.search" }}</button>
-            {{ end }}
         </form>
 
         <!-- divider -->
@@ -198,7 +135,7 @@
          above. */}}
     {{ if has . "Onboarding" }}{{ template "onboarding_checklist" (withContext $ .Onboarding) }}{{ end }}
     {{ template "continue_watching" (withContext $ .ContinueWatching) }}
-    {{ template "discover" (withContext $ .Tool) }}
+    {{ template "discover" (withContext $ false) }}
 
     <div class="mt-6 w-full max-w-[680px]">
     </div>
@@ -206,6 +143,5 @@
     {{ "index.js" | asset }}
 </section>
 
-{{ template "about" $ }}
 {{ end }}
 {{ end }}

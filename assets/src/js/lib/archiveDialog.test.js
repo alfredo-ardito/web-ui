@@ -1,13 +1,13 @@
 // The TAR/ZIP forms of a directory (templates/partials/list.html) open the
 // "Preparing download" dialog from their own onclick. The markup is the
-// server's (see toolIntent.test.js), inline handlers included.
+// server's (handlers/resource render_helpers_test.go), inline handlers included.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
 function page() {
-    const html = readFileSync(new URL('./__fixtures__/tool-intent-multi.html', import.meta.url), 'utf8');
+    const html = readFileSync(new URL('./__fixtures__/archive-dialog.html', import.meta.url), 'utf8');
     const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { url: 'https://webtor.io/', runScripts: 'dangerously' });
     const doc = dom.window.document;
     doc.addEventListener('submit', (e) => e.preventDefault());

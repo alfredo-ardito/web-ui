@@ -15,9 +15,7 @@ import (
 	"strings"
 	"time"
 
-	hc "github.com/webtor-io/web-ui/handlers/common"
 	"github.com/webtor-io/web-ui/handlers/static"
-	"github.com/webtor-io/web-ui/services/abuse_store"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/embed"
 	"github.com/webtor-io/web-ui/services/i18n"
@@ -196,7 +194,6 @@ type Helper struct {
 	demoMagnet     string
 	demoTorrent    string
 	ah             *static.AssetHashes
-	useAbuseStore  bool
 	useSuperTokens bool
 	apiDocsURL     string
 	embedEnabled   bool
@@ -208,7 +205,6 @@ func NewHelper(c *cli.Context) *Helper {
 		demoTorrent:    c.String(common.DemoTorrentFlag),
 		assetsHost:     c.String(static.AssetsHostFlag),
 		assetsPath:     c.String(static.AssetsPathFlag),
-		useAbuseStore:  c.Bool(abuse_store.UseFlag),
 		domain:         c.String(common.DomainFlag),
 		ah:             static.NewAssetHashes(c.String(static.AssetsPathFlag)),
 		useSuperTokens: c.String(auth.SupertokensHostFlag) != "",
@@ -285,10 +281,6 @@ func (s *Helper) UseSuperTokens() bool {
 
 func (s *Helper) HasAuth(u *auth.User) bool {
 	return u.HasAuth()
-}
-
-func (s *Helper) UseAbuseStore() bool {
-	return s.useAbuseStore
 }
 
 func (s *Helper) Domain() string {
@@ -383,20 +375,6 @@ func (s *Helper) KebabToSnake(str string) string {
 // Printf formats a string using fmt.Sprintf
 func (s *Helper) Printf(format string, args ...any) string {
 	return fmt.Sprintf(format, args...)
-}
-
-// Tools returns the list of all available tool pages
-func (s *Helper) Tools() []hc.Tool {
-	return hc.Tools
-}
-
-// ToolFaq is the page's own FAQ pairs (Tool.FaqPairs), nil on the home page,
-// where $.Data.Tool is a nil pointer a template cannot call a method on.
-func (s *Helper) ToolFaq(t *hc.Tool) [][2]string {
-	if t == nil {
-		return nil
-	}
-	return t.FaqPairs()
 }
 
 // Duration is d in the viewer's language, in its two largest units: "45 min",

@@ -3,7 +3,6 @@ import { waitForElement } from '../../lib/waitForElement';
 import { findTextCut, trimTextCut } from '../../lib/textClamp';
 import { initStickyStatus, stickyBottom } from '../../lib/stickyStatus';
 import { initLandscapeFocus } from '../../lib/landscapeFocus';
-import { initToolIntent } from '../../lib/toolIntent';
 import { initStreamToggle } from '../../lib/streamToggle';
 import '../../lib/share/share';
 import { takesPart, whenDeclared, setPendingFallback } from '../../lib/player/decode-declaration';
@@ -50,9 +49,6 @@ function initPlotClamp() {
 }
 av( async function() {
     initPlotClamp();
-    // The line under the .torrent button for a visitor from a tool page
-    // (partials/resource/tool_intent) — before the #action early return.
-    initToolIntent(this);
     // Watch / Listen pressed while its player plays pauses it (once per
     // page: lib/streamToggle.js guards a second wiring).
     initStreamToggle(document);

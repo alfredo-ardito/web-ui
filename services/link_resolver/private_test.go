@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"testing"
 
-	uuid "github.com/satori/go.uuid"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 
@@ -45,10 +44,10 @@ func TestResolveLinkAsksRestAPIFirst(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":"x","code":"private_torrent","reason":"no_record"}`))
 	}))
 	t.Cleanup(srv.Close)
-	s := New(srv.Client(), &cs.PG{}, restAPI(t, srv), nil)
+	s := New(&cs.PG{}, restAPI(t, srv), nil)
 
-	res, err := s.ResolveLink(context.Background(), uuid.NewV4(),
-		&api.Claims{Uid: "76543210fedcba9876543210fedcba9876543210"}, nil, hash, 0, true)
+	res, err := s.ResolveLink(context.Background(),
+		&api.Claims{Uid: "76543210fedcba9876543210fedcba9876543210"}, hash, 0)
 	var pe *api.PrivateError
 	if !errors.As(err, &pe) || pe.Code != api.CodePrivateTorrent || pe.Reason != api.ReasonNoRecord {
 		t.Fatalf("err = %v, want rest-api's private_torrent no_record", err)

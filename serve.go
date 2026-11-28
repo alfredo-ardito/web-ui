@@ -30,11 +30,9 @@ import (
 	sess "github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/handlers/speedtest"
 	sta "github.com/webtor-io/web-ui/handlers/static"
-	"github.com/webtor-io/web-ui/handlers/streaming/backends"
 	"github.com/webtor-io/web-ui/handlers/stremio"
 	"github.com/webtor-io/web-ui/handlers/stremio/settings"
 	"github.com/webtor-io/web-ui/handlers/stremio/stremio_addon_url"
-	"github.com/webtor-io/web-ui/handlers/torznab_indexer"
 	ush "github.com/webtor-io/web-ui/handlers/user_subtitle"
 	uvsh "github.com/webtor-io/web-ui/handlers/user_video_status"
 	vh "github.com/webtor-io/web-ui/handlers/vault"
@@ -77,7 +75,6 @@ import (
 	w "github.com/webtor-io/web-ui/services/web"
 
 	stremios "github.com/webtor-io/web-ui/services/stremio"
-	"github.com/webtor-io/web-ui/services/torznab"
 )
 
 func makeServeCMD() cli.Command {
@@ -113,7 +110,6 @@ func configureServe(c *cli.Command) {
 	c.Flags = embed.RegisterFlags(c.Flags)
 	c.Flags = rum.RegisterFlags(c.Flags)
 	c.Flags = stremios.RegisterClientFlags(c.Flags)
-	c.Flags = torznab.RegisterFlags(c.Flags)
 	c.Flags = configureEnricher(c.Flags)
 	c.Flags = jj.RegisterFlags(c.Flags)
 	c.Flags = ci.RegisterFlags(c.Flags)
@@ -486,19 +482,15 @@ func serve(c *cli.Context) error {
 	// Setting StremioBuilder
 	stremioAddonCl := stremios.NewClient(c)
 
-	// Setting Torznab
-	torznabCl := torznab.New(c)
-	torznabTitles := torznab.NewCinemetaTitles(torznabCl.HTTP(), c.String(torznab.UserAgentFlag))
-	torznabValidator := torznab.NewValidator(torznabCl)
 
-	sb := stremios.NewBuilder(c, pg, stremioAddonCl, sapi, requestURLMapper, torznabCl, torznabTitles)
+	sb := stremios.NewBuilder(c, pg, stremioAddonCl, sapi, requestURLMapper)
 
 	// Setting Discover. The transcoder's HEVC passthrough answer is read in
 	// the background (services/transcodercaps); a page never waits for it.
 	caps := transcodercaps.New(c)
 	caps.Start()
 	defer caps.Close()
-	discover.RegisterHandler(r, tm, pg, en, sb, cacheIndex, caps)
+	discover.RegisterHandler(r, tm, pg, en, cacheIndex, caps)
 
 	// Setting Discover Watchlist
 	discover_watchlist.RegisterHandler(r, pg, en)
@@ -515,7 +507,7 @@ func serve(c *cli.Context) error {
 	av := stremios.NewAddonValidator(c, stremioAddonCl)
 
 	// Setting LinkResolver
-	linkResolver := lr.New(cl, pg, sapi, cacheIndex)
+	linkResolver := lr.New(pg, sapi, cacheIndex)
 
 	// Setting Stremio
 	err = stremio.RegisterHandler(c, r, ats, sb, pg, linkResolver)
@@ -529,17 +521,8 @@ func serve(c *cli.Context) error {
 		return err
 	}
 
-	// Setting Torznab Indexers
-	err = torznab_indexer.RegisterHandler(c, torznabValidator, r, pg)
-	if err != nil {
-		return err
-	}
-
 	// Setting Stremio Settings
 	settings.RegisterHandler(r, ats, pg)
-
-	// Setting Streaming Backends
-	backends.RegisterHandler(r, ats, pg, linkResolver)
 
 	// Setting JSON API (same library tree again, plus vault and profile)
 	japi.RegisterHandler(c, r, pg, ats, sapi, jobs, v, userSettingsSvc, redis.Get())

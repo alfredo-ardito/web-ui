@@ -4,12 +4,13 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/pkg/errors"
-	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -31,8 +32,7 @@ import (
 // an interface so the labelling rules — which of ⚡, WT and P2P a stream gets
 // — are testable without a database behind them.
 type availabilityChecker interface {
-	CheckAvailability(ctx context.Context, id uuid.UUID, cla *claims.Data, hash string, fileIdx int, requiresPayment bool) (*common.CheckAvailabilityResult, error)
-	CheckTorrentAvailability(ctx context.Context, cla *claims.Data, hash string, requiresPayment bool) (*common.CheckAvailabilityResult, error)
+	CheckAvailability(ctx context.Context, hash string, fileIdx int) (*common.CheckAvailabilityResult, error)
 }
 
 type EnrichStream struct {
@@ -166,20 +166,7 @@ func (s *EnrichStream) enrichStream(ctx context.Context, stream *StreamItem, con
 		return nil, errors.New("stream has no InfoHash")
 	}
 
-	// Two different questions. When the source named a file, ask about that
-	// file. When it did not, ask about the torrent — the per-file cache
-	// index would answer for a file we have not picked, but the result
-	// still has to be non-nil, because a nil one means "no backend serves
-	// this" and shows the stream as P2P.
-	var (
-		availability *common.CheckAvailabilityResult
-		err          error
-	)
-	if stream.FileIdxUnknown {
-		availability, err = s.linkResolver.CheckTorrentAvailability(ctx, s.cla, stream.InfoHash, true)
-	} else {
-		availability, err = s.linkResolver.CheckAvailability(ctx, s.u.ID, s.cla, stream.InfoHash, stream.FileIdx, true)
-	}
+	availability, err := s.linkResolver.CheckAvailability(ctx, stream.InfoHash, stream.FileIdx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to check availability")
 	}
@@ -215,32 +202,10 @@ func (s *EnrichStream) generateRedirectURL(stream *StreamItem, contentID string)
 		"hash": stream.InfoHash,
 		"exp":  time.Now().Add(72 * time.Hour).Unix(),
 	}
-	// No idx claim when the source never named a file: /stremio/resolve
-	// picks one at click time. Sending 0 would be indistinguishable from a
-	// deliberate "play the first file".
-	if !stream.FileIdxUnknown {
-		clms["idx"] = stream.FileIdx
-	} else if season, episode, ok := episodeFromContentID(contentID); ok {
-		// Which episode was asked for. Indexers answer an episode query
-		// with season packs as often as not — on RU trackers that is the
-		// normal shape — so the resolver needs to know what to look for
-		// inside the torrent, not just "the biggest video".
-		clms["s"] = season
-		clms["e"] = episode
-	}
+	clms["idx"] = stream.FileIdx
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, clms)
 	tokenString, _ := token.SignedString([]byte(s.secret))
 	return fmt.Sprintf("%s/%s/%s/stremio/resolve/%s", s.domain, sv.AccessTokenParamName, s.token, tokenString)
-}
-
-// episodeFromContentID reads the season and episode out of Stremio's
-// "tt0903747:1:5". Movies carry no episode and yield ok=false.
-func episodeFromContentID(contentID string) (int, int, bool) {
-	_, season, episode := parseContentID(contentID)
-	if season == nil || episode == nil {
-		return 0, 0, false
-	}
-	return *season, *episode, true
 }
 
 func (s *EnrichStream) updateStreamName(name string, availability *common.CheckAvailabilityResult) string {
@@ -259,7 +224,29 @@ func (s *EnrichStream) updateStreamName(name string, availability *common.CheckA
 }
 
 var servicesNames = map[models.StreamingBackendType]string{
-	models.StreamingBackendTypeWebtor:     "WT",
-	models.StreamingBackendTypeRealDebrid: "RD",
-	models.StreamingBackendTypeTorbox:     "TB",
+	models.StreamingBackendTypeWebtor: "WT",
+}
+
+// parseContentID splits Stremio's content id into its parts: "tt0898266" for
+// a movie, "tt0898266:5:14" for an episode.
+func parseContentID(contentID string) (string, *int, *int) {
+	parts := strings.Split(strings.TrimSpace(contentID), ":")
+	id := strings.TrimSpace(parts[0])
+	if id == "" || !strings.HasPrefix(id, "tt") {
+		// Library items use internal ids ("wt-<uuid>") which no external
+		// indexer can resolve.
+		return "", nil, nil
+	}
+	if len(parts) < 3 {
+		return id, nil, nil
+	}
+	season, err := strconv.Atoi(strings.TrimSpace(parts[1]))
+	if err != nil {
+		return id, nil, nil
+	}
+	episode, err := strconv.Atoi(strings.TrimSpace(parts[2]))
+	if err != nil {
+		return id, nil, nil
+	}
+	return id, &season, &episode
 }

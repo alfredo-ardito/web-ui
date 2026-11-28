@@ -15,7 +15,6 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
-	"github.com/webtor-io/web-ui/services/stremio"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/transcodercaps"
 	"github.com/webtor-io/web-ui/services/web"
@@ -40,17 +39,8 @@ type addonView struct {
 	FetchedAt  *time.Time `json:"fetchedAt,omitempty"`
 }
 
-// indexerView is the per-indexer bootstrap. Only what the stream modal
-// needs to label results and to decide whether asking the server for
-// indexer streams is worth a round-trip at all.
-type indexerView struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
 type indexData struct {
-	Addons   []addonView
-	Indexers []indexerView
+	Addons []addonView
 	// Prefs are the account's stream settings. The page needs them to say
 	// "nothing here matches what you asked for" — Discover shows every
 	// stream and lets the chips do the filtering, so without them it cannot
@@ -100,9 +90,6 @@ type Handler struct {
 	tb template.Builder[*web.Context]
 	pg *cs.PG
 	en *enrich.Enricher
-	// sb builds the Torznab half of the stream pipeline — see torznab.go
-	// for why that half cannot run in the browser.
-	sb *stremio.Builder
 	// ci answers which streams are already cached -- see availability.go.
 	ci availabilityLookup
 	// caps answers whether the transcoder passes HEVC through; see
@@ -110,12 +97,11 @@ type Handler struct {
 	caps capabilityReader
 }
 
-func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.PG, en *enrich.Enricher, sb *stremio.Builder, index *cache_index.CacheIndex, caps *transcodercaps.Service) {
+func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.PG, en *enrich.Enricher, index *cache_index.CacheIndex, caps *transcodercaps.Service) {
 	h := &Handler{
 		tb: tm.MustRegisterViews("discover/*").WithLayout("main"),
 		pg: pg,
 		en: en,
-		sb: sb,
 	}
 	if index != nil {
 		h.ci = index
@@ -127,7 +113,6 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.P
 	r.POST("/discover/localize", auth.HasAuth, h.localize)
 	r.POST("/discover/reviews", auth.HasAuth, h.reviews)
 	r.POST("/discover/credits", auth.HasAuth, h.credits)
-	r.POST("/discover/torznab/streams", auth.HasAuth, h.torznabStreams)
 	r.POST("/discover/availability", auth.HasAuth, h.availability)
 	r.POST("/discover/poster", auth.HasAuth, h.savePoster)
 }
@@ -181,7 +166,6 @@ func (h *Handler) index(c *gin.Context) {
 
 	h.tb.Build("discover/index").HTML(http.StatusOK, web.NewContext(c).WithData(&indexData{
 		Addons:      views,
-		Indexers:    indexerViews(c.Request.Context(), db, u),
 		Prefs:       streamPrefs(c.Request.Context(), db, u),
 		Passthrough: passthroughFor(h.caps),
 	}))

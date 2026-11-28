@@ -49,8 +49,6 @@ Some features to mention:
 - [x] Integrations 
   - [x] Stremio
   - [x] Stremio Addons
-  - [x] RealDebrid
-  - [x] TorBox
 - [x] i18n
 
 ## Setting up connection to Webtor RestAPI

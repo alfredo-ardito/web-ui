@@ -23,7 +23,6 @@ import { TypeTabs, SearchTabs, CatalogSelector, GenreSelector, ExtraSelectors } 
 import { LoadMore, LoadingSpinner, NoAddons, NoCatalogs, ErrorState, NoResults, CatalogUnavailable } from './EmptyStates';
 import { AddonHealthChip } from './AddonHealthChip';
 import { t, langPath } from '../i18n';
-import { fetchTorznabStreams, hasIndexers, indexerLabel } from '../torznabClient';
 import { startProbe, decodedTokens, declaredTokens, takesPart } from '../../player/decode-declaration';
 import { usePlaybackContext } from '../usePlaybackContext';
 import { genreFor } from '../genres';
@@ -479,12 +478,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                 return { name: a.manifest?.name || host, host, status: 'error', kind: a.status };
             });
 
-        // Torznab indexers are fetched through the server (see
-        // lib/discover/torznabClient.js) and appear in this list as one
-        // extra source, so a user with only indexers still gets streams.
-        const useIndexers = hasIndexers();
-
-        if (!addons.length && !useIndexers) {
+        if (!addons.length) {
             if (current()) {
                 dispatch({ type: 'SHOW_MODAL', modal: { view: 'streams', title, poster, metaId, itemType, ...itemMeta, streams: [], failedAddons: inferredFailures, ...modalExtra } });
             }
@@ -497,23 +491,13 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
             return { name: a.manifest.name || host, host, status: 'fetching' };
         });
 
-        const indexerIdx = useIndexers ? addonStatuses.length : -1;
-        if (useIndexers) {
-            // host, not just name: FetchingView labels every progress row
-            // from `host`, so leaving it empty renders a nameless row.
-            const label = indexerLabel();
-            addonStatuses.push({ name: label, host: label, status: 'fetching' });
-        }
-
         if (current()) {
             dispatch({ type: 'SHOW_MODAL', modal: { view: 'fetching', title, poster, metaId, itemType, ...itemMeta, addons: [...addonStatuses], ...modalExtra } });
         }
 
         // Per-source buckets rather than one shared array: the merge order
-        // has to be deterministic (addons before indexers) so that the
-        // dedup below keeps the addon copy of a shared torrent, which is
-        // the one carrying a file index. Completion order would hand that
-        // to whichever source answered first.
+        // has to be deterministic so the dedup below is stable. Completion
+        // order would hand the winner to whichever source answered first.
         const bySource = addonStatuses.map(() => []);
         const promises = addons.map(async (addon, i) => {
             try {
@@ -527,27 +511,6 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                 dispatch({ type: 'SHOW_MODAL', modal: { view: 'fetching', title, poster, metaId, itemType, ...itemMeta, addons: [...addonStatuses], ...modalExtra } });
             }
         });
-
-        if (useIndexers) {
-            promises.push((async () => {
-                try {
-                    const streams = await fetchTorznabStreams(type, id, { signal: streamSignal });
-                    // Relabel: the response carries the indexer's current
-                    // name, which the first search of a freshly added
-                    // indexer is what teaches. Without this the row keeps
-                    // the name the page was loaded with while the results
-                    // under it already carry the new one.
-                    const done = indexerLabel();
-                    addonStatuses[indexerIdx] = { ...addonStatuses[indexerIdx], name: done, host: done, status: 'done', count: streams.length };
-                    bySource[indexerIdx] = streams;
-                } catch (e) {
-                    addonStatuses[indexerIdx] = { ...addonStatuses[indexerIdx], status: 'error' };
-                }
-                if (current()) {
-                    dispatch({ type: 'SHOW_MODAL', modal: { view: 'fetching', title, poster, metaId, itemType, ...itemMeta, addons: [...addonStatuses], ...modalExtra } });
-                }
-            })());
-        }
 
         await Promise.allSettled(promises);
         if (!current()) return;

@@ -38,9 +38,7 @@ breaks consumers.
   "stremio_addon_urls": [...],
   "stremio_settings": { ... } | omitted,
   "user_settings": { ... } | omitted,
-  "torznab_indexers": [...],
   "embed_domains": [...],
-  "streaming_backends": [...],
   "user_subtitles": [...],
   "access_tokens": [...],
   "private_trackers": [...],
@@ -68,9 +66,7 @@ omitted entirely when the user has never used the feature.
 | `stremio_addon_urls`  | `models.GetAllUserStremioAddonUrls`                                |
 | `stremio_settings`    | `models.GetUserStremioSettings`                                    |
 | `user_settings`       | `models.GetUserSettings`                                           |
-| `torznab_indexers`    | `models.GetAllUserTorznabIndexers`                                 |
 | `embed_domains`       | `models.GetUserDomains`                                            |
-| `streaming_backends`  | `models.GetUserStreamingBackends`                                  |
 | `user_subtitles`      | `models.ListAllUserSubtitles`                                      |
 | `access_tokens`       | `models.ListUserAccessTokens`                                      |
 | `private_trackers`    | rest-api `GET /internal/private-trackers/{uid}` (`api.ListPrivateTrackers`, web-ui's internal claims; uid = `api.GenerateSessionIDFromUser`), called by `Handler.export` after `Build`: `{resource_id, hosts, source, created_at, updated_at}` |
@@ -82,8 +78,6 @@ omitted entirely when the user has never used the feature.
 
 The export includes secrets the user supplied or that we issued back to them:
 
-- `streaming_backends[].access_token` — RealDebrid / Torbox API key the user
-  pasted into their profile. Already visible on the profile page UI.
 - `access_tokens[].token` — Webtor-issued tokens that compose the Stremio
   addon URL and the WebDAV URL the user already sees on the profile page.
 
@@ -91,10 +85,6 @@ The export is delivered over an authenticated session and the user can see
 the same values in-app, so the file does not reveal anything the user
 doesn't already control.
 
-That rule cuts both ways: a credential the UI never renders back does not
-belong in the file either. `torznab_indexer.api_key` is stored in its own
-column precisely so the feed URL can be shown without it, so the export
-carries `torznab_indexers[].has_api_key` (bool) instead of the key.
 
 `private_trackers` follows the same rule. torrent-store keeps a private
 torrent's tracker URLs, with the user's key (passkey) in them, encrypted, and
@@ -107,8 +97,6 @@ fact about the account than an explicit language choice.
 
 ## What is NOT exported
 
-- `torznab_indexer.api_key` — write-only credential, never rendered back to
-  the user; exported as the `has_api_key` boolean instead.
 - Private tracker URLs and the keys (passkeys) in them — encrypted in
   torrent-store and never rendered back; `private_trackers[].hosts` instead.
 - `ai_enrich.query` — global title-normalisation cache, not user-keyed.

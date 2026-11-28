@@ -41,12 +41,6 @@ import (
 	"github.com/webtor-io/web-ui/services/template"
 )
 
-// BackendTypeInfo represents information about a streaming backend type
-type BackendTypeInfo struct {
-	Type        string
-	DisplayName string
-}
-
 // APICredentials is what a script sends as `Authorization: Bearer <key>`.
 // Unlike the S3 secret the key is stored, not derived, so it is shown once per
 // page render and can only be rotated, never recovered.
@@ -56,23 +50,20 @@ type APICredentials struct {
 }
 
 type Data struct {
-	StremioAddonURL       string
-	API                   *APICredentials
-	APIDocsURL            string
-	Devices               []DeviceItem
-	EmbedDomains          []models.EmbedDomain
-	AddonUrls             []models.StremioAddonUrl
-	TorznabIndexers       []models.TorznabIndexer
-	StremioSettings       *models.StremioSettingsData
-	StreamingBackends     []*models.StreamingBackend
-	AvailableBackendTypes []BackendTypeInfo
-	Is4KAvailable         bool
-	MinBitrateFor4KMbps   int64
-	VaultStats            *vault.UserStats
-	UserSettings          *models.UserSettings
-	ErrKey                string
-	DisableAPI            bool
-	DisableEmbed          bool
+	StremioAddonURL     string
+	API                 *APICredentials
+	APIDocsURL          string
+	Devices             []DeviceItem
+	EmbedDomains        []models.EmbedDomain
+	AddonUrls           []models.StremioAddonUrl
+	StremioSettings     *models.StremioSettingsData
+	Is4KAvailable       bool
+	MinBitrateFor4KMbps int64
+	VaultStats          *vault.UserStats
+	UserSettings        *models.UserSettings
+	ErrKey              string
+	DisableAPI          bool
+	DisableEmbed        bool
 	// IdentityEditable gates the administrator-password section: it must
 	// only ever render when no external identity provider owns this
 	// account's identity (auth.IdentityManagedExternally is false), never
@@ -118,12 +109,12 @@ type Handler struct {
 	notification *notification.Service
 	// restAPI holds the account's private tracker records, which the export
 	// reads through rest-api's internal endpoint.
-	restAPI       *api.Api
-	disableAPI    bool
-	disableEmbed  bool
-	apiEndpoint   string
-	domain        string
-	adminStore    *adminauth.Store
+	restAPI      *api.Api
+	disableAPI   bool
+	disableEmbed bool
+	apiEndpoint  string
+	domain       string
+	adminStore   *adminauth.Store
 	// identityEditable is auth.IdentityManagedExternally negated: true when
 	// this deployment's own user row is the operator's identity (nothing
 	// external -- SuperTokens -- owns it). The password section gates on this
@@ -179,14 +170,6 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 	gr.POST("/settings", h.updateSettings)
 	gr.POST("/password", h.setPassword)
 	gr.POST("/email", h.setEmail)
-}
-
-// getAvailableBackendTypes returns the list of available streaming backend types
-func getAvailableBackendTypes() []BackendTypeInfo {
-	return []BackendTypeInfo{
-		{Type: string(models.StreamingBackendTypeRealDebrid), DisplayName: "Real-Debrid"},
-		{Type: string(models.StreamingBackendTypeTorbox), DisplayName: "Torbox"},
-	}
 }
 
 func (s *Handler) getStremioAddonURL(c *gin.Context) (string, error) {
@@ -422,13 +405,6 @@ func (s *Handler) get(c *gin.Context) {
 		return
 	}
 
-	// Get user Torznab indexers
-	torznabIndexers, err := models.GetAllUserTorznabIndexers(c.Request.Context(), db, u.ID)
-	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get user torznab indexers"))
-		return
-	}
-
 	// Get Stremio settings. When the user has never saved settings, prefill
 	// the preferred language with the current UI language so the dropdown
 	// shows a sensible default — saving the form locks it in.
@@ -445,13 +421,6 @@ func (s *Handler) get(c *gin.Context) {
 		}
 	} else {
 		ss = existingSS.Settings
-	}
-
-	// Get user streaming backends
-	streamingBackends, err := models.GetUserStreamingBackends(c.Request.Context(), db, u.ID)
-	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get user streaming backends"))
-		return
 	}
 
 	// Get vault statistics if vault service is available
@@ -503,27 +472,24 @@ func (s *Handler) get(c *gin.Context) {
 	}
 
 	s.tb.Build("profile/get").HTML(http.StatusOK, web.NewContext(c).WithData(&Data{
-		StremioAddonURL:       stremioURL,
-		API:                   apiCreds,
-		APIDocsURL:            s.apiEndpoint + "/docs/index.html",
-		Devices:               devices,
-		EmbedDomains:          domains,
-		AddonUrls:             addonUrls,
-		TorznabIndexers:       torznabIndexers,
-		StremioSettings:       ss,
-		StreamingBackends:     streamingBackends,
-		AvailableBackendTypes: getAvailableBackendTypes(),
-		VaultStats:            vaultStats,
-		UserSettings:          userSettings,
-		ErrKey:                c.Query("err"),
-		DisableAPI:            s.disableAPI,
-		DisableEmbed:          s.disableEmbed,
-		IdentityEditable:      s.identityEditable,
-		PasswordSet:           s.adminStore != nil && s.adminStore.IsConfigured(c.Request.Context()),
-		PasswordManagedEnv:    s.adminStore != nil && s.adminStore.ManagedByEnv(),
-		ShowEmailSection:      showEmailSection,
-		NotificationEmail:     notificationEmail,
-		PendingEmail:          pendingEmail,
+		StremioAddonURL:    stremioURL,
+		API:                apiCreds,
+		APIDocsURL:         s.apiEndpoint + "/docs/index.html",
+		Devices:            devices,
+		EmbedDomains:       domains,
+		AddonUrls:          addonUrls,
+		StremioSettings:    ss,
+		VaultStats:         vaultStats,
+		UserSettings:       userSettings,
+		ErrKey:             c.Query("err"),
+		DisableAPI:         s.disableAPI,
+		DisableEmbed:       s.disableEmbed,
+		IdentityEditable:   s.identityEditable,
+		PasswordSet:        s.adminStore != nil && s.adminStore.IsConfigured(c.Request.Context()),
+		PasswordManagedEnv: s.adminStore != nil && s.adminStore.ManagedByEnv(),
+		ShowEmailSection:   showEmailSection,
+		NotificationEmail:  notificationEmail,
+		PendingEmail:       pendingEmail,
 	}))
 }
 

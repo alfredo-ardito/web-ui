@@ -2,7 +2,6 @@
 {{ define "main" }}
 <script>
     window._addons = {{ .Data.Addons | json }};
-    window._indexers = {{ .Data.Indexers | json }};
     window._streamPrefs = {{ .Data.Prefs | json }};
     window._passthrough = {{ .Data.Passthrough | json }};
 </script>

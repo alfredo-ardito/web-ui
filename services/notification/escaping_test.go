@@ -117,33 +117,6 @@ func TestRenderedBodyEscapesHostileNames(t *testing.T) {
 	}
 }
 
-// TestRenderedBodyEscapesHostileAttributes covers the context the test above
-// cannot reach through a resource name: an href. subscription-update.html
-// writes <a href="{{ .URL }}"> from a link an indexer supplied, so the value
-// is third-party and lands inside a quoted attribute -- the one place where
-// text-node escaping alone would not be enough.
-func TestRenderedBodyEscapesHostileAttributes(t *testing.T) {
-	svc := newTestService(nil, nil, "../../templates/notification")
-
-	d := svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Dune"})
-	d.Releases = []ReleaseView{{
-		Name:     "Dune.2021.1080p",
-		InfoHash: "aa",
-		URL:      `" onmouseover="alert(1)`,
-	}}
-
-	body, err := svc.render("subscription-update.html", "en", d)
-	if err != nil {
-		t.Fatalf("render: %v", err)
-	}
-	if strings.Contains(body, `onmouseover="`) {
-		t.Errorf("a release URL broke out of its attribute:\n%s", body)
-	}
-	if strings.Contains(body, `href="" `) {
-		t.Errorf("the href was terminated early by attacker input:\n%s", body)
-	}
-}
-
 // TestRenderedBodyIsAFragment pins the split itself, on every template that
 // reaches the feed. A body that carries a document is the defect this test
 // exists for: the feed prints the body, and a DOCTYPE in a list row is what
@@ -161,9 +134,6 @@ func TestRenderedBodyIsAFragment(t *testing.T) {
 		{"expired.html", svc.resourceData(res)},
 		{"transfer-timeout.html", map[string]any{"Name": res.Name, "URL": "https://webtor.io/x", "Domain": "https://webtor.io", "Timeout": "2 days"}},
 		{"expiring.html", map[string]any{"Days": 3, "Resources": []expiringResource{{Name: res.Name, URL: "https://webtor.io/x"}}, "Domain": "https://webtor.io"}},
-		{"subscription-on.html", svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Dune"})},
-		{"subscription-off.html", svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Dune"})},
-		{"subscription-update.html", svc.subscriptionData(SubscriptionView{ID: uuid.NewV4(), Title: "Dune"})},
 		// Not a feed template (it goes through mailOnly), but it is mailed,
 		// so it has to be a fragment too or the layout would nest documents.
 		{"verify-email.html", map[string]any{"Link": "https://webtor.io/profile/email/verify/tok"}},

@@ -26,9 +26,7 @@ import (
 	wm "github.com/webtor-io/web-ui/handlers/migration"
 	"github.com/webtor-io/web-ui/handlers/notifications"
 	p "github.com/webtor-io/web-ui/handlers/profile"
-	"github.com/webtor-io/web-ui/handlers/release_subscription"
 	wr "github.com/webtor-io/web-ui/handlers/resource"
-	s3 "github.com/webtor-io/web-ui/handlers/s3"
 	sess "github.com/webtor-io/web-ui/handlers/session"
 	"github.com/webtor-io/web-ui/handlers/speedtest"
 	sta "github.com/webtor-io/web-ui/handlers/static"
@@ -41,7 +39,6 @@ import (
 	uvsh "github.com/webtor-io/web-ui/handlers/user_video_status"
 	vh "github.com/webtor-io/web-ui/handlers/vault"
 	wh "github.com/webtor-io/web-ui/handlers/watch_history"
-	"github.com/webtor-io/web-ui/handlers/webdav"
 	jj "github.com/webtor-io/web-ui/jobs"
 	at "github.com/webtor-io/web-ui/services/access_token"
 	ci "github.com/webtor-io/web-ui/services/cache_index"
@@ -53,9 +50,7 @@ import (
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/onboarding"
-	rss "github.com/webtor-io/web-ui/services/release_subscription"
 	rum "github.com/webtor-io/web-ui/services/request_url_mapper"
-	s3svc "github.com/webtor-io/web-ui/services/s3"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	thumb "github.com/webtor-io/web-ui/services/thumbnail"
 	"github.com/webtor-io/web-ui/services/transcodercaps"
@@ -189,11 +184,10 @@ func serve(c *cli.Context) error {
 	// The access log without the credentials some paths carry (w.AccessLog).
 	r.Use(w.AccessLog(), metrics.Middleware(), gin.CustomRecovery(w.RecoverToLog))
 	r.Use(w.ErrorHandler(tm.MustRegisterViews("error/*").WithLayout("main")))
-	s3Hosts := s3svc.Hosts(c)
 	apiHosts := libapi.Hosts(c)
 	// Both protocol hosts are exempt from the canonical-domain redirect, or
 	// every request to them answers 302 instead of doing the work.
-	if redirect := w.RedirectNonCanonical(c.String(common.DomainFlag), c.String(w.RedirectDomainFlag), append(append([]string{}, s3Hosts...), apiHosts...)...); redirect != nil {
+	if redirect := w.RedirectNonCanonical(c.String(common.DomainFlag), c.String(w.RedirectDomainFlag), apiHosts...); redirect != nil {
 		r.Use(redirect)
 	}
 	r.Use(w.NoindexDefault(c.Bool(w.StagingFlag)))
@@ -215,10 +209,6 @@ func serve(c *cli.Context) error {
 	// API hosts bypass language routing entirely — a lang cookie must never
 	// 302 api.<domain>/v1/... onto a /ru/ URL.
 	hi18n.RegisterHandler(r, web, i18nSvc, apiHosts)
-
-	// Setting S3 host routing — before the session middleware, whose CSRF
-	// exemption is keyed on the /s3 prefix this rewrite produces.
-	s3svc.RegisterHostMiddleware(r, s3Hosts, s3svc.MountPath)
 
 	// Setting API host routing — same reasoning as S3 above: it has to run
 	// before the session middleware, whose CSRF exemption is keyed on the /api
@@ -249,8 +239,6 @@ func serve(c *cli.Context) error {
 		"/auth/dashboard",
 		"/s/",
 		"/token/",
-		"/webdav/",
-		"/s3/",
 		"/api/",
 		"/transcoder-session/",
 	})
@@ -279,10 +267,6 @@ func serve(c *cli.Context) error {
 		a.RegisterHandler(r, libapi.MountPath, "/stremio/", "/token/")
 	}
 	r.Use(metrics.Mark("auth"))
-
-	// Setting S3 access key extraction — must run before the access token
-	// middleware below, which is what it feeds (see services/s3).
-	s3svc.RegisterAccessKeyMiddleware(r, s3svc.MountPath)
 
 	// Setting API key extraction — same rule: it feeds the access token
 	// middleware below, so it has to run first.
@@ -465,17 +449,12 @@ func serve(c *cli.Context) error {
 	// Setting ActionHandler
 	wa.RegisterHandler(r, tm, jobs, sapi, actionTS, streamPrefs)
 
-	// Setting release subscriptions. One service, two surfaces: the profile
-	// lists them, the Discover app and the resource banner create them.
-	releaseSubSvc := rss.New(pg, en, ns, c.String(common.DomainFlag), c.String(common.SessionSecretFlag))
-	release_subscription.RegisterHandler(r, tm, pg, releaseSubSvc)
-
 	// Setting NotificationHandler (the in-app feed behind the navbar bell —
 	// ns is the same Service the unread-count middleware above reads from).
 	notifications.RegisterHandler(r, tm, ns)
 
 	// Setting ProfileHandler
-	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, releaseSubSvc, ns, redis.Get(), sapi)
+	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, ns, redis.Get(), sapi)
 
 	// Setting device authorization confirmation page (the human half of the
 	// device flow; the API half lives in handlers/api)
@@ -562,12 +541,6 @@ func serve(c *cli.Context) error {
 	// Setting Streaming Backends
 	backends.RegisterHandler(r, ats, pg, linkResolver)
 
-	// Setting WebDAV
-	webdav.RegisterHandler(c, r, pg, ats, sapi, jobs)
-
-	// Setting S3 (same library tree as WebDAV, different protocol)
-	s3.RegisterHandler(c, r, pg, ats, sapi, jobs)
-
 	// Setting JSON API (same library tree again, plus vault and profile)
 	japi.RegisterHandler(c, r, pg, ats, sapi, jobs, v, userSettingsSvc, redis.Get())
 
@@ -646,7 +619,7 @@ func serve(c *cli.Context) error {
 // Kept as a named function rather than inline so the policy is greppable and
 // can be asserted in a test.
 func onlyAuthorizedExempt() []string {
-	return []string{libapi.MountPath, "/stremio", s3svc.MountPath, "/embed", "/profile/email/verify", "/user-subtitle/file"}
+	return []string{libapi.MountPath, "/stremio", "/embed", "/profile/email/verify", "/user-subtitle/file"}
 }
 
 // requireSessionSecret refuses to start without SESSION_SECRET.

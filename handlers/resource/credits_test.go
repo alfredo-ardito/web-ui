@@ -6,10 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	uuid "github.com/satori/go.uuid"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/enrich"
 )
+
+// signedIn is an authenticated viewer.
+var signedIn = &auth.User{ID: uuid.NewV4(), Email: "viewer@example.com"}
 
 func creditsMovie(videoID string) *models.Movie {
 	return &models.Movie{MovieMetadata: &models.MovieMetadata{VideoMetadata: &models.VideoMetadata{VideoID: videoID, Title: "Movie A"}}}

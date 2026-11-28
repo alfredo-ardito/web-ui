@@ -31,8 +31,6 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/notification"
-	rss "github.com/webtor-io/web-ui/services/release_subscription"
-	"github.com/webtor-io/web-ui/services/s3"
 	"github.com/webtor-io/web-ui/services/stremio"
 	ua "github.com/webtor-io/web-ui/services/url_alias"
 	usettings "github.com/webtor-io/web-ui/services/user_settings"
@@ -49,16 +47,6 @@ type BackendTypeInfo struct {
 	DisplayName string
 }
 
-// S3Credentials is what a user pastes into rclone, the aws CLI or Cyberduck.
-// The secret is derived from the access key (services/s3.DeriveSecretKey), so
-// there is nothing extra to store and rotating the key rotates both.
-type S3Credentials struct {
-	Endpoint  string
-	AccessKey string
-	SecretKey string
-	Region    string
-}
-
 // APICredentials is what a script sends as `Authorization: Bearer <key>`.
 // Unlike the S3 secret the key is stored, not derived, so it is shown once per
 // page render and can only be rotated, never recovered.
@@ -69,16 +57,12 @@ type APICredentials struct {
 
 type Data struct {
 	StremioAddonURL       string
-	WebDAVURL             string
-	S3                    *S3Credentials
 	API                   *APICredentials
 	APIDocsURL            string
 	Devices               []DeviceItem
 	EmbedDomains          []models.EmbedDomain
 	AddonUrls             []models.StremioAddonUrl
 	TorznabIndexers       []models.TorznabIndexer
-	Subscriptions         []models.ReleaseSubscription
-	SubscriptionLimit     int
 	StremioSettings       *models.StremioSettingsData
 	StreamingBackends     []*models.StreamingBackend
 	AvailableBackendTypes []BackendTypeInfo
@@ -87,8 +71,6 @@ type Data struct {
 	VaultStats            *vault.UserStats
 	UserSettings          *models.UserSettings
 	ErrKey                string
-	DisableWebDAV         bool
-	DisableS3             bool
 	DisableAPI            bool
 	DisableEmbed          bool
 	// IdentityEditable gates the administrator-password section: it must
@@ -133,17 +115,12 @@ type Handler struct {
 	claims       *claims.Claims
 	vault        *vault.Vault
 	userSettings *usettings.Service
-	releaseSubs  *rss.Service
 	notification *notification.Service
 	// restAPI holds the account's private tracker records, which the export
 	// reads through rest-api's internal endpoint.
 	restAPI       *api.Api
-	disableWebDAV bool
-	disableS3     bool
 	disableAPI    bool
 	disableEmbed  bool
-	s3Secret      string
-	s3Endpoint    string
 	apiEndpoint   string
 	domain        string
 	adminStore    *adminauth.Store
@@ -170,7 +147,7 @@ type Handler struct {
 	emailLimiter *libapi.RateLimiter
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, v *vault.Vault, us *usettings.Service, releaseSubs *rss.Service, ns *notification.Service, rdb redis.UniversalClient, restAPI *api.Api) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, v *vault.Vault, us *usettings.Service, ns *notification.Service, rdb redis.UniversalClient, restAPI *api.Api) {
 	h := &Handler{
 		tb:               tm.MustRegisterViews("profile/*").WithLayout("main"),
 		at:               at,
@@ -179,15 +156,10 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		claims:           cl,
 		vault:            v,
 		userSettings:     us,
-		releaseSubs:      releaseSubs,
 		notification:     ns,
 		restAPI:          restAPI,
-		disableWebDAV:    c.Bool(common.DisableWebDAVFlag),
-		disableS3:        c.Bool(common.DisableS3Flag),
 		disableAPI:       c.Bool(common.DisableAPIFlag),
 		disableEmbed:     !embed.Enabled(c),
-		s3Secret:         s3.SigningSecret(c),
-		s3Endpoint:       s3.PublicEndpoint(c),
 		apiEndpoint:      libapi.PublicEndpoint(c),
 		domain:           c.String(common.DomainFlag),
 		adminStore:       a.AdminStore(),
@@ -242,23 +214,6 @@ func (s *Handler) getStremioAddonURL(c *gin.Context) (string, error) {
 
 }
 
-// getS3Credentials returns the endpoint/key/secret triple, or nil when the user
-// has not issued S3 credentials yet (the profile then shows the generate
-// button, same as WebDAV).
-func (s *Handler) getS3Credentials(c *gin.Context) (*S3Credentials, error) {
-	at, err := s.at.GetTokenByName(c, s3.TokenName)
-	if at == nil {
-		return nil, err
-	}
-	key := at.Token.String()
-	return &S3Credentials{
-		Endpoint:  s.s3Endpoint,
-		AccessKey: key,
-		SecretKey: s3.DeriveSecretKey(s.s3Secret, key),
-		Region:    s3.DefaultRegion,
-	}, nil
-}
-
 // DeviceItem is one row of the profile's connected-devices list: a per-device
 // API key issued through the device flow (/device).
 type DeviceItem struct {
@@ -306,20 +261,6 @@ func (s *Handler) getAPICredentials(c *gin.Context) (*APICredentials, error) {
 		Endpoint: s.apiEndpoint,
 		Key:      at.Token.String(),
 	}, nil
-}
-
-func (s *Handler) getWebDAVURL(c *gin.Context) (string, error) {
-	at, err := s.at.GetTokenByName(c, "webdav")
-	if at == nil {
-		return "", err
-	}
-	url := fmt.Sprintf("/%s/%s/webdav/fs/", common.AccessTokenParamName, at.Token)
-
-	al, err := s.ual.Get(c.Request.Context(), url, true)
-	if err != nil {
-		return "", err
-	}
-	return al + "/webdav/", nil
 }
 
 var deleteUser = func(ctx context.Context, db *pg.DB, userID uuid.UUID) error {
@@ -454,16 +395,6 @@ func (s *Handler) get(c *gin.Context) {
 	if gin.Mode() != gin.ReleaseMode && c.Query("preview") == "stremio-fresh" {
 		stremioURL = ""
 	}
-	webdavURL, err := s.getWebDAVURL(c)
-	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get webdav url"))
-		return
-	}
-	s3Creds, err := s.getS3Credentials(c)
-	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get s3 credentials"))
-		return
-	}
 	apiCreds, err := s.getAPICredentials(c)
 	if err != nil {
 		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get api credentials"))
@@ -514,17 +445,6 @@ func (s *Handler) get(c *gin.Context) {
 		}
 	} else {
 		ss = existingSS.Settings
-	}
-
-	// Release subscriptions the user holds. The section lists them; the
-	// entry points that create them live in Discover and on resource pages.
-	var subscriptions []models.ReleaseSubscription
-	if s.releaseSubs != nil {
-		subscriptions, err = s.releaseSubs.List(c.Request.Context(), u.ID)
-		if err != nil {
-			_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get release subscriptions"))
-			return
-		}
 	}
 
 	// Get user streaming backends
@@ -584,24 +504,18 @@ func (s *Handler) get(c *gin.Context) {
 
 	s.tb.Build("profile/get").HTML(http.StatusOK, web.NewContext(c).WithData(&Data{
 		StremioAddonURL:       stremioURL,
-		WebDAVURL:             webdavURL,
-		S3:                    s3Creds,
 		API:                   apiCreds,
 		APIDocsURL:            s.apiEndpoint + "/docs/index.html",
 		Devices:               devices,
 		EmbedDomains:          domains,
 		AddonUrls:             addonUrls,
 		TorznabIndexers:       torznabIndexers,
-		Subscriptions:         subscriptions,
-		SubscriptionLimit:     rss.FreeTierLimit,
 		StremioSettings:       ss,
 		StreamingBackends:     streamingBackends,
 		AvailableBackendTypes: getAvailableBackendTypes(),
 		VaultStats:            vaultStats,
 		UserSettings:          userSettings,
 		ErrKey:                c.Query("err"),
-		DisableWebDAV:         s.disableWebDAV,
-		DisableS3:             s.disableS3,
 		DisableAPI:            s.disableAPI,
 		DisableEmbed:          s.disableEmbed,
 		IdentityEditable:      s.identityEditable,

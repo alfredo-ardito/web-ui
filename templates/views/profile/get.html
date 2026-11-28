@@ -47,9 +47,6 @@
     <div id="stremio-settings" data-async-layout="{{`{{ template "profile/stremio_settings" (withContext $ .Data.StremioSettings) }}`}}">
         {{ template "profile/stremio_settings" (withContext $ .Data.StremioSettings) }}
     </div>
-    <div id="subscriptions" data-async-layout="{{`{{ template "profile/subscriptions" $ }}`}}">
-        {{ template "profile/subscriptions" $ }}
-    </div>
 
     <!-- Integrations -->
     <div class="flex items-center gap-3 mt-10 mb-4">
@@ -57,16 +54,6 @@
         <div class="flex-1 h-px bg-w-line/50"></div>
     </div>
 
-    {{ if not .Data.DisableWebDAV }}
-    <div id="webdav" data-async-layout="{{`{{ template "profile/webdav" $ }}`}}">
-        {{ template "profile/webdav" $ }}
-    </div>
-    {{ end }}
-    {{ if not .Data.DisableS3 }}
-    <div id="s3" data-async-layout="{{`{{ template "profile/s3" $ }}`}}">
-        {{ template "profile/s3" $ }}
-    </div>
-    {{ end }}
     {{ if not .Data.DisableAPI }}
     <div id="api" data-async-layout="{{`{{ template "profile/api" $ }}`}}">
         {{ template "profile/api" $ }}

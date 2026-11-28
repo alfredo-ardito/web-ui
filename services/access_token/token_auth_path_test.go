@@ -24,9 +24,7 @@ func TestTokenAuthPathAdmitsOnlyScopeCheckingSurfaces(t *testing.T) {
 		// The four surfaces that check scope before acting.
 		{name: "json api", path: "/api/v1/library", want: true},
 		{name: "json api root", path: "/api", want: true},
-		{name: "s3 protocol", path: "/s3/torrents/x.torrent", want: true},
 		{name: "stremio addon", path: "/stremio/manifest.json", want: true},
-		{name: "webdav filesystem", path: "/webdav/fs/", want: true},
 
 		// The routes the missing gate exposed. These are the finding.
 		{name: "gdpr export", path: "/profile/export", want: false},

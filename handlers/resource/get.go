@@ -107,15 +107,14 @@ type GetData struct {
 	// own link not drawn — the status stream (?session=1) sends the same
 	// shape a second later. Render with {{ .StatusView | json }} to seed the
 	// client, or read its fields directly.
-	StatusView       *statusview.View
-	Movie            *models.Movie
-	Series           *models.Series
-	WatchedPaths     map[string]bool
-	MovieStatus      *models.MovieStatus
-	SeriesStatus     *models.SeriesStatus
-	PathActions      map[string]*PathAction
-	RateForm         *RateForm
-	ReleaseSubBanner *ReleaseSubscribeBanner
+	StatusView   *statusview.View
+	Movie        *models.Movie
+	Series       *models.Series
+	WatchedPaths map[string]bool
+	MovieStatus  *models.MovieStatus
+	SeriesStatus *models.SeriesStatus
+	PathActions  map[string]*PathAction
+	RateForm     *RateForm
 	// ResourceMetadata carries per-torrent classification (is_adult /
 	// is_sport) and the parsed-name snapshot. Nil when classification
 	// hasn't run for this resource yet — templates treat nil as "no
@@ -225,7 +224,6 @@ func (s *Handler) prepareGetData(ctx context.Context, args *GetArgs) (*GetData, 
 		var rmErr error
 		d.ResourceMetadata, rmErr = models.GetResourceMetadataByResourceID(ctx, db, args.ID)
 		d.adultUnknown = rmErr != nil
-		d.ReleaseSubBanner = prepareReleaseSubscribeBanner(ctx, s.enricher, pgBannerSubs{db: db}, args.User, d.Series)
 		// Load watch history for file list
 		if args.User.HasAuth() {
 			d.WatchedPaths, _ = models.GetWatchedPaths(ctx, db, args.User.ID, args.ID)

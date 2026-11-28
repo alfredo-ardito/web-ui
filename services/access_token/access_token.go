@@ -73,15 +73,13 @@ type TokenScope struct{}
 // contract that says which surfaces a bearer credential may speak to. Adding
 // an entry means committing that everything under it checks scope.
 //
-// /api-credentials and /s3-credentials are NOT here and must not be — they
+// /api-credentials is NOT here and must not be — they
 // hand out the credentials themselves, and they authenticate by session. Note
 // they escape the list only because of the boundary check below; a bare
 // strings.HasPrefix against "/api" would have swallowed /api-credentials.
 var tokenAuthPrefixes = []string{
 	"/api",
-	"/s3",
 	"/stremio",
-	"/webdav",
 }
 
 // tokenAuthPath reports whether a path is under a mount that accepts token

@@ -8,9 +8,6 @@ import { chipClass } from './discoverUtils';
 import { ExpandableText } from './ExpandableText';
 import { ReviewsList, useReviews } from './Reviews';
 import { fetchCredits, peekCredits } from '../creditsClient';
-import { SubscribeButton, OnAirDot } from './SubscribeButton';
-import { isSeasonUnfinished } from '../seasonStatus';
-import { getStreamPrefs, noneMatchPrefs } from '../streamPrefs';
 import { releaseText, releaseVideo } from '../release-video';
 import { switchStates, switchCounts, hiddenBy, emptyStateKey, browserDecodesHevc, browserDecodesPq } from '../playback';
 import { rememberRelease } from '../release-check';
@@ -18,7 +15,7 @@ import { StarIcon } from './StarIcon';
 import { t, tf } from '../i18n';
 import { genreLabels } from '../genres';
 
-export function StreamModal({ modal, onClose, onEpisodeSelect, onStreamClick, onBackToEpisodes, onSeasonChange, hasCustomAddons, onSetupAddons, onRetryStreams, userStatuses, watchlistIds, onToggleWatched, onRate, onToggleWatchlist, onTabChange, subscriptionKeys, onToggleSubscription, hasSources, playback }) {
+export function StreamModal({ modal, onClose, onEpisodeSelect, onStreamClick, onBackToEpisodes, onSeasonChange, hasCustomAddons, onSetupAddons, onRetryStreams, userStatuses, watchlistIds, onToggleWatched, onRate, onToggleWatchlist, onTabChange, playback }) {
     const dialogRef = useRef(null);
 
     useEffect(() => {
@@ -66,7 +63,7 @@ export function StreamModal({ modal, onClose, onEpisodeSelect, onStreamClick, on
                     </button>
                 </div>
                 <div class="overflow-y-auto px-3 sm:px-6 pb-4 sm:pb-6">
-                    <ModalBody modal={modal} onClose={handleClose} onEpisodeSelect={onEpisodeSelect} onStreamClick={onStreamClick} onSeasonChange={onSeasonChange} hasCustomAddons={hasCustomAddons} onSetupAddons={onSetupAddons} onRetryStreams={onRetryStreams} userStatuses={userStatuses} watchlistIds={watchlistIds} onToggleWatched={onToggleWatched} onRate={onRate} onToggleWatchlist={onToggleWatchlist} onTabChange={onTabChange} subscriptionKeys={subscriptionKeys} onToggleSubscription={onToggleSubscription} hasSources={hasSources} playback={playback} />
+                    <ModalBody modal={modal} onClose={handleClose} onEpisodeSelect={onEpisodeSelect} onStreamClick={onStreamClick} onSeasonChange={onSeasonChange} hasCustomAddons={hasCustomAddons} onSetupAddons={onSetupAddons} onRetryStreams={onRetryStreams} userStatuses={userStatuses} watchlistIds={watchlistIds} onToggleWatched={onToggleWatched} onRate={onRate} onToggleWatchlist={onToggleWatchlist} onTabChange={onTabChange} playback={playback} />
                 </div>
             </div>
             <form method="dialog" class="modal-backdrop">
@@ -76,7 +73,7 @@ export function StreamModal({ modal, onClose, onEpisodeSelect, onStreamClick, on
     );
 }
 
-function ModalBody({ modal, onClose, onEpisodeSelect, onStreamClick, onSeasonChange, hasCustomAddons, onSetupAddons, onRetryStreams, userStatuses, watchlistIds, onToggleWatched, onRate, onToggleWatchlist, onTabChange, subscriptionKeys, onToggleSubscription, hasSources, playback }) {
+function ModalBody({ modal, onClose, onEpisodeSelect, onStreamClick, onSeasonChange, hasCustomAddons, onSetupAddons, onRetryStreams, userStatuses, watchlistIds, onToggleWatched, onRate, onToggleWatchlist, onTabChange, playback }) {
     const videoId = modal.metaId || modal.itemId;
     const videoType = modal.itemType;
     const isImdb = videoId && videoId.startsWith('tt') && !videoId.includes(':');
@@ -129,11 +126,11 @@ function ModalBody({ modal, onClose, onEpisodeSelect, onStreamClick, onSeasonCha
     const reviewsVideoId = isImdb && videoType ? videoId : null;
 
     if (modal.view === 'episodes') {
-        return <EpisodePicker key={modal._seasonKey} modal={modal} onEpisodeSelect={onEpisodeSelect} defaultSeason={modal.defaultSeason} onSeasonChange={onSeasonChange} statusButtons={statusButtons} headerMeta={headerMeta} videoId={reviewsVideoId} videoType={videoType} onTabChange={onTabChange} subscriptionKeys={subscriptionKeys} onToggleSubscription={onToggleSubscription} hasSources={hasSources} />;
+        return <EpisodePicker key={modal._seasonKey} modal={modal} onEpisodeSelect={onEpisodeSelect} defaultSeason={modal.defaultSeason} onSeasonChange={onSeasonChange} statusButtons={statusButtons} headerMeta={headerMeta} videoId={reviewsVideoId} videoType={videoType} onTabChange={onTabChange} />;
     }
 
     if (modal.view === 'streams') {
-        return <StreamContent modal={modal} onStreamClick={onStreamClick} hasCustomAddons={hasCustomAddons} onSetupAddons={onSetupAddons} onRetryStreams={onRetryStreams} statusButtons={statusButtons} headerMeta={headerMeta} videoId={reviewsVideoId} videoType={videoType} onTabChange={onTabChange} subscriptionKeys={subscriptionKeys} onToggleSubscription={onToggleSubscription} hasSources={hasSources} playback={playback} />;
+        return <StreamContent modal={modal} onStreamClick={onStreamClick} hasCustomAddons={hasCustomAddons} onSetupAddons={onSetupAddons} onRetryStreams={onRetryStreams} statusButtons={statusButtons} headerMeta={headerMeta} videoId={reviewsVideoId} videoType={videoType} onTabChange={onTabChange} playback={playback} />;
     }
 
     return null;
@@ -493,7 +490,7 @@ const SWITCHES = {
 
 const answerOf = (v) => (v === true ? 'yes' : v === false ? 'no' : 'unknown');
 
-function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, onRetryStreams, statusButtons, headerMeta, videoId, videoType, onTabChange, subscriptionKeys, onToggleSubscription, hasSources, playback }) {
+function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, onRetryStreams, statusButtons, headerMeta, videoId, videoType, onTabChange, playback }) {
     const { title, poster, streams, error, failedAddons } = modal;
     const failed = failedAddons || [];
     // Tab state lives in the modal (synced to the ?tab= URL param by
@@ -742,33 +739,6 @@ function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, o
         });
     }, []);
 
-    // The subscribe offer both empty states end with. A user with no
-    // sources configured is offered nothing here: the poller searches the
-    // addons and indexers they set up, so a subscription would be a promise
-    // we cannot keep. That case already has its own "set up addons" prompt.
-    // Nothing in the list is what this account asked for. Discover shows
-    // every stream on purpose, so this is a note above the list, not a
-    // filter: the streams stay, and the offer to be told about a better one
-    // sits next to the explanation.
-    const prefsMiss = useMemo(
-        () => noneMatchPrefs(parsed, streamLangs, getStreamPrefs()),
-        [parsed, streamLangs],
-    );
-
-    const subscribeCTA = (note, source) => {
-        if (!modal.subTarget || !hasSources) return null;
-        return (
-            <div class="mt-5 pt-4 border-t border-w-line/60 text-center">
-                <p class="text-sm text-w-sub mb-3">{note}</p>
-                <SubscribeButton
-                    target={{ ...modal.subTarget, source }}
-                    subscriptionKeys={subscriptionKeys}
-                    onToggle={onToggleSubscription}
-                />
-            </div>
-        );
-    };
-
     // Streams-tab content. Empty states render inside the tab so the
     // Streams/Reviews row stays visible — a title with zero streams can
     // still have readable reviews.
@@ -827,7 +797,6 @@ function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, o
                         </button>
                     </>
                 )}
-                {subscribeCTA(t('discover.subscriptions.emptyText'), 'empty_streams')}
             </div>
         );
     } else {
@@ -851,18 +820,6 @@ function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, o
                         {retrying && <span class="loading loading-spinner loading-xs"></span>}
                         {t('discover.retry')}
                     </button>
-                </div>
-            )}
-
-            {prefsMiss && modal.subTarget && hasSources && (
-                <div class="mb-3 px-3 py-3 rounded-lg border border-w-line/60 bg-w-surface/40 text-center">
-                    <p class="text-sm text-w-sub mb-2">{t('discover.subscriptions.prefsMiss')}</p>
-                    <SubscribeButton
-                        target={{ ...modal.subTarget, source: 'prefs_miss' }}
-                        subscriptionKeys={subscriptionKeys}
-                        onToggle={onToggleSubscription}
-                        size="xs"
-                    />
                 </div>
             )}
 
@@ -895,7 +852,6 @@ function StreamContent({ modal, onStreamClick, hasCustomAddons, onSetupAddons, o
                     {hasActiveFilters && visibleCount === 0 && (
                         <div class="py-6">
                             <p class="text-w-muted text-sm text-center">{t('discover.noFilterMatch')}</p>
-                            {subscribeCTA(t('discover.subscriptions.emptyText'), 'empty_filters')}
                         </div>
                     )}
                 </>
@@ -1135,7 +1091,7 @@ function StreamRow({ stream, info, video, onStreamClick }) {
 
 // --- Episode Picker ---
 
-function EpisodePicker({ modal, onEpisodeSelect, defaultSeason, onSeasonChange, statusButtons, headerMeta, videoId, videoType, onTabChange, subscriptionKeys, onToggleSubscription, hasSources }) {
+function EpisodePicker({ modal, onEpisodeSelect, defaultSeason, onSeasonChange, statusButtons, headerMeta, videoId, videoType, onTabChange }) {
     const { title, poster, meta } = modal;
     const videos = meta?.videos || [];
     // Same tab mechanics as StreamContent — Episodes (N) / Reviews (M),
@@ -1187,26 +1143,6 @@ function EpisodePicker({ modal, onEpisodeSelect, defaultSeason, onSeasonChange, 
     // videos) under 0.
     const totalEpisodes = videos.length - (seasons[0]?.length || 0);
 
-    // Which seasons are still running. The same rule the subscribe target
-    // uses, computed once for the whole chip row.
-    const airingSeasons = useMemo(() => {
-        const out = new Set();
-        for (const sn of seasonNums) {
-            if (sn > 0 && isSeasonUnfinished(videos, sn, { status: meta?.status })) out.add(sn);
-        }
-        return out;
-    }, [seasonNums, videos, meta]);
-
-    // Subscribe target for the season currently in view. Null for specials,
-    // for a finished season, and for anything whose id no external source
-    // could resolve.
-    const subTarget = useMemo(() => {
-        const id = modal.itemId;
-        if (!id || !id.startsWith('tt') || activeSeason <= 0) return null;
-        if (!isSeasonUnfinished(videos, activeSeason, { status: meta?.status })) return null;
-        return { kind: 'season', videoId: id, season: activeSeason, source: 'discover_season' };
-    }, [modal.itemId, activeSeason, videos, meta]);
-
     if (!videos.length) {
         return (
             <div>
@@ -1246,32 +1182,9 @@ function EpisodePicker({ modal, onEpisodeSelect, defaultSeason, onSeasonChange, 
                                     its height and the label its centre. */}
                                 <span class="inline-flex items-center gap-1.5 leading-none">
                                     {sn === 0 ? t('discover.specials') : `S${sn}`}
-                                    {airingSeasons.has(sn) && <OnAirDot />}
                                 </span>
                             </button>
                         ))}
-                    </div>
-                )}
-                {seasonNums.length <= 1 && airingSeasons.has(activeSeason) && (
-                    <span class="inline-flex items-center gap-1.5 text-xs text-w-cyan leading-none">
-                        <OnAirDot />
-                        {t('discover.subscriptions.onAir')}
-                    </span>
-                )}
-                {/* The bell only appears on a season that still has episodes
-                    coming — subscribing to a finished one would be a poll
-                    that can never fire, and the server refuses it anyway.
-                    hasSources gates it like the other two subscribe
-                    affordances: the poller runs the user's own pipeline, so
-                    an account with no sources gets no offer here either. */}
-                {subTarget && hasSources && (
-                    <div class="ml-auto shrink-0">
-                        <SubscribeButton
-                            target={subTarget}
-                            subscriptionKeys={subscriptionKeys}
-                            onToggle={onToggleSubscription}
-                            size="xs"
-                        />
                     </div>
                 )}
             </div>

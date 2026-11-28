@@ -20,7 +20,7 @@ import (
 // gin applies Use() only to the routes registered after it, so which
 // middleware a static file goes through is decided by nothing but the order
 // of the calls in serve(). Pin that order: behind the host rewrites (on the
-// S3 and API hosts the path belongs to them), ahead of every middleware that
+// API host the path belongs to them), ahead of every middleware that
 // needs a dependency. On 2026-10-05 the files sat behind the claims middleware
 // and /assets and the manifest answered 503 for the five minutes
 // claims-provider could not reach Postgres.
@@ -30,7 +30,7 @@ func TestStaticIsRegisteredBeforeDependentMiddleware(t *testing.T) {
 	if static == 0 {
 		t.Fatal("serve no longer calls sta.RegisterHandler")
 	}
-	for _, rewrite := range []string{"s3svc.RegisterHostMiddleware", "libapi.RegisterHostMiddleware"} {
+	for _, rewrite := range []string{"libapi.RegisterHostMiddleware"} {
 		if p := pos[rewrite]; p == 0 || p > static {
 			t.Errorf("%s must be registered before the static files", rewrite)
 		}

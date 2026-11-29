@@ -1014,6 +1014,19 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 // for a marginal id) would short-circuit the chain and prevent another
 // mapper from supplying a usable poster.
 func (s *Enricher) LookupByVideoID(ctx context.Context, videoID string, ct models.ContentType) (*models.VideoMetadata, error) {
+	return s.lookupByVideoID(ctx, videoID, ct, true)
+}
+
+// LookupTitleByVideoID is LookupByVideoID for callers that only need a
+// title card: a result without a poster still counts. New releases often
+// have no poster yet (OMDB "Poster":"N/A"), and such a title must not be
+// dropped; the poster proxy supplies the image later.
+func (s *Enricher) LookupTitleByVideoID(ctx context.Context, videoID string, ct models.ContentType) (*models.VideoMetadata, error) {
+	return s.lookupByVideoID(ctx, videoID, ct, false)
+}
+
+func (s *Enricher) lookupByVideoID(ctx context.Context, videoID string, ct models.ContentType, needPoster bool) (*models.VideoMetadata, error) {
+	var fallback *models.VideoMetadata
 	for _, m := range s.mappers {
 		dm, ok := m.(DirectMapper)
 		if !ok {
@@ -1024,11 +1037,17 @@ func (s *Enricher) LookupByVideoID(ctx context.Context, videoID string, ct model
 			log.WithError(err).WithField("mapper", m.GetName()).WithField("video_id", videoID).Warn("direct lookup failed")
 			continue
 		}
-		if md != nil && md.PosterURL != "" {
+		if md == nil {
+			continue
+		}
+		if md.PosterURL != "" {
 			return md, nil
 		}
+		if !needPoster && fallback == nil && md.Title != "" {
+			fallback = md
+		}
 	}
-	return nil, nil
+	return fallback, nil
 }
 
 // GetEnrichedResource returns the persisted enrichment metadata

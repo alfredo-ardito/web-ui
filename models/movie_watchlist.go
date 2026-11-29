@@ -151,3 +151,38 @@ func ListMovieWatchlistItems(ctx context.Context, db *pg.DB, userID uuid.UUID) (
 	}
 	return out, nil
 }
+
+// WatchlistVideo identifies one bookmark by id and content type.
+type WatchlistVideo struct {
+	VideoID string
+	Type    ContentType
+}
+
+// ListWatchlistVideoIDsWithoutMetadata returns the user's movie and series
+// bookmarks that have no metadata row yet. The list view joins on metadata,
+// so these are the ones that would otherwise be counted but not shown.
+func ListWatchlistVideoIDsWithoutMetadata(ctx context.Context, db *pg.DB, userID uuid.UUID) ([]WatchlistVideo, error) {
+	var rows []struct {
+		VideoID string `pg:"video_id"`
+		Type    string `pg:"type"`
+	}
+	_, err := db.QueryContext(ctx, &rows, `
+		SELECT mw.video_id, 'movie' AS type
+		FROM movie_watchlist mw
+		LEFT JOIN movie_metadata mmd ON mmd.video_id = mw.video_id
+		WHERE mw.user_id = ? AND mmd.video_id IS NULL
+		UNION ALL
+		SELECT sw.video_id, 'series' AS type
+		FROM series_watchlist sw
+		LEFT JOIN series_metadata smd ON smd.video_id = sw.video_id
+		WHERE sw.user_id = ? AND smd.video_id IS NULL
+	`, userID, userID)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to list watchlist ids without metadata")
+	}
+	out := make([]WatchlistVideo, len(rows))
+	for i, r := range rows {
+		out[i] = WatchlistVideo{VideoID: r.VideoID, Type: ContentType(r.Type)}
+	}
+	return out, nil
+}

@@ -262,6 +262,7 @@ func writeInternal(c *gin.Context, _ error) {
 var errLimitExceeded = errors.New("watchlist limit exceeded")
 
 func (h *Handler) doList(ctx context.Context, db *pg.DB, userID uuid.UUID) ([]models.WatchlistItem, []string, error) {
+	h.enrichMissing(ctx, db, userID)
 	movies, err := models.ListMovieWatchlistItems(ctx, db, userID)
 	if err != nil {
 		return nil, nil, err
@@ -344,6 +345,20 @@ func (h *Handler) doRemove(ctx context.Context, db *pg.DB, userID uuid.UUID, vid
 	return errors.New("unreachable")
 }
 
+// enrichMissing retries the metadata lookup for bookmarks that have no
+// metadata row, so a title whose first lookup failed (or found no poster)
+// still shows up in the list instead of only in the badge count.
+func (h *Handler) enrichMissing(ctx context.Context, db *pg.DB, userID uuid.UUID) {
+	missing, err := models.ListWatchlistVideoIDsWithoutMetadata(ctx, db, userID)
+	if err != nil {
+		log.WithError(err).WithField("feature", "watchlist").Warn("listing bookmarks without metadata failed")
+		return
+	}
+	for _, m := range missing {
+		h.tryEnrichMetadata(ctx, db, m.VideoID, m.Type)
+	}
+}
+
 // tryEnrichMetadata makes sure movie_metadata / series_metadata has a row
 // for this video_id so the JOIN in ListXxxWatchlistItems returns it. We do
 // it inline (not async) because:
@@ -358,7 +373,7 @@ func (h *Handler) tryEnrichMetadata(ctx context.Context, db *pg.DB, videoID stri
 	if h.en == nil || !h.en.HasMappers() {
 		return
 	}
-	md, err := h.en.LookupByVideoID(ctx, videoID, ct)
+	md, err := h.en.LookupTitleByVideoID(ctx, videoID, ct)
 	if err != nil {
 		log.WithError(err).
 			WithField("feature", "watchlist").

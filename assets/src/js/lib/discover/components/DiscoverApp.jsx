@@ -1364,8 +1364,14 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
             if (!result.ok) {
                 dispatch({ type: 'WATCHLIST_REMOVE', videoId });
                 if (window.toast) window.toast.error(result.message || t('discover.networkError'));
-            } else if (window.toast && result.message) {
-                window.toast.success(result.message);
+            } else {
+                // A catalog can list a series as a movie; the server files it
+                // under its real type, so correct the optimistic card.
+                if (result.type && result.type !== type) {
+                    dispatch({ type: 'WATCHLIST_REMOVE', videoId });
+                    dispatch({ type: 'WATCHLIST_ADD', item: { ...item, type: result.type } });
+                }
+                if (window.toast && result.message) window.toast.success(result.message);
             }
         }
     }, [state.watchlistIds, state.watchlistItems, state.selectedType, state.isSearchMode]);

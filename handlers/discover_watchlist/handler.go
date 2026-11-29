@@ -112,6 +112,9 @@ type successBody struct {
 	Status  string `json:"status"`
 	Message string `json:"message"`
 	Added   bool   `json:"added,omitempty"`
+	// Type is the type the title was filed under, which can differ from the
+	// one the catalog sent (a series listed as a movie).
+	Type    string `json:"type,omitempty"`
 	Removed bool   `json:"removed,omitempty"`
 }
 
@@ -186,6 +189,10 @@ func (h *Handler) add(c *gin.Context) {
 		source = "other"
 	}
 
+	if h.en != nil && h.en.HasMappers() {
+		ct = h.en.ResolveContentType(c.Request.Context(), req.VideoID, ct)
+	}
+
 	limit := limitFor(c)
 	added, err := h.doAdd(c.Request.Context(), db, user.ID, req.VideoID, ct, source, limit)
 	if err != nil {
@@ -205,7 +212,7 @@ func (h *Handler) add(c *gin.Context) {
 	// If the row already existed (added=false on conflict) we skip the
 	// success message — there's nothing user-visible to celebrate. The
 	// client treats an empty message as "don't toast".
-	body := successBody{Status: "success", Added: added}
+	body := successBody{Status: "success", Added: added, Type: string(ct)}
 	if added {
 		body.Message = i18n.T(c, "discover.watchlist.added")
 	}
@@ -220,7 +227,7 @@ func (h *Handler) remove(c *gin.Context) {
 		return
 	}
 
-	ct, err := parseContentType(c.Param("type"))
+	_, err := parseContentType(c.Param("type"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, errorBody{Status: "error", Code: "bad_type", Message: i18n.T(c, "discover.watchlist.removeFailed")})
 		return
@@ -231,7 +238,7 @@ func (h *Handler) remove(c *gin.Context) {
 		return
 	}
 
-	if err := h.doRemove(c.Request.Context(), db, user.ID, videoID, ct); err != nil {
+	if err := h.doRemove(c.Request.Context(), db, user.ID, videoID); err != nil {
 		log.WithError(err).WithField("feature", "watchlist").Error("remove failed")
 		writeInternal(c, err)
 		return
@@ -335,14 +342,13 @@ func (h *Handler) doAdd(ctx context.Context, db *pg.DB, userID uuid.UUID, videoI
 	return added, nil
 }
 
-func (h *Handler) doRemove(ctx context.Context, db *pg.DB, userID uuid.UUID, videoID string, ct models.ContentType) error {
-	switch ct {
-	case models.ContentTypeMovie:
-		return models.RemoveFromMovieWatchlist(ctx, db, userID, videoID)
-	case models.ContentTypeSeries:
-		return models.RemoveFromSeriesWatchlist(ctx, db, userID, videoID)
+// doRemove deletes the bookmark from both lists: the client's idea of the
+// type can be stale (a series filed as a movie), and an id is only ever in one.
+func (h *Handler) doRemove(ctx context.Context, db *pg.DB, userID uuid.UUID, videoID string) error {
+	if err := models.RemoveFromMovieWatchlist(ctx, db, userID, videoID); err != nil {
+		return err
 	}
-	return errors.New("unreachable")
+	return models.RemoveFromSeriesWatchlist(ctx, db, userID, videoID)
 }
 
 // enrichMissing retries the metadata lookup for bookmarks that have no

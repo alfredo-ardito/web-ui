@@ -30,3 +30,25 @@ func TestLookupTitleByVideoID_AcceptsMissingPoster(t *testing.T) {
 		t.Errorf("expected the result with a poster, got %+v", md)
 	}
 }
+
+type typedMapper struct {
+	fakeMapper
+	t models.ContentType
+}
+
+func (m *typedMapper) TypeByID(_ context.Context, _ string) (models.ContentType, error) {
+	return m.t, nil
+}
+
+// A catalog can list a series as a movie; the mappers know better.
+func TestResolveContentType(t *testing.T) {
+	ctx := context.Background()
+	en := &Enricher{mappers: []MetadataMapper{&fakeMapper{name: "none"}, &typedMapper{fakeMapper{name: "OMDB"}, models.ContentTypeSeries}}}
+	if got := en.ResolveContentType(ctx, "tt8014982", models.ContentTypeMovie); got != models.ContentTypeSeries {
+		t.Errorf("got %q, want series", got)
+	}
+	en = &Enricher{mappers: []MetadataMapper{&fakeMapper{name: "none"}}}
+	if got := en.ResolveContentType(ctx, "tt1", models.ContentTypeMovie); got != models.ContentTypeMovie {
+		t.Errorf("with no opinion got %q, want the requested movie", got)
+	}
+}

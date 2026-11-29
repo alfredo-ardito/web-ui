@@ -35,6 +35,12 @@ type DirectMapper interface {
 	MapByID(ctx context.Context, videoID string, ct models.ContentType, force bool) (*models.VideoMetadata, error)
 }
 
+// TypeResolver is an optional capability of a mapper: it knows whether an
+// id is a movie or a series, independent of the type a catalog claimed.
+type TypeResolver interface {
+	TypeByID(ctx context.Context, videoID string) (models.ContentType, error)
+}
+
 type EpisodeMapper interface {
 	MapEpisodes(ctx context.Context, videoID string, season int, force bool) ([]*models.EpisodeMetadata, error)
 	GetName() string
@@ -1001,6 +1007,27 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		}
 	}
 	return &mt, nil
+}
+
+// ResolveContentType returns the real type of an id, asking the mappers that
+// can tell. Catalogs sometimes list a series as a movie; when no mapper can
+// say (or all fail) the requested type is returned unchanged.
+func (s *Enricher) ResolveContentType(ctx context.Context, videoID string, requested models.ContentType) models.ContentType {
+	for _, m := range s.mappers {
+		tr, ok := m.(TypeResolver)
+		if !ok {
+			continue
+		}
+		t, err := tr.TypeByID(ctx, videoID)
+		if err != nil {
+			log.WithError(err).WithField("mapper", m.GetName()).WithField("video_id", videoID).Warn("type lookup failed")
+			continue
+		}
+		if t != "" {
+			return t
+		}
+	}
+	return requested
 }
 
 // LookupByVideoID iterates through mappers that implement DirectMapper and

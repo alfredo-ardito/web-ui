@@ -58,7 +58,9 @@ export async function fetchWatchlist() {
 }
 
 // addToWatchlist returns:
-//   { ok: true, added: bool, message } — server accepted; message is the
+//   { ok: true, added: bool, type, message } — server accepted; type is the
+//                                        type it was filed under (may differ
+//                                        from the one sent); message is the
 //                                        server-localised toast string
 //                                        (empty when added=false on conflict)
 //   { ok: false, code, message, limit? } — server-localised error
@@ -76,7 +78,7 @@ export async function addToWatchlist(videoId, type, source) {
         let body = {};
         try { body = await res.json(); } catch (_) { /* ignore */ }
         if (res.ok) {
-            return { ok: true, added: !!body.added, message: body.message || '' };
+            return { ok: true, added: !!body.added, type: body.type || type, message: body.message || '' };
         }
         return {
             ok: false,

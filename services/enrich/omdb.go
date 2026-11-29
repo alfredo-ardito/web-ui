@@ -206,5 +206,44 @@ func (s *OMDB) MapByID(ctx context.Context, videoID string, ct models.ContentTyp
 	return NewOmdbMetadata(omdbInfo).MakeVideoMetadata(), nil
 }
 
+// TypeByID says whether an IMDB id is a movie or a series, from the cached
+// record or, failing that, from OMDB itself. It returns "" when unknown.
+func (s *OMDB) TypeByID(ctx context.Context, videoID string) (models.ContentType, error) {
+	if !strings.HasPrefix(videoID, "tt") {
+		return "", nil
+	}
+	if db := s.pg.Get(); db != nil {
+		mi, err := om.GetInfoByID(ctx, db, videoID)
+		if err != nil {
+			return "", err
+		}
+		if mi != nil {
+			return contentTypeOfOmdb(mi.Type), nil
+		}
+	}
+	omData, err := s.api.GetByIMDBID(ctx, videoID)
+	if err != nil || omData == nil {
+		return "", err
+	}
+	switch omData.Type {
+	case omdb.OmdbTypeMovie:
+		return models.ContentTypeMovie, nil
+	case omdb.OmdbTypeSeries:
+		return models.ContentTypeSeries, nil
+	}
+	return "", nil
+}
+
+func contentTypeOfOmdb(t om.OmdbType) models.ContentType {
+	switch t {
+	case om.OmdbTypeMovie:
+		return models.ContentTypeMovie
+	case om.OmdbTypeSeries:
+		return models.ContentTypeSeries
+	}
+	return ""
+}
+
 var _ MetadataMapper = (*OMDB)(nil)
+var _ TypeResolver = (*OMDB)(nil)
 var _ DirectMapper = (*OMDB)(nil)

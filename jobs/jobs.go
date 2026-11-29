@@ -14,7 +14,6 @@ import (
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/thumbnail"
-	us "github.com/webtor-io/web-ui/services/user_subtitle"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -75,18 +74,17 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 }
 
 type Jobs struct {
-	q             *job.Queues
-	tb            template.Builder[*web.Context]
-	api           *api.Api
-	enricher      *enrich.Enricher
-	i18n          *i18n.Service
-	userSubtitles *us.Service
-	thumbnail     *thumbnail.Service
-	claims        *claims.Claims
-	prefs         *streamprefs.Service
-	cacheIndex    scripts.CacheIndexer
-	warmup        scripts.WarmupSettings
-	grace         scripts.GraceSettings
+	q          *job.Queues
+	tb         template.Builder[*web.Context]
+	api        *api.Api
+	enricher   *enrich.Enricher
+	i18n       *i18n.Service
+	thumbnail  *thumbnail.Service
+	claims     *claims.Claims
+	prefs      *streamprefs.Service
+	cacheIndex scripts.CacheIndexer
+	warmup     scripts.WarmupSettings
+	grace      scripts.GraceSettings
 	// uploads are the upload runs in flight, by uploadKey (Load).
 	uploadsMu sync.Mutex
 	uploads   map[string]*job.Job
@@ -114,20 +112,19 @@ func (s *Jobs) errorFormatter(c *web.Context) job.ErrorFormatter {
 	}
 }
 
-func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, userSubtitles *us.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer) *Jobs {
+func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer) *Jobs {
 	return &Jobs{
 		q: q,
 		// Jobs render their own cards (load/errors/*): views are registered
 		// per owner, and nobody else claims the load/ tree.
-		tb:            tm.MustRegisterViews("load/**/*"),
-		api:           api,
-		enricher:      enricher,
-		i18n:          i18nSvc,
-		userSubtitles: userSubtitles,
-		thumbnail:     thumb,
-		claims:        uc,
-		prefs:         prefs,
-		cacheIndex:    cacheIndex,
+		tb:         tm.MustRegisterViews("load/**/*"),
+		api:        api,
+		enricher:   enricher,
+		i18n:       i18nSvc,
+		thumbnail:  thumb,
+		claims:     uc,
+		prefs:      prefs,
+		cacheIndex: cacheIndex,
 		warmup: scripts.WarmupSettings{
 			TimeoutMin:            c.Int(warmupTimeoutMinFlag),
 			NoPeersTimeoutSec:     c.Int(warmupNoPeersTimeoutSecFlag),

@@ -11,7 +11,6 @@ const LEVELS = ['0', '1', '2', '3', '4', '5'];
 
 function levelOf(track) {
     switch (track.provider) {
-        case 'UserSubtitle': return '0';
         case 'MediaProbe': return '1';
         case 'ExportTag':
         case 'External': return '2';

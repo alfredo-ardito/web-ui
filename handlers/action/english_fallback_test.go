@@ -43,37 +43,6 @@ var paidPT = SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true}
 // Negative controls: with applyLadder's Offered branch back on lis[0] the
 // default is "none"; with offeredDefault answering through fallbackIndex
 // instead of bestByLadder it is mp-0.
-func TestOfferPlaysTheBestEnglishTrackByLadderRank(t *testing.T) {
-	mp := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"eng"}},
-		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng","title":"English"}}]`)
-	oss := []api.OpenSubtitleTrack{osAbs("1", "en", "imdb"), osAbs("2", "en", "hash")}
-	user := []models.UserSubtitleTrack{{ID: "us-1", Src: "https://x/mine.vtt", Label: "mine.en.srt", SrcLang: "en"}}
-
-	items := NewHelper().GetSubtitles(enViewer(language.Portuguese), mp, &ra.ExportTag{}, oss, &models.ExternalData{}, user, paidPT)
-	tr, ok := byID(items)["tr-pt"]
-	if !ok || tr.Locked {
-		t.Fatalf("fixture must produce an unlocked AI item, got %+v", tr)
-	}
-	if !tr.Offered || tr.Default {
-		t.Fatalf("the translation stays an offer: %+v", tr)
-	}
-	if d := defaultID(items); d != "us-1" {
-		t.Fatalf("default=%s want us-1: the English track with the best ladder rank", d)
-	}
-	if byID(items)["us-1"].Saved {
-		t.Fatal("the ladder's pick is not the viewer's choice: Saved must stay false")
-	}
-	if s := suggestedID(t, items); s != "" {
-		t.Fatalf("subtitles are on, so nothing is Suggested; got %s", s)
-	}
-
-	// Without the upload the next rung down plays: embedded, not either
-	// OpenSubtitles track.
-	items = NewHelper().GetSubtitles(enViewer(language.Portuguese), mp, &ra.ExportTag{}, oss, &models.ExternalData{}, nil, paidPT)
-	if d := defaultID(items); d != "mp-0" {
-		t.Fatalf("default=%s want mp-0", d)
-	}
-}
 
 // TestOfferEnglishIgnoresAcceptLanguage keeps what the 2026-09-18 rule was
 // for: the browser's other languages do not decide what plays beside an
@@ -88,7 +57,7 @@ func TestOfferEnglishIgnoresAcceptLanguage(t *testing.T) {
 	audio := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"eng"}}]`)
 	ud := enViewer(language.Portuguese, language.Russian, language.English)
 
-	items := NewHelper().GetSubtitles(ud, audio, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "ru", "hash"), osAbs("2", "en", "imdb")}, &models.ExternalData{}, nil, paidPT)
+	items := NewHelper().GetSubtitles(ud, audio, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "ru", "hash"), osAbs("2", "en", "imdb")}, &models.ExternalData{}, paidPT)
 	if !byID(items)["tr-pt"].Offered {
 		t.Fatalf("fixture must offer a translation: %+v", byID(items)["tr-pt"])
 	}
@@ -96,7 +65,7 @@ func TestOfferEnglishIgnoresAcceptLanguage(t *testing.T) {
 		t.Fatalf("default=%s want os-2 (English), not the Russian track Accept-Language implies", d)
 	}
 
-	items = NewHelper().GetSubtitles(ud, audio, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "ru", "hash")}, &models.ExternalData{}, nil, paidPT)
+	items = NewHelper().GetSubtitles(ud, audio, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "ru", "hash")}, &models.ExternalData{}, paidPT)
 	if !byID(items)["tr-pt"].Offered {
 		t.Fatalf("fixture must offer a translation: %+v", byID(items)["tr-pt"])
 	}
@@ -110,7 +79,7 @@ func TestOfferEnglishIgnoresAcceptLanguage(t *testing.T) {
 // English track on the list does not change that.
 func TestOfferEnglishNotWhenAudioIsInThePreferredLanguage(t *testing.T) {
 	tag, oss := humanTracks()
-	items := NewHelper().GetSubtitles(enViewer(language.Portuguese), audioProbe("por"), tag, oss, &models.ExternalData{}, nil, paidPT)
+	items := NewHelper().GetSubtitles(enViewer(language.Portuguese), audioProbe("por"), tag, oss, &models.ExternalData{}, paidPT)
 	if d := defaultID(items); d != "none" {
 		t.Fatalf("default=%s want none: the audio is already in the viewer's language", d)
 	}
@@ -125,7 +94,7 @@ func TestOfferEnglishNotWhenAudioIsInThePreferredLanguage(t *testing.T) {
 func TestFreeViewerGetsEnglishBesideTheUpsell(t *testing.T) {
 	audio := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"eng"}}]`)
 	ud := enViewer(language.Portuguese, language.Russian, language.English)
-	items := NewHelper().GetSubtitles(ud, audio, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "ru", "hash"), osAbs("2", "en", "imdb")}, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(ud, audio, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "ru", "hash"), osAbs("2", "en", "imdb")}, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	tr := byID(items)["tr-pt"]
 	if !tr.Locked || !tr.Upsell || tr.Offered {
@@ -137,7 +106,7 @@ func TestFreeViewerGetsEnglishBesideTheUpsell(t *testing.T) {
 	if !byID(items)["tr-pt"].Upsell {
 		t.Fatalf("the upsell must stay: %+v", byID(items)["tr-pt"])
 	}
-	noEnglish := NewHelper().GetSubtitles(ud, audio, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "ru", "hash")}, &models.ExternalData{}, nil,
+	noEnglish := NewHelper().GetSubtitles(ud, audio, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "ru", "hash")}, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	if d := defaultID(noEnglish); d != "os-1" {
 		t.Fatalf("no English track: default=%s want os-1, the phase-1 Accept-Language pick", d)
@@ -162,7 +131,7 @@ func TestSavedOffWithOfferSuggestsTheEnglishTrack(t *testing.T) {
 		{Src: "https://x/full-en.vtt", SrcLang: "en", Label: "Movie.en.srt", Kind: "subtitles"},
 	}}
 
-	on := NewHelper().GetSubtitles(enViewer(language.Portuguese), audio, tag, nil, &models.ExternalData{}, nil, paidPT)
+	on := NewHelper().GetSubtitles(enViewer(language.Portuguese), audio, tag, nil, &models.ExternalData{}, paidPT)
 	if !byID(on)["et-1"].Forced || !byID(on)["tr-pt"].Offered {
 		t.Fatalf("fixture must hold a forced pt track and an offered translation: %+v", on)
 	}
@@ -172,7 +141,7 @@ func TestSavedOffWithOfferSuggestsTheEnglishTrack(t *testing.T) {
 
 	ud := enViewer(language.Portuguese)
 	ud.SubtitleID = "none"
-	off := NewHelper().GetSubtitles(ud, audio, tag, nil, &models.ExternalData{}, nil, paidPT)
+	off := NewHelper().GetSubtitles(ud, audio, tag, nil, &models.ExternalData{}, paidPT)
 	if d := defaultID(off); d != "none" || !byID(off)["none"].Saved {
 		t.Fatalf("default=%s: the saved off must stand", d)
 	}
@@ -193,7 +162,7 @@ func TestSavedOffWithOfferSuggestsTheEnglishTrack(t *testing.T) {
 // Negative control: dropping fallbackLang's Exact check turns mp-0 on.
 func TestOfferedDefaultNeedsAFallbackLanguage(t *testing.T) {
 	tag, oss := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, oss, &models.ExternalData{}, nil, paidPT)
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, oss, &models.ExternalData{}, paidPT)
 	if !byID(items)["tr-pt"].Offered {
 		t.Fatalf("fixture must offer a translation: %+v", byID(items)["tr-pt"])
 	}
@@ -243,7 +212,7 @@ func TestSavedEnglishWithdrawsTheOffer(t *testing.T) {
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng","title":"English"}}]`)
 	oss := []api.OpenSubtitleTrack{osAbs("1", "en", "hash")}
 	render := func(ud *models.VideoStreamUserData, oss []api.OpenSubtitleTrack) []ListItem {
-		return NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, oss, &models.ExternalData{}, nil, paidPT)
+		return NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, oss, &models.ExternalData{}, paidPT)
 	}
 
 	// Nothing saved, nothing carried: the ladder's English plays beside the
@@ -306,7 +275,7 @@ func TestSavedEnglishWithdrawsTheOffer(t *testing.T) {
 func TestOfferEnglishIsADeclaredLanguage(t *testing.T) {
 	mp := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"eng"}},
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"title":"Español"}}]`)
-	items := NewHelper().GetSubtitles(enViewer(language.Portuguese), mp, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "en", "hash")}, &models.ExternalData{}, nil, paidPT)
+	items := NewHelper().GetSubtitles(enViewer(language.Portuguese), mp, &ra.ExportTag{}, []api.OpenSubtitleTrack{osAbs("1", "en", "hash")}, &models.ExternalData{}, paidPT)
 	if !byID(items)["tr-pt"].Offered || !byID(items)["mp-0"].LangGuessed {
 		t.Fatalf("fixture must offer a translation beside an untagged embedded track: %+v", items)
 	}
@@ -316,7 +285,7 @@ func TestOfferEnglishIsADeclaredLanguage(t *testing.T) {
 
 	audio := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"eng"}}]`)
 	tag := &ra.ExportTag{Tracks: []ra.ExportTrack{{Src: "https://x/a.vtt", SrcLang: "und", Label: "Movie.srt", Kind: "subtitles"}}}
-	items = NewHelper().GetSubtitles(enViewer(language.Portuguese), audio, tag, []api.OpenSubtitleTrack{osAbs("2", "fr", "hash")}, &models.ExternalData{}, nil, paidPT)
+	items = NewHelper().GetSubtitles(enViewer(language.Portuguese), audio, tag, []api.OpenSubtitleTrack{osAbs("2", "fr", "hash")}, &models.ExternalData{}, paidPT)
 	if !byID(items)["tr-pt"].Offered {
 		t.Fatalf("fixture must offer a translation: %+v", items)
 	}
@@ -335,7 +304,7 @@ func TestOfferEnglishIsADeclaredLanguage(t *testing.T) {
 func TestOfferEnglishIsAFullTrack(t *testing.T) {
 	audio := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"jpn"}}]`)
 	tag := &ra.ExportTag{Tracks: []ra.ExportTrack{{Src: "https://x/f.vtt", SrcLang: "en", Label: "Movie.en.forced.srt", Kind: "subtitles"}}}
-	items := NewHelper().GetSubtitles(enViewer(language.Portuguese), audio, tag, []api.OpenSubtitleTrack{osAbs("1", "en", "hash")}, &models.ExternalData{}, nil, paidPT)
+	items := NewHelper().GetSubtitles(enViewer(language.Portuguese), audio, tag, []api.OpenSubtitleTrack{osAbs("1", "en", "hash")}, &models.ExternalData{}, paidPT)
 	if !byID(items)["et-1"].Forced || !byID(items)["tr-pt"].Offered {
 		t.Fatalf("fixture must hold a forced English sidecar beside an offer: %+v", items)
 	}

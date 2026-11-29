@@ -165,7 +165,6 @@ func TestOriginCodeAndPropertyTags(t *testing.T) {
 		{ListItem{Provider: "ExportTag", Badge: "sidecar"}, "IN", "action.stream.origin.in", nil},
 		{ListItem{Provider: "External", Badge: "sidecar"}, "IN", "action.stream.origin.in", nil},
 		{ListItem{Provider: "OpenSubtitles", Badge: "os"}, "OS", "action.stream.origin.os", nil},
-		{ListItem{Provider: "UserSubtitle", Badge: "user"}, "MY", "action.stream.origin.my", nil},
 		{ListItem{Provider: "Translated", Badge: "ai"}, "AI", "action.stream.origin.ai", nil},
 		{ListItem{ID: "none"}, "", "", nil},
 	}

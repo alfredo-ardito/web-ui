@@ -28,7 +28,6 @@ import (
 	"github.com/webtor-io/web-ui/handlers/stremio"
 	"github.com/webtor-io/web-ui/handlers/stremio/settings"
 	"github.com/webtor-io/web-ui/handlers/stremio/stremio_addon_url"
-	ush "github.com/webtor-io/web-ui/handlers/user_subtitle"
 	uvsh "github.com/webtor-io/web-ui/handlers/user_video_status"
 	vh "github.com/webtor-io/web-ui/handlers/vault"
 	wh "github.com/webtor-io/web-ui/handlers/watch_history"
@@ -50,7 +49,6 @@ import (
 	"github.com/webtor-io/web-ui/services/umami"
 	ua "github.com/webtor-io/web-ui/services/url_alias"
 	usettings "github.com/webtor-io/web-ui/services/user_settings"
-	usv "github.com/webtor-io/web-ui/services/user_subtitle"
 	uvss "github.com/webtor-io/web-ui/services/user_video_status"
 	"github.com/webtor-io/web-ui/services/vault"
 
@@ -108,7 +106,6 @@ func configureServe(c *cli.Command) {
 	c.Flags = turnstile.RegisterFlags(c.Flags)
 	c.Flags = vault.RegisterApiFlags(c.Flags)
 	c.Flags = vault.RegisterFlags(c.Flags)
-	c.Flags = usv.RegisterFlags(c.Flags)
 	c.Flags = thumb.RegisterFlags(c.Flags)
 	c.Flags = memwatch.RegisterFlags(c.Flags)
 	c.Flags = streamprefs.RegisterFlags(c.Flags)
@@ -327,15 +324,10 @@ func serve(c *cli.Context) error {
 	// Setting Enricher
 	en := makeEnricher(c, cl, pg, sapi)
 
-	// Setting UserSubtitle service. Returns nil when the deployment is not
-	// configured with USER_SUBTITLE_S3_BUCKET; jobs and handlers then treat
-	// the feature as disabled.
-	userSubtitleSvc := usv.New(c, s3Cl, pg)
-
 	// Setting ThumbnailService — generates a resource preview at stream
 	// prep time when the resource has no IMDb-matched poster. Same nil-safe
-	// pattern as userSubtitleSvc: New returns nil when the bucket isn't
-	// configured, callers branch via Enabled().
+	// pattern: New returns nil when the bucket isn't configured, callers
+	// branch via Enabled().
 	thumbnailSvc := thumb.New(c, s3Cl, pg, sapi, cl)
 
 	// Setting UserSettings. Thin lazymap-backed cache over the
@@ -375,7 +367,7 @@ func serve(c *cli.Context) error {
 	// to it (jobs/scripts/cache_note.go).
 	cacheIndex := ci.New(c, pg)
 
-	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex)
+	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, thumbnailSvc, uc, streamPrefs, cacheIndex)
 
 	// Setting JobHandler
 	wj.RegisterHandler(r, queues)
@@ -445,11 +437,6 @@ func serve(c *cli.Context) error {
 
 	// Setting Library
 	library.RegisterHandler(c, r, tm, sapi, pg, jobs, cl, s3Cl, en, thumbnailSvc)
-
-	// Setting UserSubtitle handler. When AWS_USER_SUBTITLE_BUCKET is not
-	// set the service is nil; RegisterHandler skips its routes and the UI
-	// hides the feature.
-	ush.RegisterHandler(r, tm, userSubtitleSvc, sapi)
 
 	// Setting AddonValidator with custom client and cli context
 	av := stremios.NewAddonValidator(c, stremioAddonCl)
@@ -526,17 +513,10 @@ func serve(c *cli.Context) error {
 //
 //   - /stremio carries the addon token in its own URL;
 //
-//   - /user-subtitle/file is addressed by the SHA-256 of the blob, which is
-//     the capability: guessing a URL takes the file itself. The player never
-//     asks for it; external-proxy does, behind torrent-http-proxy's /ext/,
-//     with no session and no Accept: text/html, so the gate answered it a
-//     bare 401 and uploaded subtitles never loaded on an instance with a
-//     password. Only the file route: upload and delete stay gated.
-//
 // Kept as a named function rather than inline so the policy is greppable and
 // can be asserted in a test.
 func onlyAuthorizedExempt() []string {
-	return []string{libapi.MountPath, "/stremio", "/user-subtitle/file"}
+	return []string{libapi.MountPath, "/stremio"}
 }
 
 // requireSessionSecret refuses to start without SESSION_SECRET.

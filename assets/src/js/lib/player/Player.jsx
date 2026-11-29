@@ -2342,8 +2342,6 @@ export {
     markTrack,
     PUT_RETRY_DELAY_MS,
     setSubtitlesOff,
-    setUploadPanel,
     swapSubtitlesDialog,
-    syncUploadMarks,
     wireTrackHandlers,
 } from './track-dialog.js';

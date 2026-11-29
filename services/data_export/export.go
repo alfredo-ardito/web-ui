@@ -40,9 +40,8 @@ type Export struct {
 	// UserSettings is the account's interface preferences row — currently
 	// the adult-content toggle and the last-seen interface language. Absent
 	// when the account has never written one (everything at defaults).
-	UserSettings  *UserSettingsData  `json:"user_settings,omitempty"`
-	UserSubtitles []UserSubtitleItem `json:"user_subtitles"`
-	AccessTokens  []AccessTokenItem  `json:"access_tokens"`
+	UserSettings *UserSettingsData `json:"user_settings,omitempty"`
+	AccessTokens []AccessTokenItem `json:"access_tokens"`
 	// PendingDeviceAuth lists in-flight device authorizations. Rows live
 	// minutes (confirmed ones are deleted on the device's next poll), so the
 	// list is almost always empty — included because the table is user-keyed.
@@ -142,17 +141,6 @@ type StremioSettings struct {
 	DiscoverOnly         bool                       `json:"discover_only"`
 	PreferredLanguage    string                     `json:"preferred_language,omitempty"`
 	UpdatedAt            time.Time                  `json:"updated_at"`
-}
-
-type UserSubtitleItem struct {
-	ResourceID   string    `json:"resource_id"`
-	Path         string    `json:"path"`
-	Hash         string    `json:"hash"`
-	OriginalName string    `json:"original_name"`
-	Format       string    `json:"format"`
-	Size         int64     `json:"size"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // AccessTokenItem describes one Webtor-issued access token (Stremio, WebDAV).
@@ -447,24 +435,6 @@ func (e *Export) fillStremio(ctx context.Context, db *pg.DB, uID uuid.UUID) erro
 }
 
 func (e *Export) fillSubtitlesAndTokens(ctx context.Context, db *pg.DB, uID uuid.UUID) error {
-	subs, err := models.ListAllUserSubtitles(ctx, db, uID)
-	if err != nil {
-		return err
-	}
-	e.UserSubtitles = make([]UserSubtitleItem, 0, len(subs))
-	for _, s := range subs {
-		e.UserSubtitles = append(e.UserSubtitles, UserSubtitleItem{
-			ResourceID:   s.ResourceID,
-			Path:         s.Path,
-			Hash:         s.Hash,
-			OriginalName: s.OriginalName,
-			Format:       s.Format,
-			Size:         s.Size,
-			CreatedAt:    s.CreatedAt,
-			UpdatedAt:    s.UpdatedAt,
-		})
-	}
-
 	tokens, err := models.ListUserAccessTokens(ctx, db, uID)
 	if err != nil {
 		return errors.Wrap(err, "failed to load access tokens")

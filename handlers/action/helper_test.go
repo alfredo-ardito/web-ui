@@ -39,7 +39,7 @@ func TestGetSubtitlesSkipsPGSWithoutIndexShift(t *testing.T) {
 		{"codec_type":"subtitle","codec_name":"hdmv_pgs_subtitle","tags":{"language":"eng"}},
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"rus","title":"Russian"}}
 	]`)
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, SubtitleOpts{})
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, SubtitleOpts{})
 	got := subtitleItems(items)
 	if len(got) != 1 {
 		t.Fatalf("want exactly one embedded track, got %+v", got)
@@ -57,7 +57,7 @@ func TestGetSubtitlesHidesDVDSubButKeepsIndex(t *testing.T) {
 		{"codec_type":"subtitle","codec_name":"dvd_subtitle","tags":{"language":"eng"}},
 		{"codec_type":"subtitle","codec_name":"ass","tags":{"language":"eng"}}
 	]`)
-	got := subtitleItems(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, SubtitleOpts{}))
+	got := subtitleItems(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, SubtitleOpts{}))
 	if len(got) != 1 {
 		t.Fatalf("got %+v", got)
 	}
@@ -73,7 +73,7 @@ func TestGetSubtitlesHidesForcedByTitle(t *testing.T) {
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng","title":"English (Forced)"}},
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng","title":"English"}}
 	]`)
-	got := subtitleItems(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, SubtitleOpts{}))
+	got := subtitleItems(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, SubtitleOpts{}))
 	if len(got) != 2 {
 		t.Fatalf("got %+v", got)
 	}
@@ -87,7 +87,7 @@ func TestGetSubtitlesHidesForcedByTitle(t *testing.T) {
 
 func TestGetSubtitlesCarriesOpenSubtitlesSource(t *testing.T) {
 	os := []api.OpenSubtitleTrack{{ID: "7", Source: "imdb", ExportTrack: &ra.ExportTrack{Src: "u", SrcLang: "en", Label: "English", Kind: "subtitles"}}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, &ra.ExportTag{}, os, &models.ExternalData{}, nil, SubtitleOpts{})
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, &ra.ExportTag{}, os, &models.ExternalData{}, SubtitleOpts{})
 	for _, it := range items {
 		if it.ID == "os-7" {
 			if it.Source != "imdb" {
@@ -149,7 +149,7 @@ func TestEmbeddedForcedIsVisibleAndFlagged(t *testing.T) {
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng","title":"English (Forced)"}},
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng","title":"English"}}
 	]`)
-	got := subtitleItems(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, SubtitleOpts{}))
+	got := subtitleItems(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, SubtitleOpts{}))
 	f, ok := got["mp-0"]
 	if !ok || !f.Forced || f.Badge != "forced" {
 		t.Fatalf("forced track must be listed and flagged: %+v", got)
@@ -168,7 +168,7 @@ func TestSidecarForcedAndBadges(t *testing.T) {
 		{Src: "u2", SrcLang: "en", Label: "Movie.srt", Kind: "subtitles"},
 	}}
 	os := []api.OpenSubtitleTrack{osTrack("7", "en")}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, tag, os, &models.ExternalData{}, []models.UserSubtitleTrack{{ID: "us-1", Src: "u3", Label: "mine.srt", SrcLang: "en"}}, SubtitleOpts{})
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, tag, os, &models.ExternalData{}, SubtitleOpts{})
 	badges := map[string]ListItem{}
 	for _, it := range items {
 		badges[it.ID] = it
@@ -176,8 +176,8 @@ func TestSidecarForcedAndBadges(t *testing.T) {
 	if !badges["et-1"].Forced || badges["et-1"].Badge != "forced" {
 		t.Errorf("et-1: %+v", badges["et-1"])
 	}
-	if badges["et-2"].Badge != "sidecar" || badges["os-7"].Badge != "os" || badges["us-1"].Badge != "user" {
-		t.Errorf("badges: et-2=%s os-7=%s us-1=%s", badges["et-2"].Badge, badges["os-7"].Badge, badges["us-1"].Badge)
+	if badges["et-2"].Badge != "sidecar" || badges["os-7"].Badge != "os" {
+		t.Errorf("badges: et-2=%s os-7=%s", badges["et-2"].Badge, badges["os-7"].Badge)
 	}
 }
 
@@ -193,7 +193,7 @@ func TestGetSubtitlesPreloadsUILanguageAndEnglishOnly(t *testing.T) {
 		}
 	}
 	ud := &models.VideoStreamUserData{AcceptLangTags: []language.Tag{language.BrazilianPortuguese}, FallbackLangTag: language.English}
-	items := NewHelper().GetSubtitles(ud, nil, &ra.ExportTag{}, os, &models.ExternalData{}, nil, SubtitleOpts{})
+	items := NewHelper().GetSubtitles(ud, nil, &ra.ExportTag{}, os, &models.ExternalData{}, SubtitleOpts{})
 	got := map[string]bool{}
 	for _, it := range items {
 		if it.Preload {
@@ -219,7 +219,7 @@ func TestGetSubtitlesPreloadIsCapped(t *testing.T) {
 	}
 	ud := &models.VideoStreamUserData{AcceptLangTags: []language.Tag{language.English}, FallbackLangTag: language.English}
 	n := 0
-	for _, it := range NewHelper().GetSubtitles(ud, nil, &ra.ExportTag{}, os, &models.ExternalData{}, nil, SubtitleOpts{}) {
+	for _, it := range NewHelper().GetSubtitles(ud, nil, &ra.ExportTag{}, os, &models.ExternalData{}, SubtitleOpts{}) {
 		if it.Preload {
 			n++
 		}
@@ -232,7 +232,7 @@ func TestGetSubtitlesPreloadIsCapped(t *testing.T) {
 func TestGetSubtitlesPreloadNeverIncludesEmbedded(t *testing.T) {
 	mp := probeWith(`[{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng"}}]`)
 	ud := &models.VideoStreamUserData{AcceptLangTags: []language.Tag{language.English}, FallbackLangTag: language.English}
-	for _, it := range NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, SubtitleOpts{}) {
+	for _, it := range NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, SubtitleOpts{}) {
 		if it.Provider == "MediaProbe" && it.Preload {
 			t.Fatalf("embedded track marked preload: %+v", it)
 		}
@@ -251,7 +251,7 @@ func TestForcedTrackNeverAutoSelectedByLanguage(t *testing.T) {
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"eng","title":"English"}}
 	]`)
 	ud := &models.VideoStreamUserData{AcceptLangTags: []language.Tag{language.English}, FallbackLangTag: language.English}
-	got := subtitleItems(NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, SubtitleOpts{}))
+	got := subtitleItems(NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, SubtitleOpts{}))
 	if it, ok := got["mp-0"]; !ok || it.Default {
 		t.Fatalf("forced track must not be auto-selected: %+v", got)
 	}
@@ -270,7 +270,7 @@ func TestForcedOnlyLanguageMatchFallsThroughToNone(t *testing.T) {
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"rus","title":"Russian"}}
 	]`)
 	ud := &models.VideoStreamUserData{AcceptLangTags: []language.Tag{language.English}, FallbackLangTag: language.English}
-	items := NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, SubtitleOpts{})
+	items := NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, SubtitleOpts{})
 	got := subtitleItems(items)
 	if it, ok := got["mp-0"]; !ok || it.Default {
 		t.Fatalf("forced track must never be the language-match fallback: %+v", got)
@@ -328,7 +328,7 @@ func audioProbe(lang string) *api.MediaProbe {
 // badge, the ~tr URL with the viewer's names, and the source it picked.
 func TestLadderTranslatedIsOfferedWhenNoHumanTrackInPreferredLang(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true, Names: []string{"Hildy"}})
 	got := byID(items)
 	tr, ok := got["tr-pt"]
@@ -355,7 +355,7 @@ func TestLadderTranslatedIsOfferedWhenNoHumanTrackInPreferredLang(t *testing.T) 
 
 func TestLadderHumanTrackBeatsTranslation(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "de", Translate: true, Paid: true})
 	if defaultID(items) != "os-1" {
 		t.Fatalf("default=%s want os-1 (human German)", defaultID(items))
@@ -365,22 +365,18 @@ func TestLadderHumanTrackBeatsTranslation(t *testing.T) {
 	}
 }
 
-func TestLadderOrderUserEmbeddedSidecarOS(t *testing.T) {
+func TestLadderOrderEmbeddedSidecarOS(t *testing.T) {
 	mp := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"eng"}},{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"rus","title":"Russian"}}]`)
 	tag := &ra.ExportTag{Tracks: []ra.ExportTrack{{Src: "sc-ru", SrcLang: "ru", Label: "Movie.rus.srt", Kind: "subtitles"}}}
 	os := []api.OpenSubtitleTrack{{ID: "9", Source: "hash", ExportTrack: &ra.ExportTrack{Src: "os-ru", SrcLang: "ru", Label: "Russian", Kind: "subtitles"}}}
-	user := []models.UserSubtitleTrack{{ID: "us-1", Src: "u", Label: "mine.srt", SrcLang: "ru"}}
 	opts := SubtitleOpts{PreferredLang: "ru", Translate: true, Paid: true}
-	if d := defaultID(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, tag, os, &models.ExternalData{}, user, opts)); d != "us-1" {
-		t.Errorf("user upload must win: %s", d)
-	}
-	if d := defaultID(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, tag, os, &models.ExternalData{}, nil, opts)); d != "mp-0" {
+	if d := defaultID(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, tag, os, &models.ExternalData{}, opts)); d != "mp-0" {
 		t.Errorf("embedded must beat sidecar: %s", d)
 	}
-	if d := defaultID(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, tag, os, &models.ExternalData{}, nil, opts)); d != "et-1" {
+	if d := defaultID(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, tag, os, &models.ExternalData{}, opts)); d != "et-1" {
 		t.Errorf("sidecar must beat OpenSubtitles: %s", d)
 	}
-	if d := defaultID(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, &ra.ExportTag{}, os, &models.ExternalData{}, nil, opts)); d != "os-9" {
+	if d := defaultID(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, &ra.ExportTag{}, os, &models.ExternalData{}, opts)); d != "os-9" {
 		t.Errorf("OpenSubtitles last: %s", d)
 	}
 }
@@ -390,7 +386,7 @@ func TestLadderOSHashBeatsImdb(t *testing.T) {
 		{ID: "1", Source: "imdb", ExportTrack: &ra.ExportTrack{Src: "a", SrcLang: "pt", Label: "pt", Kind: "subtitles"}},
 		{ID: "2", Source: "hash", ExportTrack: &ra.ExportTrack{Src: "b", SrcLang: "pt", Label: "pt", Kind: "subtitles"}},
 	}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), &ra.ExportTag{}, os, &models.ExternalData{}, nil, SubtitleOpts{PreferredLang: "pt"})
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), &ra.ExportTag{}, os, &models.ExternalData{}, SubtitleOpts{PreferredLang: "pt"})
 	if defaultID(items) != "os-2" {
 		t.Fatalf("default=%s want os-2 (hash match)", defaultID(items))
 	}
@@ -398,7 +394,7 @@ func TestLadderOSHashBeatsImdb(t *testing.T) {
 
 func TestLadderAudioMatchesPreferredNoAutoSubtitles(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("por"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("por"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if defaultID(items) != "none" {
 		t.Fatalf("default=%s want none", defaultID(items))
@@ -413,7 +409,7 @@ func TestLadderAudioMatchesPreferredForcedIsDefault(t *testing.T) {
 	mp := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"por"}},
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"por","title":"Portuguese (Forced)"}},
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"por","title":"Portuguese"}}]`)
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, SubtitleOpts{PreferredLang: "pt"})
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, SubtitleOpts{PreferredLang: "pt"})
 	if defaultID(items) != "mp-0" {
 		t.Fatalf("default=%s want mp-0 (forced pt)", defaultID(items))
 	}
@@ -421,7 +417,7 @@ func TestLadderAudioMatchesPreferredForcedIsDefault(t *testing.T) {
 
 func TestLadderForcedNeverFullDefaultNorSource(t *testing.T) {
 	tag := &ra.ExportTag{Tracks: []ra.ExportTrack{{Src: "https://x/forced.vtt", SrcLang: "en", Label: "Movie.forced.srt", Kind: "subtitles"}}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if _, ok := byID(items)["tr-pt"]; ok {
 		t.Fatal("a forced track is not a translation source")
@@ -438,7 +434,7 @@ func TestLadderForcedNeverFullDefaultNorSource(t *testing.T) {
 // turn a forced track on.
 func TestLadderForcedInPreferredLangIsNotTheDefault(t *testing.T) {
 	tag := &ra.ExportTag{Tracks: []ra.ExportTrack{{Src: "https://x/pt.vtt", SrcLang: "pt", Label: "Movie.forced.srt", Kind: "subtitles"}}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if d := defaultID(items); d != "none" {
 		t.Fatalf("default=%s: a forced track must not be the full-subtitle default", d)
@@ -452,7 +448,7 @@ func TestLadderForcedInPreferredLangIsNotTheDefault(t *testing.T) {
 func TestLadderLockedForFree(t *testing.T) {
 	tag, os := humanTracks()
 	ud := &models.VideoStreamUserData{FallbackLangTag: language.English}
-	items := NewHelper().GetSubtitles(ud, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(ud, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	tr := byID(items)["tr-pt"]
 	if !tr.Locked || tr.Src != "" || tr.Default {
@@ -465,7 +461,7 @@ func TestLadderLockedForFree(t *testing.T) {
 
 func TestLadderSavedChoiceWins(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "os-1"}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "os-1"}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if defaultID(items) != "os-1" {
 		t.Fatalf("saved choice must win: %s", defaultID(items))
@@ -480,7 +476,7 @@ func TestLadderSavedChoiceWins(t *testing.T) {
 // off.
 func TestLadderSavedChoiceIsMarkedSaved(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "os-1"}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "os-1"}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	for _, li := range items {
 		if li.ID == "os-1" {
@@ -500,7 +496,7 @@ func TestLadderSavedChoiceIsMarkedSaved(t *testing.T) {
 // override it.
 func TestLadderPickIsNotMarkedSaved(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	for _, li := range items {
 		if li.Saved {
@@ -513,7 +509,7 @@ func TestLadderPickIsNotMarkedSaved(t *testing.T) {
 // preferred language): the same saved id goes through selectListItem.
 func TestLegacySavedChoiceIsMarkedSaved(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "os-1", FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "os-1", FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{})
 	saved := byID(items)["os-1"]
 	if !saved.Default || !saved.Saved {
@@ -531,12 +527,12 @@ func TestLadderSourcePrefersAudioLangThenEnglish(t *testing.T) {
 		{Src: "https://x/sc-en.vtt", SrcLang: "en", Label: "en.srt", Kind: "subtitles"},
 		{Src: "https://x/sc-fr.vtt", SrcLang: "fr", Label: "fr.srt", Kind: "subtitles"},
 	}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("fra"), tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("fra"), tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if tr := byID(items)["tr-pt"]; !strings.HasPrefix(tr.Src, "https://x/sc-fr.vtt~tr:pt/") {
 		t.Fatalf("French audio → French source, got %q", tr.Src)
 	}
-	items = NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("deu"), tag, nil, &models.ExternalData{}, nil,
+	items = NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("deu"), tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if tr := byID(items)["tr-pt"]; !strings.HasPrefix(tr.Src, "https://x/sc-en.vtt~tr:pt/") {
 		t.Fatalf("no source in the audio language → English, got %q", tr.Src)
@@ -544,7 +540,7 @@ func TestLadderSourcePrefersAudioLangThenEnglish(t *testing.T) {
 }
 
 func TestLadderNoTranslationWithoutSource(t *testing.T) {
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), &ra.ExportTag{}, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), &ra.ExportTag{}, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if _, ok := byID(items)["tr-pt"]; ok {
 		t.Fatal("embedded-only files have no translation source in phase 2")
@@ -553,7 +549,7 @@ func TestLadderNoTranslationWithoutSource(t *testing.T) {
 
 func TestLadderDisabledFallsBackToOldSelection(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{AcceptLangTags: []language.Tag{language.German}, FallbackLangTag: language.English}, nil, tag, os, &models.ExternalData{}, nil, SubtitleOpts{})
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{AcceptLangTags: []language.Tag{language.German}, FallbackLangTag: language.English}, nil, tag, os, &models.ExternalData{}, SubtitleOpts{})
 	if defaultID(items) != "os-1" {
 		t.Fatalf("without PreferredLang the Accept-Language match applies: %s", defaultID(items))
 	}
@@ -565,11 +561,10 @@ func TestLadderDisabledFallsBackToOldSelection(t *testing.T) {
 // it was translated from.
 func TestLadderRankAndSourceBadge(t *testing.T) {
 	tag, os := humanTracks()
-	user := []models.UserSubtitleTrack{{ID: "us-1", Src: "https://x/mine.vtt", Label: "mine.srt", SrcLang: "ja"}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, os, &models.ExternalData{}, user,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	got := byID(items)
-	for id, want := range map[string]int{"us-1": 0, "mp-0": 1, "et-1": 2, "os-2": 3, "os-1": 4, "tr-pt": 5} {
+	for id, want := range map[string]int{"mp-0": 1, "et-1": 2, "os-2": 3, "os-1": 4, "tr-pt": 5} {
 		it, ok := got[id]
 		if !ok {
 			t.Fatalf("%s missing from %+v", id, got)
@@ -596,7 +591,7 @@ func TestLadderRankAndSourceBadge(t *testing.T) {
 // Default item to the list.
 func TestLadderExternalDefaultIsKept(t *testing.T) {
 	ext := &models.ExternalData{Tracks: []models.ExternalTrack{{Src: "https://x/e.vtt", SrcLang: "en", Label: "External", Default: true}}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), &ra.ExportTag{}, nil, ext, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), &ra.ExportTag{}, nil, ext,
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	n := 0
 	for _, it := range items {
@@ -617,7 +612,7 @@ func TestLadderNoPreferredMatchKeepsPhaseOneSelection(t *testing.T) {
 	mp := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"jpn"}}]`)
 	os := []api.OpenSubtitleTrack{osTrack("7", "en")}
 	ud := &models.VideoStreamUserData{FallbackLangTag: language.English}
-	items := NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, os, &models.ExternalData{}, nil, SubtitleOpts{PreferredLang: "pt"})
+	items := NewHelper().GetSubtitles(ud, mp, &ra.ExportTag{}, os, &models.ExternalData{}, SubtitleOpts{PreferredLang: "pt"})
 	if d := defaultID(items); d != "os-7" {
 		t.Fatalf("default=%s want os-7: a ladder miss must not take subtitles away", d)
 	}
@@ -628,7 +623,7 @@ func TestLadderNoPreferredMatchKeepsPhaseOneSelection(t *testing.T) {
 // leads to a rejected request is worse than no item.
 func TestLadderUnknownLanguageHasNoAIItem(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "eo", Translate: true, Paid: true})
 	if _, ok := byID(items)["tr-eo"]; ok {
 		t.Fatal("no AI item for a language the service does not support")
@@ -641,7 +636,7 @@ func TestLadderUnknownLanguageHasNoAIItem(t *testing.T) {
 func TestLadderSavedChoiceClearsExternalDefault(t *testing.T) {
 	ext := &models.ExternalData{Tracks: []models.ExternalTrack{{Src: "https://x/e.vtt", SrcLang: "en", Label: "External", Default: true}}}
 	os := []api.OpenSubtitleTrack{osTrack("7", "de")}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "os-7"}, audioProbe("eng"), &ra.ExportTag{}, os, ext, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "os-7"}, audioProbe("eng"), &ra.ExportTag{}, os, ext,
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	n := 0
 	for _, it := range items {
@@ -661,7 +656,7 @@ func TestLadderSavedChoiceClearsExternalDefault(t *testing.T) {
 func TestLadderLockedNeverWinsLanguageFallback(t *testing.T) {
 	tag, os := humanTracks()
 	ud := &models.VideoStreamUserData{AcceptLangTags: []language.Tag{language.Portuguese}, FallbackLangTag: language.English}
-	items := NewHelper().GetSubtitles(ud, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(ud, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	tr, ok := byID(items)["tr-pt"]
 	if !ok || !tr.Locked {
@@ -680,7 +675,7 @@ func TestLadderLockedNeverWinsEnglishFallback(t *testing.T) {
 	tag := &ra.ExportTag{Tracks: []ra.ExportTrack{{Src: "https://x/sc-de.vtt", SrcLang: "de", Label: "German.srt", Kind: "subtitles"}}}
 	mp := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"jpn"}}]`)
 	ud := &models.VideoStreamUserData{FallbackLangTag: language.English}
-	items := NewHelper().GetSubtitles(ud, mp, tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(ud, mp, tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "en", Translate: true, Paid: false})
 	tr, ok := byID(items)["tr-en"]
 	if !ok || !tr.Locked {
@@ -697,7 +692,7 @@ func TestLadderLockedNeverWinsEnglishFallback(t *testing.T) {
 func TestLadderSavedLockedChoiceIgnored(t *testing.T) {
 	tag, os := humanTracks()
 	ud := &models.VideoStreamUserData{SubtitleID: "tr-pt", FallbackLangTag: language.English}
-	items := NewHelper().GetSubtitles(ud, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(ud, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	if d := defaultID(items); d == "tr-pt" {
 		t.Fatal("a saved choice pointing at a locked item must be ignored")
@@ -712,7 +707,7 @@ func TestLadderSavedLockedChoiceIgnored(t *testing.T) {
 func TestLadderSavedAIChoiceHonouredWhenPaid(t *testing.T) {
 	tag, os := humanTracks()
 	ud := &models.VideoStreamUserData{SubtitleID: "tr-pt", FallbackLangTag: language.English}
-	items := NewHelper().GetSubtitles(ud, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(ud, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if d := defaultID(items); d != "tr-pt" {
 		t.Fatalf("default=%s: the saved AI choice must win for a paid viewer", d)
@@ -725,46 +720,10 @@ func TestLadderSavedAIChoiceHonouredWhenPaid(t *testing.T) {
 // whose saved choice is one of their own uploads got a list where nothing
 // is marked, and the player's audio-switch rule (which reads data-saved off
 // the DOM) could not see the choice at all and re-decided over it.
-func TestUserSubtitleViewCarriesDefaultAndSaved(t *testing.T) {
-	h := NewHelper()
-	userSubs := []models.UserSubtitleTrack{
-		{ID: "us-1", Label: "a.srt", Src: "https://x/a.vtt"},
-		{ID: "us-2", Label: "b.srt", Src: "https://x/b.vtt"},
-	}
-	items := h.GetSubtitles(&models.VideoStreamUserData{SubtitleID: "us-2"}, audioProbe("eng"), &ra.ExportTag{}, nil, &models.ExternalData{}, userSubs,
-		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
-	if defaultID(items) != "us-2" {
-		t.Fatalf("fixture: the saved upload must be the default, got %s", defaultID(items))
-	}
-
-	v := h.UserSubtitleView("res", "/movie.mkv", "http://ei", userSubs, items, "pt")
-	if len(v.UserSubtitles) != 2 {
-		t.Fatalf("view must keep every upload: %+v", v.UserSubtitles)
-	}
-	if v.UserSubtitles[0].Default || v.UserSubtitles[0].Saved {
-		t.Fatalf("us-1 is neither the default nor the saved choice: %+v", v.UserSubtitles[0])
-	}
-	if !v.UserSubtitles[1].Default || !v.UserSubtitles[1].Saved {
-		t.Fatalf("us-2 is the viewer's saved default: %+v", v.UserSubtitles[1])
-	}
-}
 
 // TestUserSubtitleViewLadderPickIsNotSaved is the negative half: an upload
 // the ladder picked is Default but not Saved, so the audio rule may still
 // override it.
-func TestUserSubtitleViewLadderPickIsNotSaved(t *testing.T) {
-	h := NewHelper()
-	userSubs := []models.UserSubtitleTrack{{ID: "us-1", Label: "a.pt.srt", SrcLang: "pt", Src: "https://x/a.vtt"}}
-	items := h.GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), &ra.ExportTag{}, nil, &models.ExternalData{}, userSubs,
-		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
-	if defaultID(items) != "us-1" {
-		t.Fatalf("fixture: the ladder must pick the Portuguese upload, got %s", defaultID(items))
-	}
-	v := h.UserSubtitleView("res", "/movie.mkv", "http://ei", userSubs, items, "pt")
-	if !v.UserSubtitles[0].Default || v.UserSubtitles[0].Saved {
-		t.Fatalf("a ladder pick is Default but not Saved: %+v", v.UserSubtitles[0])
-	}
-}
 
 // TestAudioTracksAreNeverMarkedSaved pins that Saved is a subtitle-only
 // field. The audio list shares selectListItem with the subtitle list, so a
@@ -801,7 +760,7 @@ func TestLadderNoTranslatedItemWithoutAUsableURL(t *testing.T) {
 	relative := &ra.ExportTag{Tracks: []ra.ExportTrack{
 		{Src: "/ext/abc/movie.srt~vtt/movie.vtt", SrcLang: "en", Label: "Movie.srt", Kind: "subtitles"},
 	}}
-	paid := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), relative, nil, &models.ExternalData{}, nil,
+	paid := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), relative, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if _, ok := byID(paid)["tr-pt"]; ok {
 		t.Fatalf("a paid viewer must not get an AI item with no URL behind it: %+v", byID(paid)["tr-pt"])
@@ -813,7 +772,7 @@ func TestLadderNoTranslatedItemWithoutAUsableURL(t *testing.T) {
 	absolute := &ra.ExportTag{Tracks: []ra.ExportTrack{
 		{Src: "https://x.test/ext/abc/movie.srt~vtt/movie.vtt", SrcLang: "en", Label: "Movie.srt", Kind: "subtitles"},
 	}}
-	ok2 := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), absolute, nil, &models.ExternalData{}, nil,
+	ok2 := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), absolute, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	tr, found := byID(ok2)["tr-pt"]
 	if !found || tr.Src == "" {
@@ -822,7 +781,7 @@ func TestLadderNoTranslatedItemWithoutAUsableURL(t *testing.T) {
 
 	// A free viewer gets the locked upsell either way: it never carries a
 	// Src, so there is no dead URL to protect them from.
-	free := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), relative, nil, &models.ExternalData{}, nil,
+	free := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), relative, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	if lock, found := byID(free)["tr-pt"]; !found || !lock.Locked || lock.Src != "" {
 		t.Fatalf("free viewer keeps the locked item: %+v", lock)
@@ -852,7 +811,7 @@ func suggestedID(t *testing.T, items []ListItem) string {
 // have nothing to activate on a page the viewer opened with subtitles off.
 func TestLadderSavedOffSuggestsWhatItWouldHavePicked(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "de", Translate: true, Paid: true})
 	if d := defaultID(items); d != "none" {
 		t.Fatalf("default=%s want none: the saved off must stand", d)
@@ -873,7 +832,7 @@ func TestLadderSavedOffSuggestsWhatItWouldHavePicked(t *testing.T) {
 // candidate from offSuggestion, here the embedded English track.
 func TestLadderSavedOffOffersTheAIItem(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none", FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none", FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	tr := byID(items)["tr-pt"]
 	if !tr.Offered || tr.Suggested {
@@ -889,7 +848,7 @@ func TestLadderSavedOffOffersTheAIItem(t *testing.T) {
 // phase-1 fallback decides instead.
 func TestLadderSavedOffNeverSuggestsALockedItem(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none", FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none", FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	s := suggestedID(t, items)
 	if s == "tr-pt" {
@@ -907,7 +866,7 @@ func TestLadderSavedOffNeverSuggestsALockedItem(t *testing.T) {
 // selection would have chosen.
 func TestLegacySavedOffSuggestsThePhaseOnePick(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none", FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none", FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{})
 	if d := defaultID(items); d != "none" {
 		t.Fatalf("default=%s want none", d)
@@ -922,7 +881,7 @@ func TestLegacySavedOffSuggestsThePhaseOnePick(t *testing.T) {
 // consulted only where the caller said nothing.
 func TestLadderSavedOffSuggestsTheEmbedsOwnTrack(t *testing.T) {
 	ext := &models.ExternalData{Tracks: []models.ExternalTrack{{Src: "https://x/e.vtt", SrcLang: "en", Label: "External", Default: true}}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, audioProbe("eng"), &ra.ExportTag{}, nil, ext, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, audioProbe("eng"), &ra.ExportTag{}, nil, ext,
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if d := defaultID(items); d != "none" {
 		t.Fatalf("default=%s want none", d)
@@ -939,13 +898,13 @@ func TestLadderSavedOffSuggestsTheEmbedsOwnTrack(t *testing.T) {
 func TestSuggestedOnlyExistsWhenSubtitlesAreOff(t *testing.T) {
 	tag, os := humanTracks()
 	for _, saved := range []string{"", "os-1"} {
-		items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: saved, FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+		items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: saved, FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 			SubtitleOpts{PreferredLang: "de", Translate: true, Paid: true})
 		if s := suggestedID(t, items); s != "" {
 			t.Fatalf("saved=%q: nothing may be Suggested while subtitles are on, got %s", saved, s)
 		}
 		// ...and the legacy path says the same.
-		items = NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: saved, FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+		items = NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: saved, FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 			SubtitleOpts{})
 		if s := suggestedID(t, items); s != "" {
 			t.Fatalf("saved=%q (legacy): nothing may be Suggested while subtitles are on, got %s", saved, s)
@@ -958,7 +917,7 @@ func TestSuggestedOnlyExistsWhenSubtitlesAreOff(t *testing.T) {
 // which is the common case, and the one where the switch would otherwise
 // have nothing to turn on. It suggests the best track in that language.
 func TestOffByTheLadderAlsoSuggestsATrack(t *testing.T) {
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), &ra.ExportTag{}, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("eng"), &ra.ExportTag{}, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "en", Translate: true, Paid: true})
 	if d := defaultID(items); d != "none" {
 		t.Fatalf("default=%s want none (English audio, English viewer)", d)
@@ -974,7 +933,7 @@ func TestOffByTheLadderAlsoSuggestsATrack(t *testing.T) {
 // be a lie.
 func TestNothingToTurnOnSuggestsNothing(t *testing.T) {
 	tag := &ra.ExportTag{Tracks: []ra.ExportTrack{{Src: "https://x/sc-en.vtt", SrcLang: "en", Label: "en.srt", Kind: "subtitles"}}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, audioProbe("eng"), tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, audioProbe("eng"), tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	locked := byID(items)["tr-pt"]
 	if !locked.Locked {
@@ -987,7 +946,7 @@ func TestNothingToTurnOnSuggestsNothing(t *testing.T) {
 	}
 
 	// ...and with no subtitle at all on the list, nothing is suggested.
-	empty := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"eng"}}]`), &ra.ExportTag{}, nil, &models.ExternalData{}, nil,
+	empty := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"eng"}}]`), &ra.ExportTag{}, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if s := suggestedID(t, empty); s != "" {
 		t.Fatalf("suggested=%s want nothing: there is no subtitle to turn on", s)
@@ -1010,14 +969,14 @@ func TestSavedOffAndLadderOffSuggestTheSameTrack(t *testing.T) {
 	opts := SubtitleOpts{PreferredLang: "en", Translate: true, Paid: true}
 
 	// The ladder's own answer, nothing saved: the forced track plays.
-	on := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, opts)
+	on := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, opts)
 	if d := defaultID(on); d != "mp-1" {
 		t.Fatalf("default=%s want mp-1 (the forced track) -- fixture no longer covers this case", d)
 	}
 
 	// The viewer saved "off" instead. The switch must promise the same
 	// track, not the full one a different order would have picked.
-	off := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, opts)
+	off := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, opts)
 	if s := suggestedID(t, off); s != "mp-1" {
 		t.Fatalf("suggested=%s want mp-1: saved-off and the ladder must agree", s)
 	}
@@ -1040,7 +999,7 @@ func TestOffSuggestsAForcedTrackInThePreferredLanguage(t *testing.T) {
 	}}
 	// Japanese audio, Portuguese viewer, no AI (Translate off) and no
 	// Accept-Language match at all.
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("jpn"), tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{}, audioProbe("jpn"), tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt"})
 
 	forced := byID(items)["et-2"]
@@ -1065,7 +1024,7 @@ func TestOffSuggestsAForcedTrackInThePreferredLanguage(t *testing.T) {
 // satisfied by dropping the item altogether.
 func TestLadderNeverDefaultsTheTranslation(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	// Fixture guard: with no AI item in the list "never Default" would hold
 	// vacuously, and the test would go on passing after the ladder stopped
@@ -1094,7 +1053,7 @@ func TestLadderNeverDefaultsTheTranslation(t *testing.T) {
 // turned the translation on, it offers it instead.
 func TestLadderTranslatedIsOfferedNotDefault(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	tr := byID(items)["tr-pt"]
 	if !tr.Offered || tr.Default {
@@ -1113,7 +1072,7 @@ func TestLadderTranslationOfferSurvivesWithNoOtherTrack(t *testing.T) {
 	// would play beside the offer (offeredDefault) -- "no other track" has
 	// to mean no English one either.
 	audio := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"jpn"}}]`)
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audio, tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audio, tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	if d := defaultID(items); d != "none" {
 		t.Fatalf("default=%s want none", d)
@@ -1133,7 +1092,7 @@ func TestOffSuggestionNeverOffersTheTranslation(t *testing.T) {
 	// is "no subtitles" and it marks nothing), and an English sidecar whose
 	// absolute URL lets the AI item exist and be unlocked.
 	tag := &ra.ExportTag{Tracks: []ra.ExportTrack{{Src: "https://x/sc-en.vtt", SrcLang: "en", Label: "en.srt", Kind: "subtitles"}}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, audioProbe("por"), tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "none"}, audioProbe("por"), tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	// Fixture guard: a test that finds no AI item would pass for the wrong
 	// reason — there would be nothing to refuse.
@@ -1163,7 +1122,7 @@ func TestOfferedAndSuggestedAreDifferentSlots(t *testing.T) {
 		{Src: "https://x/sc-pt.vtt", SrcLang: "pt", Label: "Movie.pt.forced.srt", Kind: "subtitles"},
 	}}
 	audio := probeWith(`[{"codec_type":"audio","codec_name":"aac","tags":{"language":"jpn"}}]`)
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audio, tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audio, tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	got := byID(items)
 
@@ -1198,7 +1157,7 @@ func TestOfferedAndSuggestedAreDifferentSlots(t *testing.T) {
 // CTA), which TestStreamVideoRendersTranslateBadgesAndCTA pins in markup.
 func TestOfferedIsNeverLocked(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	tr := byID(items)["tr-pt"]
 	if !tr.Locked {
@@ -1219,7 +1178,7 @@ func TestOfferedIsNeverLocked(t *testing.T) {
 // markOffered; this test is what would catch a reordering.
 func TestSavedTranslationIsPlayingNotOffered(t *testing.T) {
 	tag := &ra.ExportTag{Tracks: []ra.ExportTrack{{Src: "https://x/sc-en.vtt", SrcLang: "en", Label: "en.srt", Kind: "subtitles"}}}
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "tr-pt"}, audioProbe("jpn"), tag, nil, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{SubtitleID: "tr-pt"}, audioProbe("jpn"), tag, nil, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	tr := byID(items)["tr-pt"]
 	if !tr.Default || !tr.Saved {
@@ -1249,7 +1208,7 @@ func TestGetSubtitlesEmbeddedGetsPlaylistSrcInSession(t *testing.T) {
 		{"codec_type":"subtitle","codec_name":"subrip","tags":{"language":"rus","title":"Full"}}
 	]`)
 	opts := SubtitleOpts{PreferredLang: "pt", HLSSessionBase: "https://edge.example/h/a.mkv~hls/session/0123456789abcdef0123456789abcdef?api-key=K&token=T"}
-	lis := h.GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, opts)
+	lis := h.GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, opts)
 	var emb *ListItem
 	for i := range lis {
 		if lis[i].Provider == "MediaProbe" {
@@ -1263,7 +1222,7 @@ func TestGetSubtitlesEmbeddedGetsPlaylistSrcInSession(t *testing.T) {
 		t.Fatalf("src=%q want %q", emb.Src, want)
 	}
 	// Negative control: no session -> no Src (native MP4 path).
-	lis = h.GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, nil, SubtitleOpts{PreferredLang: "pt"})
+	lis = h.GetSubtitles(&models.VideoStreamUserData{}, mp, &ra.ExportTag{}, nil, &models.ExternalData{}, SubtitleOpts{PreferredLang: "pt"})
 	for _, li := range lis {
 		if li.Provider == "MediaProbe" && li.Src != "" {
 			t.Fatalf("Src without a session: %q", li.Src)
@@ -1349,7 +1308,7 @@ func TestMatchLangIsDeterministicAcrossRegionalTies(t *testing.T) {
 // with no route context.
 func TestGetSubtitlesSurvivesNilExportTagAndExternalData(t *testing.T) {
 	ud := &models.VideoStreamUserData{AcceptLangTags: []language.Tag{language.English}, FallbackLangTag: language.English}
-	items := NewHelper().GetSubtitles(ud, nil, nil, nil, nil, nil, SubtitleOpts{})
+	items := NewHelper().GetSubtitles(ud, nil, nil, nil, nil, SubtitleOpts{})
 	if len(items) != 1 || items[0].ID != "none" {
 		t.Fatalf("want just the None entry, got %v", items)
 	}
@@ -1477,13 +1436,12 @@ func TestPickTranslationSourceOrdersEqualFileSources(t *testing.T) {
 		srcItem("et-1", "ExportTag", "rus", "https://x/sc.vtt", ""),
 		srcItem("os-imdb", "OpenSubtitles", "rus", "https://x/oi.vtt", "imdb"),
 		srcItem("os-hash", "OpenSubtitles", "rus", "https://x/oh.vtt", "hash"),
-		srcItem("us-1", "UserSubtitle", "rus", "https://x/my.vtt", ""),
 	}
-	for i, want := range []string{"us-1", "et-1", "os-hash", "os-imdb"} {
+	for i, want := range []string{"et-1", "os-hash", "os-imdb"} {
 		// Drop the winners one by one: each remaining list must answer the
 		// next rung down.
 		lis := append([]ListItem{}, all...)
-		for _, gone := range []string{"us-1", "et-1", "os-hash", "os-imdb"}[:i] {
+		for _, gone := range []string{"et-1", "os-hash", "os-imdb"}[:i] {
 			for j := range lis {
 				if lis[j].ID == gone {
 					lis = append(lis[:j], lis[j+1:]...)
@@ -1523,29 +1481,6 @@ func TestPickTranslationSourceKeepsTheLanguagePreference(t *testing.T) {
 	noEnglish := []ListItem{lis[0], lis[1], lis[3]}
 	if got := pickTranslationSource(noEnglish, "de"); got == nil || got.ID != "et-ru" {
 		t.Fatalf("any: %+v", got)
-	}
-}
-
-// TestLadderTranslationPrefersTheUploadOverTheLivePlaylist is the same rule
-// through applyLadder, where it is visible to the viewer: the AI chip says
-// "· from MY", not "· from EM", and the URL is built on the upload.
-func TestLadderTranslationPrefersTheUploadOverTheLivePlaylist(t *testing.T) {
-	lis := []ListItem{
-		{ID: "none", Kind: "subtitles"},
-		srcItem("mp-0", "MediaProbe", "rus", "https://edge/h/a.mkv~hls/session/x/s0.m3u8?token=T", ""),
-		srcItem("us-1", "UserSubtitle", "rus", "https://edge/ext/my.srt~vtt?token=T", ""),
-	}
-	out := NewHelper().applyLadder(lis, &models.VideoStreamUserData{}, "ru",
-		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
-	tr, ok := byID(out)["tr-pt"]
-	if !ok {
-		t.Fatal("no translated item")
-	}
-	if tr.SourceBadge != "user" || tr.SourceID != "us-1" {
-		t.Fatalf("source badge=%q id=%q, want the upload", tr.SourceBadge, tr.SourceID)
-	}
-	if want := "https://edge/ext/my.srt~vtt~tr:pt/my.vtt?token=T"; tr.Src != want {
-		t.Fatalf("src=%q want %q", tr.Src, want)
 	}
 }
 
@@ -1605,7 +1540,7 @@ func TestGetSubtitlesCarriesTheMovieHashBool(t *testing.T) {
 		{ID: "2", Source: "imdb",
 			ExportTrack: &ra.ExportTrack{Src: "https://x/os2.vtt", SrcLang: "de", Label: "German", Kind: "subtitles"}},
 	}
-	got := byID(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, nil, os, &models.ExternalData{}, nil, SubtitleOpts{}))
+	got := byID(NewHelper().GetSubtitles(&models.VideoStreamUserData{}, nil, nil, os, &models.ExternalData{}, SubtitleOpts{}))
 	if m := got["os-1"].MovieHashMatch; m == nil || !*m {
 		t.Errorf("os-1 moviehash=%v, want true", m)
 	}
@@ -1626,7 +1561,7 @@ func TestGetSubtitlesCarriesTheMovieHashBool(t *testing.T) {
 // paying viewer is the translation, and the locked item says so.
 func TestUpsellMarksTheLockedTranslationTheLadderWouldOffer(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	tr := byID(items)["tr-pt"]
 	if !tr.Locked {
@@ -1646,7 +1581,7 @@ func TestUpsellMarksTheLockedTranslationTheLadderWouldOffer(t *testing.T) {
 // subtitles here, so nothing is pitched on screen.
 func TestUpsellNotMarkedWhenAudioIsInThePreferredLanguage(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("por"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("por"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false})
 	tr, ok := byID(items)["tr-pt"]
 	if !ok || !tr.Locked {
@@ -1660,7 +1595,7 @@ func TestUpsellNotMarkedWhenAudioIsInThePreferredLanguage(t *testing.T) {
 // TestUpsellIsNeverSetOnAnUnlockedTranslation: a paying viewer gets Offered.
 func TestUpsellIsNeverSetOnAnUnlockedTranslation(t *testing.T) {
 	tag, os := humanTracks()
-	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{}, nil,
+	items := NewHelper().GetSubtitles(&models.VideoStreamUserData{FallbackLangTag: language.English}, audioProbe("eng"), tag, os, &models.ExternalData{},
 		SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true})
 	tr := byID(items)["tr-pt"]
 	if !tr.Offered || tr.Upsell {

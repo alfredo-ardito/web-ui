@@ -151,7 +151,6 @@ func (s *Helper) SubtitleLangGroups(lis []ListItem, preferredLang string) LangRo
 // their meaning is carried by title= and by the legend line, both built
 // from the action.stream.origin.* keys.
 var originCodes = map[string]string{
-	"user":     "MY",
 	"embedded": "EM",
 	"sidecar":  "IN",
 	"os":       "OS",

@@ -8,7 +8,6 @@ import (
 	"math"
 	"net/url"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,7 +23,6 @@ import (
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	thumb "github.com/webtor-io/web-ui/services/thumbnail"
-	us "github.com/webtor-io/web-ui/services/user_subtitle"
 	"github.com/webtor-io/web-ui/services/web"
 
 	log "github.com/sirupsen/logrus"
@@ -43,11 +41,9 @@ type StreamContent struct {
 	// Prefer the played file's basename (without extension) when one
 	// is present, otherwise the torrent name. Computed server-side so
 	// the player JS doesn't have to scrape document.title.
-	Title                string
-	MediaProbe           *api.MediaProbe
-	OpenSubtitles        []api.OpenSubtitleTrack
-	UserSubtitles        []models.UserSubtitleTrack
-	UserSubtitlesEnabled bool
+	Title         string
+	MediaProbe    *api.MediaProbe
+	OpenSubtitles []api.OpenSubtitleTrack
 	// EIURL is the ExportItem "stream" URL — the torrent-http-proxy
 	// origin carrying whatever auth the cluster embeds (subdomain,
 	// path, query). Handed to the upload form as a hidden field so the
@@ -965,29 +961,8 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	}
 	// What plays after this file (next_item.go).
 	sc.Next = s.resolveNextItem(ctx, c.ApiClaims, resourceID, sc.Item)
-	sc.UserSubtitlesEnabled = s.userSubtitles.Enabled()
 	sc.EIURL = se.URL
 	if exportResponse.Source.MediaFormat == ra.Video {
-		if s.userSubtitles.Enabled() && c.User != nil && c.User.HasAuth() {
-			usCtx, usCancel := context.WithTimeout(ctx, 10*time.Second)
-			// DB stores bindings keyed by Source.PathStr (matching the
-			// convention used by watch_history and the upload form).
-			// itemID here is ra.ListItem.ID, which is NOT the same.
-			list, listErr := s.userSubtitles.List(usCtx, c.User.ID, resourceID, exportResponse.Source.PathStr)
-			usCancel()
-			if listErr != nil {
-				log.WithError(listErr).Warn("failed to load user subtitles")
-			} else {
-				// Same mapper as the async reload after an upload or a
-				// delete (handlers/user_subtitle.buildView): a field only
-				// one of the two paths fills is a field the page loses on
-				// reload — SrcLang was exactly that, and without it every
-				// upload landed in the "Unknown" language group after F5.
-				sc.UserSubtitles = us.Tracks(list, func(sub *models.UserSubtitle) string {
-					return s.api.AttachExternalSubtitle(se, s.userSubtitles.PublicURL(sub.Hash, sub.OriginalName))
-				})
-			}
-		}
 		if subtitles, ok := exportResponse.ExportItems["subtitles"]; ok {
 			// debug=no-os (dev-only, see handlers/action): skip the
 			// OpenSubtitles lookup so a file with embedded tracks exercises
@@ -1674,7 +1649,6 @@ type ActionScript struct {
 	api           *api.Api
 	c             *web.Context
 	i18n          *i18n.Service
-	userSubtitles *us.Service
 	thumbnail     *thumb.Service
 	enricher      *enrich.Enricher
 	prefs         *streamprefs.Service
@@ -1911,7 +1885,7 @@ var actionClock = time.Now
 // purge is the start's own purge=true (the job queue runs it past the stored
 // job): not part of the id, only carried to the slow-download modal's
 // resubmit (SlowDownloadData.Purge).
-func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Service, userSubtitles *us.Service, thumbnailSvc *thumb.Service, enricher *enrich.Enricher, prefs *streamprefs.Service, cacheIndex CacheIndexer, c *web.Context, resourceID string, itemID string, action string, settings *models.StreamSettings, vsud *models.VideoStreamUserData, warmup WarmupSettings, grace GraceSettings, forceSlow bool, purge bool, debug string, archiveFormat string, selectedPaths []string) (r job.Runnable, id string) {
+func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Service, thumbnailSvc *thumb.Service, enricher *enrich.Enricher, prefs *streamprefs.Service, cacheIndex CacheIndexer, c *web.Context, resourceID string, itemID string, action string, settings *models.StreamSettings, vsud *models.VideoStreamUserData, warmup WarmupSettings, grace GraceSettings, forceSlow bool, purge bool, debug string, archiveFormat string, selectedPaths []string) (r job.Runnable, id string) {
 	vsudID := vsud.AudioID + "/" + vsud.SubtitleID + "/" + vsud.PreferredLang + "/" + fmt.Sprintf("%+v", vsud.AcceptLangTags) + "/" + vsud.Carry.Key()
 	// A render for one declaration must not be served to another: the
 	// transcoder may give the browser that declared HEVC the source as it
@@ -1942,7 +1916,6 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 	// visitor* — which is what the cache is for — is preserved; dedup across
 	// different visitors, which was never safe, is not.
 	userKey := ""
-	userSubsKey := ""
 	prefKey := ""
 	if c != nil && c.ApiClaims != nil {
 		userKey = c.ApiClaims.SessionID
@@ -1956,22 +1929,6 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 		prefCtx, prefCancel := context.WithTimeout(context.Background(), 3*time.Second)
 		prefKey = prefs.PreferredContentLang(prefCtx, c.User, pickedLang(vsud), acceptLangTags(vsud), c.Lang)
 		prefCancel()
-		if userSubtitles.Enabled() {
-			// Cache-key lookup intentionally scopes to resource, not
-			// (resource, path): ListItem.ID (itemID) and ListItem.PathStr
-			// are different identifiers and we'd need an extra API call
-			// to resolve Source.PathStr here. Hashing by resource is a
-			// slight over-invalidation (a subtitle upload for file A
-			// also invalidates file B's cached render under the same
-			// torrent) but eliminates any id/path mismatch and keeps
-			// this path synchronous.
-			listCtx, listCancel := context.WithTimeout(context.Background(), 5*time.Second)
-			if hashes, err := userSubtitles.ListHashesForResource(listCtx, c.User.ID, resourceID); err == nil {
-				sort.Strings(hashes)
-				userSubsKey = strings.Join(hashes, ",")
-			}
-			listCancel()
-		}
 	}
 	cacheKey := fmt.Sprintf("%s%d", now.Format("2006010215"), now.Minute()/10)
 	forceSlowKey := ""
@@ -1985,7 +1942,7 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 	// NUL join: no path may alias another selection (or the other key parts)
 	// through plain concatenation.
 	selectedPathsKey := strings.Join(selectedPaths, "\x00")
-	id = fmt.Sprintf("%x", sha1.Sum([]byte(resourceID+"/"+itemID+"/"+action+"/"+c.ApiClaims.Role+"/"+settingsID+"/"+vsudID+"/"+cacheKey+"/"+c.Lang+"/"+userKey+"/"+userSubsKey+"/"+prefKey+"/"+forceSlowKey+"/"+debugKey+"/"+archiveFormat+"/"+selectedPathsKey)))
+	id = fmt.Sprintf("%x", sha1.Sum([]byte(resourceID+"/"+itemID+"/"+action+"/"+c.ApiClaims.Role+"/"+settingsID+"/"+vsudID+"/"+cacheKey+"/"+c.Lang+"/"+userKey+"/"+prefKey+"/"+forceSlowKey+"/"+debugKey+"/"+archiveFormat+"/"+selectedPathsKey)))
 	return &ErrorWrapperScript{
 		tb:            tb,
 		c:             c,
@@ -1999,7 +1956,6 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 			tb:            tb,
 			api:           api,
 			i18n:          i18nSvc,
-			userSubtitles: userSubtitles,
 			thumbnail:     thumbnailSvc,
 			enricher:      enricher,
 			prefs:         prefs,

@@ -13,7 +13,7 @@ import (
 // had: a changed id splits the render cache and the dedup of a visitor's
 // repeated starts for nothing.
 const (
-	goldenActionID = "a95e9c41040c89d71060c5bf48691c676bc86080"
+	goldenActionID = "8818dab24447dcea6c640e4869c47b16e70e3b3d"
 )
 
 func pinClock(t *testing.T) {
@@ -23,7 +23,7 @@ func pinClock(t *testing.T) {
 }
 
 func actionID(vsud *models.VideoStreamUserData) string {
-	_, id := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", "stream-video", &models.StreamSettings{}, vsud, WarmupSettings{}, GraceSettings{}, false, false, "", "", nil)
+	_, id := Action(nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "08ada5a7a6183aae1e09d831df6748d566095a10", "item-1", "stream-video", &models.StreamSettings{}, vsud, WarmupSettings{}, GraceSettings{}, false, false, "", "", nil)
 	return id
 }
 

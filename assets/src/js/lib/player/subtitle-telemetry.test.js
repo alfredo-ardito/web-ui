@@ -28,10 +28,6 @@ test('hash-matched OpenSubtitles is level 3, imdb is 4', () => {
     assert.equal(resolveSubtitleLevel([{ provider: 'OpenSubtitles', srclang: 'en', source: 'imdb' }], 'de').level, '4');
 });
 
-test('user subtitles are level 0', () => {
-    assert.equal(resolveSubtitleLevel([{ provider: 'UserSubtitle', srclang: '', source: '' }], 'en').level, '0');
-});
-
 test('translated is level 5 and badge/needed are reported', () => {
     const tracks = [{ provider: 'Translated', srclang: 'pt', source: '', badge: 'ai', isDefault: true }];
     assert.deepEqual(resolveSubtitleLevel(tracks, 'pt', { audioLang: 'en' }), {

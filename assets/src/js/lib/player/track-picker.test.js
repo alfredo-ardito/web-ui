@@ -12,7 +12,6 @@ import {
     expandedLangFor,
     langRowOps,
     readChips,
-    adoptUploadChips,
     applyLangFilter,
     expandedLang,
     syncLangRow,
@@ -123,29 +122,6 @@ test('langRowOps: counts, dot, and the chip a new upload needs', () => {
         { lang: 'pl', count: 1, active: false, selected: false, hidden: false, name: 'Polish', flag: '🇵🇱' },
     ]);
     assert.equal(ops.overflow, 0);
-});
-
-// Deleting the last upload of a language is the one event that can empty a
-// chip out from under the viewer: the row still has the chip the server
-// rendered, and the tracks container no longer has anything in it.
-test('post-delete: the emptied language chip drops to 0 and hides', () => {
-    const before = [C('a', 'en'), C('us-1', 'pl', { langName: 'Polish', langFlag: '🇵🇱' })];
-    const row = [{ lang: 'en' }, { lang: 'pl' }];
-    assert.deepEqual(langRowOps(before, row, 'pl').updates, [
-        { lang: 'en', count: 1, active: false, selected: false, hidden: false },
-        { lang: 'pl', count: 1, active: false, selected: true, hidden: false },
-    ]);
-    const after = [C('a', 'en')];
-    const ops = langRowOps(after, row, 'pl');
-    assert.deepEqual(ops.updates, [
-        { lang: 'en', count: 1, active: false, selected: false, hidden: false },
-        { lang: 'pl', count: 0, active: false, selected: true, hidden: true },
-    ]);
-    // An emptied chip is gone, not collapsed: "+1" would promise a chip
-    // nothing can bring back.
-    assert.equal(ops.overflow, 0);
-    // …and the row must not stay expanded on a language with no tracks.
-    assert.equal(expandedLangFor(after, { preferred: 'de', current: 'pl' }), 'en');
 });
 
 test('langRowOps hides everything past the sixth chip but never the active one', () => {
@@ -467,167 +443,11 @@ test('syncNow falls back to the chip label when there is no language name', () =
     assert.equal(now.querySelector('.now-origin').hidden, true);
 });
 
-test('post-upload: a new language gets a chip cloned from the template, counts follow', () => {
-    const { container, uploads } = buildPicker({
-        preferred: 'de',
-        tracks: [offChip(), { id: 'a', lang: 'en', name: 'English', label: 'English' }],
-        row: [{ lang: 'en', count: 1, selected: true }],
-    });
-    refresh(container);
-    assert.equal(expandedLang(container), 'en');
-
-    // The uploads partial is swapped in with one MY chip in a language the
-    // server never rendered a chip for. refresh adopts them into the row on
-    // its way in.
-    deliverUploads(uploads, [
-        { id: 'us-1', lang: 'pl', name: 'Polish', flag: '🇵🇱', label: 'pl.srt' },
-        { id: 'us-2', lang: 'en', name: 'English', label: 'en.srt' },
-    ]);
-    refresh(container, { current: expandedLang(container) });
-
-    const chips = langsOf(container);
-    assert.deepEqual(chips.map((c) => c.getAttribute('data-lang')), ['en', 'pl']);
-    assert.deepEqual(chips.map(countOf), ['2', '1']);
-    assert.equal(chips[1].querySelector('.lang-name').textContent, 'Polish');
-    assert.equal(chips[1].querySelector('.chip-flag').textContent, '🇵🇱');
-    assert.equal(chips[1].hidden, false);
-    // The viewer was looking at English and stays there.
-    assert.equal(expandedLang(container), 'en');
-    assert.deepEqual(visibleTracks(container), ['a', 'us-2']);
-    // The clone is inserted before the "+N" button, not after it — and into
-    // the chips' own box (.lang-row), not next to the switch.
-    const kids = container.querySelector('.lang-row').children;
-    assert.ok(kids.indexOf(chips[1]) < kids.findIndex((k) => k.getAttribute('id') === 'subtitle-lang-more'));
-});
-
-test('post-delete: the emptied chip drops to 0, hides, and the row falls back', () => {
-    const { container, uploads } = buildPicker({
-        preferred: 'de',
-        tracks: [offChip(), { id: 'a', lang: 'en', name: 'English', label: 'English' }],
-        row: [{ lang: 'en', count: 1 }, { lang: 'pl', count: 1, name: 'Polish', selected: true }],
-    });
-    deliverUploads(uploads, [{ id: 'us-1', lang: 'pl', name: 'Polish', label: 'pl.srt' }]);
-    refresh(container, { current: 'pl' });
-    assert.deepEqual(langsOf(container).map(countOf), ['1', '1']);
-
-    // The delete comes back as an innerHTML swap of #my-subtitles carrying
-    // an EMPTY #my-upload-chips: the chip the adoption moved into the row
-    // has to come back out, or the row keeps a button for a file that no
-    // longer exists.
-    deliverUploads(uploads, []);
-    refresh(container, { current: expandedLang(container) });
-
-    const [en, pl] = langsOf(container);
-    assert.equal(countOf(en), '1');
-    assert.equal(countOf(pl), '0');
-    assert.equal(en.hidden, false);
-    assert.equal(pl.hidden, true, 'a language with no tracks left has no chip');
-    assert.equal(expandedLang(container), 'en');
-    assert.deepEqual(visibleTracks(container), ['a']);
-});
-
 // ---- the uploads adoption -------------------------------------------
 //
 // #my-subtitles is outside the radiogroup (a11y: a radiogroup contains
 // radios and nothing else), so the chips an async reload delivers into it
 // have to be moved. The three cases below are the whole contract.
-
-test('adoptUploadChips: without the marker nothing moves', () => {
-    // An ordinary page: the dialog's own loop rendered the uploads into the
-    // row, #my-subtitles holds only the disclosure and the panel. Clearing
-    // the row's MY chips here would empty it on every refresh.
-    const { container, tracksBox, uploads } = buildPicker({
-        tracks: [offChip(), { id: 'a', lang: 'en', label: 'English' },
-                 { id: 'us-1', lang: 'en', label: 'en.srt', provider: 'UserSubtitle', origin: 'MY' }],
-        row: [{ lang: 'en', count: 2, selected: true }],
-    });
-    assert.deepEqual(adoptUploadChips(container), []);
-    assert.deepEqual(readChips(container).map((c) => c.id), ['none', 'a', 'us-1']);
-    assert.equal(uploads.querySelectorAll('.subtitle[data-id]').length, 0);
-    assert.equal(tracksBox.children.length, 3);
-});
-
-test('adoptUploadChips: an upload lands in the row, replacing the chip of the same id', () => {
-    const { container, tracksBox, uploads } = buildPicker({
-        tracks: [offChip(), { id: 'a', lang: 'en', label: 'English' },
-                 { id: 'us-1', lang: 'en', label: 'en.srt', provider: 'UserSubtitle', origin: 'MY', def: true }],
-        row: [{ lang: 'en', count: 2, selected: true }],
-    });
-    const stale = readChips(container).find((c) => c.id === 'us-1').el;
-
-    // The response re-renders us-1 (no data-default — the async render
-    // deliberately omits it) and adds the freshly uploaded us-2.
-    deliverUploads(uploads, [
-        { id: 'us-1', lang: 'en', label: 'en.srt' },
-        { id: 'us-2', lang: 'en', label: 'new.srt' },
-    ]);
-    const moved = adoptUploadChips(container);
-
-    assert.deepEqual(moved.map((el) => el.getAttribute('data-id')), ['us-1', 'us-2']);
-    // Exactly once each: the stale element is gone, not merged.
-    assert.deepEqual(readChips(container).map((c) => c.id), ['none', 'a', 'us-1', 'us-2']);
-    assert.equal(stale.parent, null, 'the chip the response replaced is detached');
-    assert.equal(readChips(container).find((c) => c.id === 'us-1').el, moved[0]);
-    assert.ok(moved.every((el) => el.parent === tracksBox), 'the chips are in the radiogroup');
-    // The block goes back where the server had it, not to the tail: the
-    // chip after the outgoing MY block is still the chip after it.
-    assert.deepEqual(readChips(container).map((c) => c.id), ['none', 'a', 'us-1', 'us-2']);
-    // The marker is consumed, so a later refresh does not read it again as
-    // "the viewer has no uploads".
-    assert.equal(container.querySelector('#my-upload-chips'), null);
-    assert.deepEqual(adoptUploadChips(container), []);
-    assert.deepEqual(readChips(container).map((c) => c.id), ['none', 'a', 'us-1', 'us-2']);
-});
-
-test('adoptUploadChips: the adopted block keeps the place the server gave it', () => {
-    // An upload is rank 0 and the server renders it ahead of the AI item.
-    // Appending the adopted chips put them after it on every upload and
-    // delete, and the next page load put them back — the row reordering
-    // under the viewer for reasons unrelated to what they did.
-    const { container, uploads } = buildPicker({
-        tracks: [
-            offChip(),
-            { id: 'a', lang: 'en', label: 'English' },
-            { id: 'us-1', lang: 'en', label: 'en.srt', provider: 'UserSubtitle', origin: 'MY' },
-            { id: 'ai', lang: 'pt', label: 'Portuguese', ai: true },
-        ],
-        row: [{ lang: 'en', count: 2, selected: true }, { lang: 'pt', count: 1 }],
-    });
-    deliverUploads(uploads, [
-        { id: 'us-1', lang: 'en', label: 'en.srt' },
-        { id: 'us-2', lang: 'en', label: 'new.srt' },
-    ]);
-    adoptUploadChips(container);
-    assert.deepEqual(readChips(container).map((c) => c.id), ['none', 'a', 'us-1', 'us-2', 'ai']);
-
-    // The viewer's first ever upload has no block to restore, so it goes to
-    // the end; the next render is what puts it in rank order.
-    const fresh = buildPicker({
-        tracks: [offChip(), { id: 'a', lang: 'en', label: 'English' }],
-        row: [{ lang: 'en', count: 1, selected: true }],
-    });
-    deliverUploads(fresh.uploads, [{ id: 'us-9', lang: 'en', label: 'first.srt' }]);
-    adoptUploadChips(fresh.container);
-    assert.deepEqual(readChips(fresh.container).map((c) => c.id), ['none', 'a', 'us-9']);
-});
-
-test('adoptUploadChips: a delete takes the chip out of the row', () => {
-    const { container, uploads } = buildPicker({
-        tracks: [offChip(), { id: 'a', lang: 'en', label: 'English' },
-                 { id: 'us-1', lang: 'en', label: 'en.srt', provider: 'UserSubtitle', origin: 'MY' },
-                 { id: 'us-2', lang: 'en', label: 'new.srt', provider: 'UserSubtitle', origin: 'MY' }],
-        row: [{ lang: 'en', count: 3, selected: true }],
-    });
-    // The viewer deleted us-1: the response carries the rest.
-    deliverUploads(uploads, [{ id: 'us-2', lang: 'en', label: 'new.srt' }]);
-    adoptUploadChips(container);
-    assert.deepEqual(readChips(container).map((c) => c.id), ['none', 'a', 'us-2']);
-
-    // And the last one: an empty marker is an answer, not an absence.
-    deliverUploads(uploads, []);
-    assert.deepEqual(adoptUploadChips(container), []);
-    assert.deepEqual(readChips(container).map((c) => c.id), ['none', 'a']);
-});
 
 test('syncLangRow alone rewrites counts without moving the viewer', () => {
     const { container, tracksBox } = buildPicker({

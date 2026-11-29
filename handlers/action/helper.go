@@ -138,66 +138,6 @@ func NewHelper() *Helper {
 	return &Helper{}
 }
 
-// UserSubtitleView builds the flat data struct the user_subtitles_view
-// partial expects. Called from the stream_video template so that the
-// initial render and the async-reload response (from the /user-subtitle
-// handler) feed the same shape into the same partial.
-//
-// lis is the output of GetSubtitles for the same render: the uploads
-// appear there too (provider UserSubtitle, same ID), and that is the only
-// place the ladder's verdict exists. Copying Default/Saved/Suggested across
-// is what lets the "My Subtitles" rows carry the same
-// data-default/data-saved/data-suggested markers as the other two lists;
-// pass nil when there is no ladder result to copy from (the async reload)
-// and the rows stay unmarked.
-//
-// expandedLang is the language the track row opens on (LangRow.Expanded):
-// the partial renders its chips inside that row, so it has to collapse them
-// by the same rule. It is passed in rather than recomputed here because the
-// template has already built the row — recomputing would need the viewer's
-// preferred language too, and the two results could drift apart.
-func (s *Helper) UserSubtitleView(resourceID, path, eiURL string, subs []models.UserSubtitleTrack, lis []ListItem, expandedLang string) *models.UserSubtitleView {
-	marks := make(map[string]ListItem, len(lis))
-	for _, li := range lis {
-		if li.Provider == "UserSubtitle" {
-			marks[li.ID] = li
-		}
-	}
-	out := make([]models.UserSubtitleTrack, len(subs))
-	copy(out, subs)
-	for i := range out {
-		if li, ok := marks[out[i].ID]; ok {
-			out[i].Default = li.Default
-			out[i].Saved = li.Saved
-			out[i].Suggested = li.Suggested
-		}
-	}
-	// Whether the switch is off is a property of the whole list, not of any
-	// upload: it is off when the "None" item is the default. Read from the
-	// same lis the marks come from, so it is false on the async reload for
-	// the same reason the marks are.
-	off := false
-	for _, li := range lis {
-		if li.ID == "none" && li.Default {
-			off = true
-		}
-	}
-	// RenderChips is deliberately left false: this is the initial render,
-	// where the dialog's own track loop already emits every upload as a
-	// chip inside the radiogroup. The partial here contributes only the
-	// disclosure button and the uploads panel, which live outside it. The
-	// async reload (handlers/user_subtitle.buildView) is the render that
-	// sets it.
-	return &models.UserSubtitleView{
-		ResourceID:    resourceID,
-		Path:          path,
-		EIURL:         eiURL,
-		UserSubtitles: out,
-		ExpandedLang:  expandedLang,
-		SubtitlesOff:  off,
-	}
-}
-
 func (s *Helper) GetDurationSec(mp *api.MediaProbe) string {
 	return mp.Format.Duration
 }
@@ -487,8 +427,6 @@ func badgeFor(provider string, forced bool) string {
 		return "forced"
 	}
 	switch provider {
-	case "UserSubtitle":
-		return "user"
 	case "MediaProbe":
 		return "embedded"
 	case "ExportTag", "External":
@@ -578,8 +516,6 @@ func imdbMatched(li ListItem) bool {
 // the ladder in JS.
 func ladderRank(li ListItem) int {
 	switch li.Provider {
-	case "UserSubtitle":
-		return 0
 	case "MediaProbe":
 		return 1
 	case "ExportTag", "External":
@@ -645,8 +581,6 @@ func isEmbeddedSource(li ListItem) bool {
 // own (see pickTranslationSource).
 func translationSourceRank(li ListItem) int {
 	switch li.Provider {
-	case "UserSubtitle":
-		return 0
 	case "ExportTag", "External":
 		return 1
 	case "OpenSubtitles":
@@ -1138,7 +1072,7 @@ func extTracks(ext *models.ExternalData) []models.ExternalTrack {
 	return ext.Tracks
 }
 
-func (s *Helper) GetSubtitles(ud *models.VideoStreamUserData, mp *api.MediaProbe, tag *ra.ExportTag, opensubs []api.OpenSubtitleTrack, ext *models.ExternalData, userSubs []models.UserSubtitleTrack, opts SubtitleOpts) []ListItem {
+func (s *Helper) GetSubtitles(ud *models.VideoStreamUserData, mp *api.MediaProbe, tag *ra.ExportTag, opensubs []api.OpenSubtitleTrack, ext *models.ExternalData, opts SubtitleOpts) []ListItem {
 	var res []ListItem
 	res = append(res, ListItem{
 		ID:    "none",
@@ -1226,17 +1160,6 @@ func (s *Helper) GetSubtitles(ud *models.VideoStreamUserData, mp *api.MediaProbe
 			Src:      t.Src,
 			Provider: "External",
 			Badge:    badgeFor("External", false),
-		})
-	}
-	for _, t := range userSubs {
-		res = append(res, ListItem{
-			ID:       t.ID,
-			Label:    t.Label,
-			SrcLang:  t.SrcLang,
-			Kind:     "subtitles",
-			Src:      t.Src,
-			Provider: "UserSubtitle",
-			Badge:    badgeFor("UserSubtitle", false),
 		})
 	}
 	lis := s.canonizeSrcLangs(res)

@@ -15,7 +15,6 @@ import { withParam } from './subtitle-progress.js';
 import { wirePreferredLang } from './preferred-lang.js';
 import { rebindAsync } from '../async';
 import {
-    adoptUploadChips,
     refresh,
     refreshMarks,
     applyLangFilter,
@@ -75,7 +74,6 @@ export function trackSubtitleSelect(el) {
     const id = el.getAttribute('data-id');
     if (!id || id === 'none') return;
     window.umami.track('subtitle-select', selectEventData(el));
-    if (el.getAttribute('data-provider') === 'UserSubtitle') window.umami.track('user-subtitle-select');
 }
 
 // setSubtitlesOff performs the switch: decide what to activate, then
@@ -354,9 +352,7 @@ export function subtitleLoadFailed(container, trackEl, hooks) {
     // (the audio-switch re-pick) is nobody's choice -- the next audio switch
     // has to run the ladder again.
     if (pick && pick.write && back && hooks && hooks.onSubtitleSelect) hooks.onSubtitleSelect(back);
-    return chip.getAttribute('data-provider') === 'UserSubtitle'
-        ? 'player.subtitleLoadErrorUpload'
-        : 'player.subtitleLoadError';
+    return 'player.subtitleLoadError';
 }
 
 // watchSubtitleLoads hears every <track> error of the player (capture: the
@@ -403,90 +399,6 @@ export function toggleDialog(id) {
     else dialog.showModal();
 }
 
-// setUploadPanel opens or closes the "My subtitles" panel. The open state
-// is written on #my-subtitles, the wrapper the async swap does NOT replace
-// (the toggle and the panel inside it are), so a delete or an upload can
-// put the panel back the way the viewer had it.
-export function setUploadPanel(modal, open) {
-    const panel = modal.querySelector('#my-uploads-panel');
-    if (!panel) return;
-    panel.hidden = !open;
-    const toggle = modal.querySelector('#my-uploads-toggle');
-    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    const wrap = modal.querySelector('#my-subtitles');
-    if (wrap) wrap.setAttribute('data-upload-open', open ? 'true' : 'false');
-}
-
-// isUpload is what "my uploads" means now that the MY chips live in the
-// radiogroup with everything else (adoptUploadChips moves in the ones an
-// async reload delivers). Containment in #my-subtitles used to be the test
-// and no longer can be: that wrapper holds the disclosure and the panel,
-// and — between the swap and the adoption — a fresh chip for one instant.
-// The provider is the honest question anyway: these are the chips the
-// uploads partial re-renders, and therefore the ones whose markers the
-// client owns.
-export function isUpload(el) {
-    return el.getAttribute('data-provider') === 'UserSubtitle';
-}
-
-export function setUploadMark(el, on) {
-    setChipActive(el, on);
-    if (on) el.setAttribute('data-default', 'true');
-    else el.removeAttribute('data-default');
-}
-
-// syncUploadMarks re-derives the uploads' active marker from what is
-// actually playing. The <track default> in <video> drives playback
-// correctly on reload, but the uploads' chips are re-rendered by the
-// partial and never go through the click path, so they lose the marker;
-// this runs at wiring time and after every async swap.
-//
-// Module scope rather than a closure inside wireTrackHandlers: it is the
-// least-covered piece of this file (the stage checklist carried it as a
-// by-hand item), and a function the tests can call is one they can drive
-// through states a real player takes minutes to reach.
-export function syncUploadMarks(container, subtitlesModal) {
-    const video = container.querySelector('video.player');
-    if (!video) return;
-    const scope = subtitlesModal || container;
-    const mine = Array.from(scope.querySelectorAll('.subtitle')).filter(isUpload);
-    if (!mine.length) return;
-    let activeID = null;
-    for (const t of video.textTracks) {
-        if (t.mode === 'showing' && t.id) { activeID = t.id; break; }
-    }
-    if (!activeID) {
-        // The <track default> attribute answers "what is playing" only
-        // while nothing else claims it. An embedded (MediaProbe) track is
-        // driven by hls.js and has no <track> element at all, so "no
-        // showing textTrack" does not mean "nothing is playing" — and a
-        // stale default left on a side-loaded track would then hand the
-        // marker to an upload as well, leaving two chips with data-default
-        // and two check marks.
-        for (const el of scope.querySelectorAll('.subtitle[data-default="true"]')) {
-            if (!isUpload(el)) return;
-        }
-        const dt = video.querySelector('track[default]');
-        if (dt && dt.id) activeID = dt.id;
-    }
-    if (!activeID) return;
-    const active = mine.find((el) => el.getAttribute('data-id') === activeID) || null;
-    for (const el of mine) setUploadMark(el, el === active);
-    if (!active) return;
-    // Exactly one marker per group, as after a click: markTrack's clearing
-    // loop without the PUT — nothing was chosen here, the DOM is only
-    // catching up with what is already playing.
-    for (const el of scope.querySelectorAll('.subtitle')) {
-        if (el === active || isUpload(el)) continue;
-        setUploadMark(el, false);
-    }
-}
-
-// The 'async' listener the picker installs on `window`, kept at module
-// scope so wireTrackHandlers can replace it and destroyPlayer can take it
-// off. See the comment at the addEventListener call below.
-let asyncSwapListener = null;
-
 // wireTrackHandlers binds the picker modals. It stays module-scope and
 // ref-free: `hooks` is the object the mounted component fills with
 // onSubtitleSelect/onAudioSelect (see the trackHooks effect), so the
@@ -532,7 +444,6 @@ export function swapSubtitlesDialog(container, fresh, hooks = {}) {
         const idx = parseInt(audio.getAttribute('data-mp-id'));
         if (Number.isFinite(idx) && window.hlsPlayer.audioTrack !== idx) window.hlsPlayer.audioTrack = idx;
     }
-    syncUploadMarks(container, live);
     applyFlagSupport(live);
     refresh(live);
     return true;
@@ -597,9 +508,7 @@ export function wireTrackHandlers(container, hooks = {}) {
             });
         }
 
-        // Language row, "+N" and the uploads disclosure. One more delegate
-        // on the same modal, for the same reason as the one above: the
-        // uploads toggle is part of the markup the async swap replaces.
+        // Language row and "+N". One more delegate on the same modal.
         subtitlesModal.addEventListener('click', (e) => {
             // A language chip never changes what is playing — it only
             // filters the track row. The one chip that does change playback
@@ -616,18 +525,6 @@ export function wireTrackHandlers(container, hooks = {}) {
                 toggleLangOverflow(subtitlesModal);
                 return;
             }
-            const upload = e.target.closest('#my-uploads-toggle');
-            if (upload && subtitlesModal.contains(upload)) {
-                const panel = subtitlesModal.querySelector('#my-uploads-panel');
-                if (!panel) return;
-                setUploadPanel(subtitlesModal, panel.hidden);
-                return;
-            }
-            // The panel's own "×". Same state change as pressing the chip
-            // again, through the same function: two controls, one way the
-            // panel can be open or closed.
-            const uploadClose = e.target.closest('#my-uploads-close');
-            if (uploadClose && subtitlesModal.contains(uploadClose)) setUploadPanel(subtitlesModal, false);
         });
     }
 
@@ -646,75 +543,6 @@ export function wireTrackHandlers(container, hooks = {}) {
         }
         if (hooks.onAudioSelect) hooks.onAudioSelect(target);
     });
-
-    syncUploadMarks(container, subtitlesModal);
-    // loadAsyncView dispatches an 'async' CustomEvent after swapping a
-    // target's innerHTML; re-sync when #my-subtitles content is replaced.
-    // Looked up on every event, not captured: swapSubtitlesDialog replaces
-    // the dialog's box, #my-subtitles with it.
-    const mySubs = () => container.querySelector('#my-subtitles');
-    // Taken off again before a new one goes on, and by destroyPlayer.
-    // wireTrackHandlers runs once per async navigation and the listener
-    // closes over that page's #my-subtitles, so one left behind accumulates
-    // and pins a detached node. Identity-guarded, so the old ones were
-    // inert rather than wrong -- which is exactly why nobody noticed.
-    if (asyncSwapListener) {
-        window.removeEventListener('async', asyncSwapListener);
-        asyncSwapListener = null;
-    }
-    if (mySubs()) {
-        asyncSwapListener = (e) => {
-            const mySubsContainer = mySubs();
-            if (!mySubsContainer || !e.detail || e.detail.target !== mySubsContainer) return;
-            // The panel and its toggle are part of the swapped markup; the
-            // wrapper is not, so it is what remembers whether the viewer had
-            // the upload form open. After a delete the viewer is still
-            // looking at the panel: it must come back open, or removing two
-            // files in a row means re-opening it between them.
-            if (mySubsContainer.getAttribute('data-upload-open') === 'true') {
-                setUploadPanel(subtitlesModal || container, true);
-            }
-            // The response renders the MY chips into this wrapper, which
-            // sits outside the radiogroup — move them in before anything
-            // reads the row. Everything below (the autoselect marker, the
-            // chip ids a delete is measured against, refresh's counts and
-            // filter) looks at #subtitle-tracks, and a chip still sitting
-            // in the wrapper is invisible to all of it.
-            adoptUploadChips(subtitlesModal || container);
-            // A freshly uploaded subtitle comes back marked by the server.
-            // Switch to it right away: the viewer uploaded a file to watch
-            // with, and making them hunt for it in the row afterwards reads
-            // as "subtitles don't work".
-            const fresh = (subtitlesModal || container).querySelector('.subtitle[data-autoselect="true"]');
-            if (fresh) activateSubtitle(container, fresh);
-            else {
-                // A delete takes the chip away but not the <track>: that
-                // one lives in <video>, which this swap never touches, so
-                // the deleted file's subtitles stayed on screen with
-                // nothing marked and "Now:" blank. Drop the orphans and,
-                // when the viewer deleted what was playing, land on "Off" —
-                // the honest reading of "I removed that file". persist:
-                // false, because they chose a deletion, not a track.
-                const video = container.querySelector('video.player, audio.player');
-                const chipIDs = [];
-                for (const el of (subtitlesModal || container).querySelectorAll('.subtitle')) {
-                    const cid = el.getAttribute('data-id');
-                    if (cid) chipIDs.push(cid);
-                }
-                const wasShowing = dropDeletedTracks(video, chipIDs);
-                const off = wasShowing && subtitlesModal ? findSubtitleItem(subtitlesModal, 'none') : null;
-                if (off) activateSubtitle(container, off, { persist: false });
-                else syncUploadMarks(container, subtitlesModal);
-            }
-            // The set of chips itself changed, so this is the full pass and
-            // not refreshMarks: an upload can bring a language the server
-            // never rendered a chip for, and a delete can empty the expanded
-            // one. `current` keeps the viewer where they were whenever that
-            // language survived the swap.
-            if (subtitlesModal) refresh(subtitlesModal, { current: expandedLang(subtitlesModal) });
-        };
-        window.addEventListener('async', asyncSwapListener);
-    }
 
     // First pass: hide the tracks of every collapsed language, drop the
     // flags where the platform draws regional indicators as letter pairs,
@@ -871,8 +699,4 @@ export function releaseTrackDialog() {
     // saved choice that still fails again, as a reload would.
     lastPick = null;
     reportedLoadErrors.clear();
-    if (asyncSwapListener) {
-        window.removeEventListener('async', asyncSwapListener);
-        asyncSwapListener = null;
-    }
 }

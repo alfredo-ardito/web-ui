@@ -314,74 +314,6 @@ function chipData(el) {
     };
 }
 
-// UPLOAD_PROVIDER is what a MY chip is, wherever it sits. The chips live in
-// the radiogroup with every other track; the provider is the only thing
-// that marks them as the set the uploads partial owns.
-const UPLOAD_PROVIDER = 'UserSubtitle';
-
-// adoptUploadChips reconciles the MY chips of #subtitle-tracks with the set
-// an async reload of the uploads partial just delivered, and returns the
-// chips it moved in.
-//
-// Why anything moves. #my-subtitles sits AFTER the radiogroup now: the
-// uploads partial emits a disclosure button and a panel holding two kinds
-// of form, and a role="radiogroup" contains radios and nothing else. The
-// chips it also emits ARE radios and belong in the row.
-//
-// What decides. The partial wraps those chips in #my-upload-chips, and that
-// element is rendered on the async reload only. Its presence says "this is
-// the server's complete current list of this viewer's uploads", which is
-// the one thing the DOM cannot otherwise tell:
-//
-//   absent   — an ordinary page: the dialog's own loop rendered the uploads
-//              into the row, nothing was re-sent, and this is a no-op. That
-//              is what keeps a page whose JS never ran correct.
-//   present  — an upload or a delete: every MY chip in the row is replaced
-//              by what came back. An upload's chip is therefore the fresh
-//              element (carrying data-autoselect, and never the stale
-//              data-default the async response deliberately omits), and a
-//              deleted one is gone rather than orphaned in a row nothing
-//              re-renders.
-//
-// The wrapper is removed once emptied, so the next refresh sees "absent"
-// again and does not read an already-consumed answer as "the viewer has no
-// uploads".
-export function adoptUploadChips(container) {
-    if (!container || !container.querySelector) return [];
-    const box = container.querySelector('#subtitle-tracks');
-    const src = container.querySelector('#my-upload-chips');
-    if (!box || !src || !src.querySelectorAll) return [];
-    const incoming = Array.from(src.querySelectorAll('.subtitle[data-id]'));
-    // Put the block back where the server had it, rather than at the tail
-    // of the row: the uploads are rank 0 and the dialog renders them ahead
-    // of the AI item, so appending moved them past it on every upload and
-    // delete, and the next page load moved them back. The row must not
-    // reorder itself for reasons unrelated to what the viewer did.
-    //
-    // The reference is the first element after the outgoing MY block —
-    // taken before anything is removed, and skipping the block's own chips
-    // so a reference is never something about to be detached. With no MY
-    // chips in the row (the viewer's very first upload) there is no
-    // position to restore and the block goes to the end, which the next
-    // render puts right.
-    const kids = Array.from(box.children);
-    const mine = (el) => attr(el, 'data-provider') === UPLOAD_PROVIDER && attr(el, 'data-id');
-    const first = kids.findIndex(mine);
-    let ref = null;
-    for (let i = first + 1; first >= 0 && i < kids.length; i++) {
-        if (!mine(kids[i])) { ref = kids[i]; break; }
-    }
-    for (const el of kids) {
-        if (mine(el) && el.remove) el.remove();
-    }
-    for (const el of incoming) {
-        if (ref && box.insertBefore) box.insertBefore(el, ref);
-        else box.append(el);
-    }
-    if (src.remove) src.remove();
-    return incoming;
-}
-
 // readChips reads the flat subtitle list. The "Off" chip is NOT in it: it
 // lives in the language row (#subtitle-langs) as the switch next to the
 // languages, so the filter never sees it and never hides it; the callers
@@ -698,11 +630,6 @@ export function refreshMarks(container) {
 // set of chips itself changed. Returns the language it settled on.
 export function refresh(container, { current = '' } = {}) {
     if (!container) return '';
-    // Before anything reads the row: an async reload leaves the MY chips in
-    // the wrapper below it, and every pass here (counts, filter, muted
-    // state) is scoped to #subtitle-tracks. Idempotent, so the mount-time
-    // call costs nothing.
-    adoptUploadChips(container);
     const preferred = attr(container, 'data-preferred-lang');
     const lang = expandedLangFor(readChips(container), {
         preferred,

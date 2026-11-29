@@ -57,7 +57,6 @@ func TestStreamVideoRenders(t *testing.T) {
 		"getAudioTracks":     helper.GetAudioTracks,
 		"hasControls":        helper.HasControls,
 		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
 		"subtitleLangGroups": helper.SubtitleLangGroups,
 		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
 		"originCode":         helper.OriginCode,
@@ -91,29 +90,20 @@ func TestStreamVideoRenders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	// user_subtitles_view is only reached when UserSubtitlesEnabled is true
-	// (not the case below), but html/template's escaper walks every branch
-	// of the parse tree up front, so the named template must exist for
-	// *parsing* to succeed regardless of which branch runs.
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
-		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
-	}
 
 	data := &scripts.StreamContent{
-		ExportTag:            &ra.ExportTag{},
-		Resource:             &ra.ResourceResponse{},
-		Item:                 &ra.ListItem{PathStr: "movie.mkv"},
-		Title:                "Movie",
-		MediaProbe:           nil,
-		OpenSubtitles:        nil,
-		UserSubtitles:        nil,
-		UserSubtitlesEnabled: false,
-		EIURL:                "http://ei.example.com",
-		VideoStreamUserData:  &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
-		Settings:             &models.StreamSettings{},
-		ExternalData:         &models.ExternalData{},
-		TranscoderSession:    nil,
-		SubtitleOpts:         models.SubtitleOpts{},
+		ExportTag:           &ra.ExportTag{},
+		Resource:            &ra.ResourceResponse{},
+		Item:                &ra.ListItem{PathStr: "movie.mkv"},
+		Title:               "Movie",
+		MediaProbe:          nil,
+		OpenSubtitles:       nil,
+		EIURL:               "http://ei.example.com",
+		VideoStreamUserData: &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
+		Settings:            &models.StreamSettings{},
+		ExternalData:        &models.ExternalData{},
+		TranscoderSession:   nil,
+		SubtitleOpts:        models.SubtitleOpts{},
 	}
 
 	var buf bytes.Buffer
@@ -334,7 +324,6 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 		"getAudioTracks":     helper.GetAudioTracks,
 		"hasControls":        helper.HasControls,
 		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
 		"subtitleLangGroups": helper.SubtitleLangGroups,
 		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
 		"originCode":         helper.OriginCode,
@@ -365,9 +354,6 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
-		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
-	}
 
 	var mp api.MediaProbe
 	if err := json.Unmarshal([]byte(`{"streams":[
@@ -382,26 +368,24 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 		ExportTag: &ra.ExportTag{Tracks: []ra.ExportTrack{
 			{Src: "https://x/sc-en.vtt", SrcLang: "en", Label: "Movie.srt", Kind: "subtitles"},
 		}},
-		Resource:             &ra.ResourceResponse{},
-		Item:                 &ra.ListItem{PathStr: "movie.mkv"},
-		Title:                "Movie",
-		MediaProbe:           &mp,
-		OpenSubtitles:        nil,
-		UserSubtitles:        nil,
-		UserSubtitlesEnabled: false,
-		EIURL:                "http://ei.example.com",
-		VideoStreamUserData:  &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
-		Settings:             &models.StreamSettings{},
-		ExternalData:         &models.ExternalData{},
-		TranscoderSession:    nil,
-		SubtitleOpts:         models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false},
+		Resource:            &ra.ResourceResponse{},
+		Item:                &ra.ListItem{PathStr: "movie.mkv"},
+		Title:               "Movie",
+		MediaProbe:          &mp,
+		OpenSubtitles:       nil,
+		EIURL:               "http://ei.example.com",
+		VideoStreamUserData: &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
+		Settings:            &models.StreamSettings{},
+		ExternalData:        &models.ExternalData{},
+		TranscoderSession:   nil,
+		SubtitleOpts:        models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: false},
 	}
 
 	// Sanity-check the fixture actually produces the three shapes this test
 	// means to exercise, so a change to the ladder that silently stops
 	// producing them fails here with a clear message instead of a passing
 	// render test that no longer covers anything.
-	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.UserSubtitles, data.SubtitleOpts)
+	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.SubtitleOpts)
 	var forcedOK, translatedOK bool
 	for _, it := range items {
 		if it.Forced && it.Badge == "forced" {
@@ -648,98 +632,6 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 // (user_subtitles_partial_render_test.go). What is under test here is the
 // call, and that the ladder marks the upload it should — asserted directly
 // on the helper's output, since the stub swallows the rendered row.
-func TestStreamVideoRendersMySubtitlesTab(t *testing.T) {
-	helper := action.NewHelper()
-
-	echo := func(lang, key string) string { return key }
-	echoVariadic := func(lang, key string, args ...interface{}) string { return key }
-	echoHTML := func(lang, key string, args ...interface{}) template.HTML { return template.HTML(key) }
-
-	funcs := template.FuncMap{
-		"getSubtitles":       helper.GetSubtitles,
-		"getAudioTracks":     helper.GetAudioTracks,
-		"hasControls":        helper.HasControls,
-		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
-		"subtitleLangGroups": helper.SubtitleLangGroups,
-		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
-		"originCode":         helper.OriginCode,
-		"originCodeForBadge": helper.OriginCodeForBadge,
-		"originKey":          helper.OriginKey,
-		"originHintKey":      helper.OriginHintKey,
-		"propertyTags":       helper.PropertyTags,
-		"audioSuffix":        helper.AudioSuffix,
-		"langDisplay":        stremio.NewHelper().LangDisplay,
-		"langDisplayIn":      stremio.NewHelper().LangDisplayIn,
-
-		"domain":      func() string { return "https://example.com" },
-		"langPath":    func(lang, p string) string { return p },
-		"json":        func(v interface{}) template.JS { return template.JS("{}") },
-		"asset":       func(p string) template.HTML { return template.HTML(p) },
-		"hasAuth":     func(interface{}) bool { return true },
-		"tn":          func(lang, key string, n int, args ...any) string { return key },
-		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
-		"t":           echo,
-		"tp":          echoVariadic,
-		"tpHTML":      echoHTML,
-
-		"embedEnabled": func() bool { return true },
-	}
-
-	tpl, err := template.New("stream_video.html").Funcs(funcs).
-		ParseFiles("../../templates/views/action/stream_video.html")
-	if err != nil {
-		t.Fatalf("failed to parse stream_video.html: %v", err)
-	}
-	// The stub records that the branch was entered, so a template change
-	// that quietly stops rendering the tab cannot leave this test passing
-	// while covering nothing. An element, not an HTML comment: html/template
-	// strips comments from its output, so a comment marker would never show
-	// up however well the branch ran.
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<span data-stub="my-subtitles"></span>{{ end }}`); err != nil {
-		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
-	}
-
-	userSubs := []models.UserSubtitleTrack{
-		{ID: "us-1", Label: "movie.pt.srt", OriginalName: "movie.pt.srt", SrcLang: "pt", Src: "https://x.test/ext/abc/movie.srt~vtt/movie.vtt", Format: "srt", Size: 1024, DeleteURL: "/user-subtitle/delete/1"},
-	}
-	data := &scripts.StreamContent{
-		ExportTag:            &ra.ExportTag{},
-		Resource:             &ra.ResourceResponse{},
-		Item:                 &ra.ListItem{PathStr: "movie.mkv"},
-		Title:                "Movie",
-		MediaProbe:           nil,
-		OpenSubtitles:        nil,
-		UserSubtitles:        userSubs,
-		UserSubtitlesEnabled: true,
-		EIURL:                "http://ei.example.com",
-		VideoStreamUserData:  &models.VideoStreamUserData{ResourceID: "res", ItemID: "item", SubtitleID: "us-1"},
-		Settings:             &models.StreamSettings{},
-		ExternalData:         &models.ExternalData{},
-		TranscoderSession:    nil,
-		SubtitleOpts:         models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true},
-	}
-
-	var buf bytes.Buffer
-	if err := tpl.ExecuteTemplate(&buf, "main", map[string]interface{}{
-		"Data": data,
-		"Lang": "en",
-		"User": struct{}{},
-	}); err != nil {
-		t.Fatalf("failed to render stream_video.html: %v", err)
-	}
-	if !strings.Contains(buf.String(), `data-stub="my-subtitles"`) {
-		t.Fatalf("the my-subtitles branch was not entered, so userSubtitleView never ran:\n%s", buf.String())
-	}
-
-	// The seam the new argument exists for: the viewer's saved choice is
-	// one of their own uploads, and the view model carries that across.
-	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.UserSubtitles, data.SubtitleOpts)
-	v := helper.UserSubtitleView(data.VideoStreamUserData.ResourceID, data.Item.PathStr, data.EIURL, data.UserSubtitles, items, "pt")
-	if len(v.UserSubtitles) != 1 || !v.UserSubtitles[0].Default || !v.UserSubtitles[0].Saved {
-		t.Fatalf("the saved upload must reach the partial marked: %+v", v.UserSubtitles)
-	}
-}
 
 // elementHTML returns the markup of the element whose opening tag starts at
 // `open`, by balancing <div>…</div> from there. Enough for this file: the
@@ -778,125 +670,6 @@ func elementHTML(html, open string) string {
 //     follows the row. A role="radiogroup" contains radios and nothing else;
 //   - each upload is rendered exactly once: the partial emits no chips on
 //     this render (RenderChips is false) precisely because the loop did.
-func TestStreamVideoRendersUploadChipsInsideTheTrackRow(t *testing.T) {
-	helper := action.NewHelper()
-
-	echo := func(lang, key string) string { return key }
-	echoVariadic := func(lang, key string, args ...interface{}) string { return key }
-	echoHTML := func(lang, key string, args ...interface{}) template.HTML { return template.HTML(key) }
-
-	funcs := template.FuncMap{
-		"getSubtitles":       helper.GetSubtitles,
-		"getAudioTracks":     helper.GetAudioTracks,
-		"hasControls":        helper.HasControls,
-		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
-		"subtitleLangGroups": helper.SubtitleLangGroups,
-		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
-		"originCode":         helper.OriginCode,
-		"originCodeForBadge": helper.OriginCodeForBadge,
-		"originKey":          helper.OriginKey,
-		"originHintKey":      helper.OriginHintKey,
-		"propertyTags":       helper.PropertyTags,
-		"audioSuffix":        helper.AudioSuffix,
-		"langDisplay":        stremio.NewHelper().LangDisplay,
-		"langDisplayIn":      stremio.NewHelper().LangDisplayIn,
-
-		"domain":        func() string { return "https://example.com" },
-		"langPath":      func(lang, p string) string { return p },
-		"json":          func(v interface{}) template.JS { return template.JS("{}") },
-		"asset":         func(p string) template.HTML { return template.HTML(p) },
-		"hasAuth":       func(interface{}) bool { return true },
-		"tn":            func(lang, key string, n int, args ...any) string { return key },
-		"bitsForHumans": func(int64) string { return "1 KB" },
-		"withContext":   func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
-		"t":             echo,
-		"tp":            echoVariadic,
-		"tpHTML":        echoHTML,
-
-		"embedEnabled": func() bool { return true },
-	}
-
-	tpl, err := template.New("stream_video.html").Funcs(funcs).ParseFiles(
-		"../../templates/views/action/stream_video.html",
-		"../../templates/partials/action/user_subtitles.html",
-	)
-	if err != nil {
-		t.Fatalf("failed to parse templates: %v", err)
-	}
-
-	userSubs := []models.UserSubtitleTrack{
-		{ID: "us-1", Label: "movie.pt.srt", OriginalName: "movie.pt.srt", SrcLang: "pt", Src: "https://x.test/movie.vtt", Format: "srt", Size: 1024, DeleteURL: "/user-subtitle/delete/1"},
-	}
-	data := &scripts.StreamContent{
-		ExportTag:            &ra.ExportTag{},
-		Resource:             &ra.ResourceResponse{},
-		Item:                 &ra.ListItem{PathStr: "movie.mkv"},
-		Title:                "Movie",
-		MediaProbe:           nil,
-		UserSubtitles:        userSubs,
-		UserSubtitlesEnabled: true,
-		EIURL:                "http://ei.example.com",
-		VideoStreamUserData:  &models.VideoStreamUserData{ResourceID: "res", ItemID: "item", SubtitleID: "us-1"},
-		Settings:             &models.StreamSettings{},
-		ExternalData:         &models.ExternalData{},
-		SubtitleOpts:         models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true},
-	}
-
-	var buf bytes.Buffer
-	if err := tpl.ExecuteTemplate(&buf, "main", map[string]interface{}{
-		"Data": data,
-		"Lang": "en",
-		"User": struct{}{},
-	}); err != nil {
-		t.Fatalf("failed to render stream_video.html: %v", err)
-	}
-	html := buf.String()
-
-	// Rendered once, by the dialog's own loop — not once there and once by
-	// the partial.
-	if n := strings.Count(html, `data-id="us-1"`); n != 1 {
-		t.Errorf("the upload must be rendered exactly once, got %d:\n%s", n, html)
-	}
-	if !strings.Contains(html, `data-provider="UserSubtitle"`) {
-		t.Fatal("the upload's chip was not rendered at all")
-	}
-
-	row := elementHTML(html, `<div id="subtitle-tracks"`)
-	wrap := elementHTML(html, `<div id="my-subtitles"`)
-	if row == "" || wrap == "" {
-		t.Fatalf("the dialog is missing its track row or its uploads wrapper:\n%s", html)
-	}
-	// The radio belongs to the radiogroup.
-	if !strings.Contains(row, `data-id="us-1"`) || !strings.Contains(row, `data-provider="UserSubtitle"`) {
-		t.Errorf("the MY chip is not inside #subtitle-tracks:\n%s", row)
-	}
-	// Everything that is not a radio belongs outside it. This is the wart
-	// the fix removes: the radiogroup used to contain the disclosure and,
-	// once open, an upload form and one delete form per file.
-	for _, unwanted := range []string{`id="my-uploads-toggle"`, `id="my-uploads-panel"`, "<form", `id="my-upload-chips"`} {
-		if strings.Contains(row, unwanted) {
-			t.Errorf("#subtitle-tracks[role=radiogroup] must hold radios only, found %q:\n%s", unwanted, row)
-		}
-	}
-	// ...and they are in the wrapper that follows it, which is still the
-	// single async swap target every form in it posts to.
-	for _, want := range []string{`id="my-uploads-toggle"`, `id="my-uploads-panel"`, `action="/user-subtitle/delete/1"`, `data-async-target="#my-subtitles"`} {
-		if !strings.Contains(wrap, want) {
-			t.Errorf("#my-subtitles is missing %q:\n%s", want, wrap)
-		}
-	}
-	// No second copy of the chips: #my-upload-chips is the async reload's
-	// marker and must not appear on a page render, or the client would read
-	// this render as "the viewer's complete upload list" and reconcile the
-	// row against it.
-	if strings.Contains(html, `id="my-upload-chips"`) {
-		t.Errorf("the initial render must not carry the async chips marker:\n%s", wrap)
-	}
-	if strings.Contains(wrap, `class="subtitle`) {
-		t.Errorf("the partial rendered chips on the initial render too:\n%s", wrap)
-	}
-}
 
 // TestStreamVideoSubtitlesToggleFollowsTheDefault is the other half of the
 // switch's contract: the fixture above renders it off (the ladder lands on
@@ -920,7 +693,6 @@ func TestStreamVideoSubtitlesToggleFollowsTheDefault(t *testing.T) {
 		"getAudioTracks":     helper.GetAudioTracks,
 		"hasControls":        helper.HasControls,
 		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
 		"subtitleLangGroups": helper.SubtitleLangGroups,
 		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
 		"originCode":         helper.OriginCode,
@@ -950,9 +722,6 @@ func TestStreamVideoSubtitlesToggleFollowsTheDefault(t *testing.T) {
 		ParseFiles("../../templates/views/action/stream_video.html")
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
-	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
-		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 
 	// Japanese audio, English viewer, an English track in the file: the
@@ -986,7 +755,7 @@ func TestStreamVideoSubtitlesToggleFollowsTheDefault(t *testing.T) {
 	// Sanity-check the fixture: the point of this test is the "on" state,
 	// and a ladder change that made "None" the default here would leave it
 	// silently asserting the same thing as the test above.
-	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.UserSubtitles, data.SubtitleOpts)
+	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.SubtitleOpts)
 	def := ""
 	for _, it := range items {
 		if it.Default {
@@ -1035,118 +804,6 @@ func TestStreamVideoSubtitlesToggleFollowsTheDefault(t *testing.T) {
 // chip comes from a different template, fed by a different view model. The
 // marker has to survive that hop, which is what this asserts end to end
 // (helper → UserSubtitleView → partial → markup).
-func TestStreamVideoRendersASuggestedUpload(t *testing.T) {
-	helper := action.NewHelper()
-
-	echo := func(lang, key string) string { return key }
-	echoVariadic := func(lang, key string, args ...interface{}) string { return key }
-	echoHTML := func(lang, key string, args ...interface{}) template.HTML { return template.HTML(key) }
-
-	funcs := template.FuncMap{
-		"getSubtitles":       helper.GetSubtitles,
-		"getAudioTracks":     helper.GetAudioTracks,
-		"hasControls":        helper.HasControls,
-		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
-		"subtitleLangGroups": helper.SubtitleLangGroups,
-		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
-		"originCode":         helper.OriginCode,
-		"originCodeForBadge": helper.OriginCodeForBadge,
-		"originKey":          helper.OriginKey,
-		"originHintKey":      helper.OriginHintKey,
-		"propertyTags":       helper.PropertyTags,
-		"audioSuffix":        helper.AudioSuffix,
-		"langDisplay":        stremio.NewHelper().LangDisplay,
-		"langDisplayIn":      stremio.NewHelper().LangDisplayIn,
-
-		"domain":        func() string { return "https://example.com" },
-		"langPath":      func(lang, p string) string { return p },
-		"json":          func(v interface{}) template.JS { return template.JS("{}") },
-		"asset":         func(p string) template.HTML { return template.HTML(p) },
-		"bitsForHumans": func(int64) string { return "1 KB" },
-		// The uploads partial renders its chips only for a signed-in viewer.
-		"hasAuth":     func(interface{}) bool { return true },
-		"tn":          func(lang, key string, n int, args ...any) string { return key },
-		"withContext": func(ctx, data interface{}) interface{} { return map[string]interface{}{"Ctx": ctx, "Data": data} },
-		"t":           echo,
-		"tp":          echoVariadic,
-		"tpHTML":      echoHTML,
-
-		"embedEnabled": func() bool { return true },
-	}
-
-	// The real partial this time, not the stub: its markup is what is under
-	// test.
-	tpl, err := template.New("stream_video.html").Funcs(funcs).
-		ParseFiles("../../templates/views/action/stream_video.html", "../../templates/partials/action/user_subtitles.html")
-	if err != nil {
-		t.Fatalf("failed to parse templates: %v", err)
-	}
-
-	// Japanese audio, English preference, one English upload and one English
-	// sidecar: the ladder prefers the upload (rank 0 beats rank 2), and the
-	// viewer has subtitles off, so that upload is the suggestion.
-	var mp api.MediaProbe
-	if err := json.Unmarshal([]byte(`{"streams":[{"codec_type":"audio","codec_name":"aac","tags":{"language":"jpn"}}]}`), &mp); err != nil {
-		t.Fatalf("failed to build MediaProbe fixture: %v", err)
-	}
-	data := &scripts.StreamContent{
-		ExportTag: &ra.ExportTag{Tracks: []ra.ExportTrack{
-			{Src: "https://x/sc-en.vtt", SrcLang: "en", Label: "Movie.srt", Kind: "subtitles"},
-		}},
-		Resource:             &ra.ResourceResponse{},
-		Item:                 &ra.ListItem{PathStr: "movie.mkv"},
-		Title:                "Movie",
-		MediaProbe:           &mp,
-		UserSubtitles:        []models.UserSubtitleTrack{{ID: "us-1", OriginalName: "mine.en.srt", Format: "srt", Size: 10, Src: "https://x/mine.vtt", DeleteURL: "/d/1", SrcLang: "en"}},
-		UserSubtitlesEnabled: true,
-		EIURL:                "http://ei.example.com",
-		VideoStreamUserData:  &models.VideoStreamUserData{ResourceID: "res", ItemID: "item", SubtitleID: "none"},
-		Settings:             &models.StreamSettings{},
-		ExternalData:         &models.ExternalData{},
-		SubtitleOpts:         models.SubtitleOpts{PreferredLang: "en"},
-	}
-
-	// Fixture guard: the suggestion must actually be the upload, or this
-	// test would pass while covering the sidecar chip the dialog renders
-	// itself.
-	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.UserSubtitles, data.SubtitleOpts)
-	for _, it := range items {
-		if it.Suggested && it.ID != "us-1" {
-			t.Fatalf("the fixture suggests %s, not the upload -- the partial hop is no longer covered", it.ID)
-		}
-	}
-
-	var buf bytes.Buffer
-	if err := tpl.ExecuteTemplate(&buf, "main", map[string]interface{}{
-		"Data": data,
-		"Lang": "en",
-		"User": struct{}{},
-		"CSRF": "csrf",
-	}); err != nil {
-		t.Fatalf("failed to render stream_video.html: %v", err)
-	}
-	html := buf.String()
-
-	at := strings.Index(html, `data-id="us-1"`)
-	if at < 0 {
-		t.Fatalf("the upload's chip was not rendered:\n%s", html)
-	}
-	chip := html[strings.LastIndex(html[:at], "<button"):]
-	chip = chip[:strings.Index(chip, "</button>")]
-	for _, want := range []string{`data-suggested="true"`, `aria-checked="true"`, "track-chip-active", `aria-disabled="true"`} {
-		if !strings.Contains(chip, want) {
-			t.Errorf("the suggested upload is missing %q:\n%s", want, chip)
-		}
-	}
-	// One suggestion in the whole dialog: the sidecar must not carry it too.
-	if n := strings.Count(html, `data-suggested="true"`); n != 1 {
-		t.Errorf("expected exactly one suggested chip in the dialog, got %d", n)
-	}
-	if !strings.Contains(html, `data-subtitles-off="true"`) {
-		t.Error("the switch must render off for a saved 'none'")
-	}
-}
 
 // TestStreamVideoRendersTheTranslationOffer is the 2026-09-16 state: the
 // viewer's language has nothing but an AI translation, and the server will
@@ -1174,7 +831,6 @@ func TestStreamVideoRendersTheTranslationOffer(t *testing.T) {
 		"getAudioTracks":     helper.GetAudioTracks,
 		"hasControls":        helper.HasControls,
 		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
 		"subtitleLangGroups": helper.SubtitleLangGroups,
 		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
 		"originCode":         helper.OriginCode,
@@ -1205,9 +861,6 @@ func TestStreamVideoRendersTheTranslationOffer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
-		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
-	}
 
 	// Japanese audio, Japanese sidecar (the translation source), Portuguese
 	// viewer, paying: the only thing in Portuguese is the AI item.
@@ -1230,7 +883,7 @@ func TestStreamVideoRendersTheTranslationOffer(t *testing.T) {
 		SubtitleOpts:        models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true},
 	}
 
-	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.UserSubtitles, data.SubtitleOpts)
+	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.SubtitleOpts)
 	tr, ok := byIDTest(items)["tr-pt"]
 	if !ok || tr.Locked || !tr.Offered || tr.Default || tr.Suggested {
 		t.Fatalf("fixture must offer an unlocked, unselected AI item, got %+v", tr)
@@ -1364,7 +1017,6 @@ func TestStreamVideoOfferAndRestoreAreTwoChips(t *testing.T) {
 		"getAudioTracks":     helper.GetAudioTracks,
 		"hasControls":        helper.HasControls,
 		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
 		"subtitleLangGroups": helper.SubtitleLangGroups,
 		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
 		"originCode":         helper.OriginCode,
@@ -1395,9 +1047,6 @@ func TestStreamVideoOfferAndRestoreAreTwoChips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
-		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
-	}
 
 	var mp api.MediaProbe
 	if err := json.Unmarshal([]byte(`{"streams":[{"codec_type":"audio","codec_name":"aac","tags":{"language":"jpn"}}]}`), &mp); err != nil {
@@ -1423,7 +1072,7 @@ func TestStreamVideoOfferAndRestoreAreTwoChips(t *testing.T) {
 		SubtitleOpts:        models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true},
 	}
 
-	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.UserSubtitles, data.SubtitleOpts)
+	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.SubtitleOpts)
 	by := byIDTest(items)
 	if tr := by["tr-pt"]; !tr.Offered || tr.Suggested {
 		t.Fatalf("fixture: the AI item must be the offer and nothing else, got %+v", tr)
@@ -1508,7 +1157,6 @@ func TestStreamVideoRendersASavedTranslationAsPlaying(t *testing.T) {
 		"getAudioTracks":     helper.GetAudioTracks,
 		"hasControls":        helper.HasControls,
 		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
 		"subtitleLangGroups": helper.SubtitleLangGroups,
 		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
 		"originCode":         helper.OriginCode,
@@ -1539,9 +1187,6 @@ func TestStreamVideoRendersASavedTranslationAsPlaying(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
-		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
-	}
 
 	var mp api.MediaProbe
 	if err := json.Unmarshal([]byte(`{"streams":[{"codec_type":"audio","codec_name":"aac","tags":{"language":"jpn"}}]}`), &mp); err != nil {
@@ -1562,7 +1207,7 @@ func TestStreamVideoRendersASavedTranslationAsPlaying(t *testing.T) {
 		SubtitleOpts:        models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true},
 	}
 
-	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.UserSubtitles, data.SubtitleOpts)
+	items := helper.GetSubtitles(data.VideoStreamUserData, data.MediaProbe, data.ExportTag, data.OpenSubtitles, data.ExternalData, data.SubtitleOpts)
 	if tr := byIDTest(items)["tr-pt"]; !tr.Default || !tr.Saved || tr.Offered {
 		t.Fatalf("fixture: the saved translation must be playing and not offered, got %+v", tr)
 	}
@@ -1629,7 +1274,6 @@ func TestStreamVideoRendersEnglishBesideTheOffer(t *testing.T) {
 		"getAudioTracks":     helper.GetAudioTracks,
 		"hasControls":        helper.HasControls,
 		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
 		"subtitleLangGroups": helper.SubtitleLangGroups,
 		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
 		"originCode":         helper.OriginCode,
@@ -1659,9 +1303,6 @@ func TestStreamVideoRendersEnglishBesideTheOffer(t *testing.T) {
 		ParseFiles("../../templates/views/action/stream_video.html")
 	if err != nil {
 		t.Fatalf("failed to parse stream_video.html: %v", err)
-	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
-		t.Fatalf("failed to define user_subtitles_view stub: %v", err)
 	}
 
 	var mp api.MediaProbe

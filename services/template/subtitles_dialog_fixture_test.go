@@ -19,16 +19,13 @@ import (
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
-	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/stremio"
 )
 
 // The files the JS harness renders into jsdom. They are committed, because
 // `npm test` must not need a Go toolchain.
 const (
-	dialogFixturePath      = "../../assets/src/js/lib/player/__fixtures__/subtitles-dialog.html"
-	uploadsFixturePath     = "../../assets/src/js/lib/player/__fixtures__/user-subtitles-async.html"
-	uploadsEmptyFixturePat = "../../assets/src/js/lib/player/__fixtures__/user-subtitles-async-empty.html"
+	dialogFixturePath = "../../assets/src/js/lib/player/__fixtures__/subtitles-dialog.html"
 )
 
 // regenCmd is the exact, copy-pasteable command that rewrites the fixtures.
@@ -67,7 +64,7 @@ const regenCmd = `UPDATE_FIXTURES=1 go test ` +
 //     click delegate has to survive a click landing on a <span>;
 //   - eight subtitle languages, so #subtitle-lang-more renders a real "+N";
 //   - a Japanese sidecar, embedded Japanese, OpenSubtitles in six
-//     languages, one MY upload and one AI translation — every origin the
+//     languages, and one AI translation — every origin the
 //     picker draws differently;
 //   - the AI item unlocked and Offered, which is the state a click on it
 //     has to turn into a poll;
@@ -80,16 +77,8 @@ const regenCmd = `UPDATE_FIXTURES=1 go test ` +
 //     way on purpose -- the wiring tests need the off state, and a saved
 //     "off" instead would make every audio switch a manual one.
 func TestSubtitlesDialogFixtureIsCurrent(t *testing.T) {
-	// One upload in the dialog, and the async reload of the uploads partial
-	// that the wiring tests replay: the upload case (the file just added is
-	// Selected, so the response carries data-autoselect) and the delete case
-	// that emptied the list. Hand-writing that response in the JS test was
-	// exactly the drift this machinery exists to stop, applied to the one
-	// shape the whole adoption mechanism turns on.
 	fixtures := map[string]string{
-		dialogFixturePath:      renderSubtitlesDialog(t),
-		uploadsFixturePath:     renderUploadsAsync(t, asyncUploads()),
-		uploadsEmptyFixturePat: renderUploadsAsync(t, nil),
+		dialogFixturePath: renderSubtitlesDialog(t),
 	}
 
 	for path, got := range fixtures {
@@ -163,12 +152,8 @@ func TestSubtitlesDialogFixtureCoversWhatTheWiringTestsNeed(t *testing.T) {
 		`data-subtitles-off="true"`,
 		`id="subtitle-none"`,
 		`id="subtitle-lang-more"`,
-		`id="my-subtitles"`,
-		`id="my-uploads-toggle"`,
-		`id="my-uploads-panel"`,
 		`id="subtitle-hint"`,
 		`id="translate-cta"`,
-		`data-provider="UserSubtitle"`,
 		`data-provider="Translated"`,
 		`data-provider="MediaProbe"`,
 		`data-provider="OpenSubtitles"`,
@@ -226,63 +211,6 @@ func TestSubtitlesDialogFixtureCoversWhatTheWiringTestsNeed(t *testing.T) {
 	}
 }
 
-// asyncUploads is the list an upload's response carries: the file that was
-// already there, plus the one just added — Selected, which renders as
-// data-autoselect and is what tells the client which chip to switch to.
-// The ids match the dialog fixture's own upload, so replaying this response
-// against that dialog exercises the replace-in-place path and not only the
-// add path.
-func asyncUploads() []models.UserSubtitleTrack {
-	return []models.UserSubtitleTrack{
-		{ID: "us-1", Label: "my.en.srt", OriginalName: "my.en.srt", SrcLang: "en",
-			Src: "https://x.test/my.vtt", Format: "srt", Size: 2048, DeleteURL: "/user-subtitle/delete/1"},
-		{ID: "us-2", Label: "fresh.en.srt", OriginalName: "fresh.en.srt", SrcLang: "en",
-			Src: "https://x.test/fresh.vtt", Format: "srt", Size: 4096, DeleteURL: "/user-subtitle/delete/2",
-			Selected: true},
-	}
-}
-
-// renderUploadsAsync renders the uploads partial the way the async reload
-// does: RenderChips true, no ExpandedLang and no SubtitlesOff — there is no
-// ladder result to read on that path. It mirrors
-// handlers/user_subtitle.buildView, which is unexported and in a package
-// this one cannot import; TestBuildViewMarksTheListAuthoritative over there
-// pins the producer's own half of the agreement.
-func renderUploadsAsync(t *testing.T, subs []models.UserSubtitleTrack) string {
-	t.Helper()
-	helper := i18n.NewHelper(i18n.New(localesFS(t)))
-
-	funcs := template.FuncMap{
-		"t":             helper.T,
-		"langPath":      func(lang, p string) string { return p },
-		"hasAuth":       func(interface{}) bool { return true },
-		"tn":            helper.Tn,
-		"bitsForHumans": func(int64) string { return "1 KB" },
-		"langDisplay":   stremio.NewHelper().LangDisplay,
-		"langDisplayIn": stremio.NewHelper().LangDisplayIn,
-	}
-	tpl, err := template.New("user_subtitles.html").Funcs(funcs).
-		ParseFiles("../../templates/partials/action/user_subtitles.html")
-	if err != nil {
-		t.Fatalf("failed to parse the uploads partial: %v", err)
-	}
-
-	var buf bytes.Buffer
-	if err := tpl.ExecuteTemplate(&buf, "user_subtitles_view", map[string]any{
-		"Ctx": map[string]any{"Lang": "en", "User": struct{}{}, "CSRF": "csrf"},
-		"Data": &models.UserSubtitleView{
-			ResourceID:    "res",
-			Path:          "movie.mkv",
-			EIURL:         "http://ei.example.com",
-			UserSubtitles: subs,
-			RenderChips:   true,
-		},
-	}); err != nil {
-		t.Fatalf("failed to render the uploads partial: %v", err)
-	}
-	return buf.String()
-}
-
 func localesFS(t *testing.T) fs.FS {
 	t.Helper()
 	root, err := os.OpenRoot("../../locales")
@@ -321,7 +249,6 @@ func renderSubtitlesDialog(t *testing.T) string {
 		"getAudioTracks":     helper.GetAudioTracks,
 		"hasControls":        helper.HasControls,
 		"getDurationSec":     helper.GetDurationSec,
-		"userSubtitleView":   helper.UserSubtitleView,
 		"subtitleLangGroups": helper.SubtitleLangGroups,
 		"stremioLanguages":   func() []stremio.Language { return stremio.Languages },
 		"originCode":         helper.OriginCode,
@@ -350,7 +277,6 @@ func renderSubtitlesDialog(t *testing.T) string {
 
 	tpl, err := template.New("stream_video.html").Funcs(funcs).ParseFiles(
 		"../../templates/views/action/stream_video.html",
-		"../../templates/partials/action/user_subtitles.html",
 	)
 	if err != nil {
 		t.Fatalf("failed to parse templates: %v", err)
@@ -398,21 +324,16 @@ func renderSubtitlesDialog(t *testing.T) string {
 		ExportTag: &ra.ExportTag{Tracks: []ra.ExportTrack{
 			{Src: "https://x.test/sc-ja.vtt", SrcLang: "ja", Label: "Movie.ja.srt", Kind: "subtitles"},
 		}},
-		Resource:      &ra.ResourceResponse{},
-		Item:          &ra.ListItem{PathStr: "movie.mkv"},
-		Title:         "Movie",
-		MediaProbe:    &mp,
-		OpenSubtitles: os6,
-		UserSubtitles: []models.UserSubtitleTrack{
-			{ID: "us-1", Label: "my.en.srt", OriginalName: "my.en.srt", SrcLang: "en",
-				Src: "https://x.test/my.vtt", Format: "srt", Size: 2048, DeleteURL: "/user-subtitle/delete/1"},
-		},
-		UserSubtitlesEnabled: true,
-		EIURL:                "http://ei.example.com",
-		VideoStreamUserData:  &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
-		Settings:             &models.StreamSettings{},
-		ExternalData:         &models.ExternalData{},
-		SubtitleOpts:         models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true},
+		Resource:            &ra.ResourceResponse{},
+		Item:                &ra.ListItem{PathStr: "movie.mkv"},
+		Title:               "Movie",
+		MediaProbe:          &mp,
+		OpenSubtitles:       os6,
+		EIURL:               "http://ei.example.com",
+		VideoStreamUserData: &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
+		Settings:            &models.StreamSettings{},
+		ExternalData:        &models.ExternalData{},
+		SubtitleOpts:        models.SubtitleOpts{PreferredLang: "pt", Translate: true, Paid: true},
 	}
 
 	var buf bytes.Buffer

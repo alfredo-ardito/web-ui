@@ -6,7 +6,7 @@
      started on one track while the picker's check sat on another, and $off
      could contradict <track default>. It also cost two language.NewMatcher
      builds and ~120 language.Parse calls with a full OpenSubtitles list. */}}
-{{ $subs := getSubtitles .VideoStreamUserData .MediaProbe .ExportTag .OpenSubtitles .ExternalData .UserSubtitles .SubtitleOpts }}
+{{ $subs := getSubtitles .VideoStreamUserData .MediaProbe .ExportTag .OpenSubtitles .ExternalData .SubtitleOpts }}
 <div class="relative">
     <video class="player"
            crossorigin="anonymous"
@@ -104,15 +104,6 @@
          they switch it on. */}}
     {{ $off := false }}{{ range $subs }}{{ if and .Default (eq .ID "none") }}{{ $off = true }}{{ end }}{{ end }}
     <dialog class="modal" id="subtitles" data-resource-id="{{ .VideoStreamUserData.ResourceID }}" data-item-id="{{ .VideoStreamUserData.ItemID }}" data-preferred-lang="{{ .SubtitleOpts.PreferredLang }}" data-subtitles-off="{{ if $off }}true{{ else }}false{{ end }}"{{ if .SubtitlesNotReady }} data-subtitles-not-ready="true"{{ end }}>
-        {{/* Every subtitle item is rendered by the loop below, uploads
-             included: they are UserSubtitle entries of this same
-             GetSubtitles result, and a MY chip is a radio that belongs
-             inside the radiogroup with the rest, grouped by its language.
-             The user_subtitles_view partial below the row contributes only
-             the disclosure button and the uploads panel (and, on the async
-             reload, a fresh set of chips the client moves in) — see
-             .RenderChips there. */}}
-        {{ $withUploads := .UserSubtitlesEnabled }}
         {{ $row := subtitleLangGroups $subs .SubtitleOpts.PreferredLang }}
         <div class="modal-box w-full sm:w-11/12 max-w-5xl">
 
@@ -292,7 +283,7 @@
                              costs no width and needs no translation — where the
                              raw "hash"/"imdb" enum this replaced was English in
                              every locale. */}}
-                        {{ if $oc }}<span class="chip-origin badge badge-xs font-mono font-semibold tracking-wider {{ if eq $oc "MY" }}bg-w-purple/10 border-w-purple/30 text-w-purpleL{{ else if eq $oc "AI" }}bg-w-pink/10 border-w-pink/30 text-w-pinkL{{ else }}bg-base-300/80 border-w-line/50 text-w-sub{{ end }}" title="{{ t $.Lang (originKey .) }}{{ with originHintKey . }} — {{ t $.Lang . }}{{ end }}">{{ $oc }}{{ if originHintKey . }}<span class="text-w-muted font-normal" aria-hidden="true">~</span>{{ end }}</span>{{ end }}
+                        {{ if $oc }}<span class="chip-origin badge badge-xs font-mono font-semibold tracking-wider {{ if eq $oc "AI" }}bg-w-pink/10 border-w-pink/30 text-w-pinkL{{ else }}bg-base-300/80 border-w-line/50 text-w-sub{{ end }}" title="{{ t $.Lang (originKey .) }}{{ with originHintKey . }} — {{ t $.Lang . }}{{ end }}">{{ $oc }}{{ if originHintKey . }}<span class="text-w-muted font-normal" aria-hidden="true">~</span>{{ end }}</span>{{ end }}
                         {{ if .Offered }}<span class="ai-action max-w-[9rem] sm:max-w-[14rem] truncate" title="{{ tp $.Lang "action.stream.translate.action" "Language" $dl.Localized }}">{{ tp $.Lang "action.stream.translate.action" "Language" $dl.Localized }}</span>{{ end }}
                         <span class="{{ if $ai }}ai-label {{ end }}max-w-[9rem] sm:max-w-[14rem] truncate"{{ if and $ai .Offered }} hidden{{ end }} title="{{ .Label }}">{{ .Label }}</span>
                         {{ range propertyTags . }}<span class="badge badge-xs border-w-line/50 text-w-muted uppercase tracking-wider" title="{{ t $.Lang (printf "action.stream.badge.%s" .) }}">{{ . }}</span>{{ end }}
@@ -303,29 +294,6 @@
                     {{ end }}{{ end }}
                 </div>
 
-                {{/* The uploads block is a SIBLING of the radiogroup, not a
-                     child of it (a11y, ruling R8): a role="radiogroup"
-                     contains radios and nothing else, and this block holds a
-                     disclosure button and — when open — a heading, a close
-                     control, an upload form and one delete form per file.
-
-                     #my-subtitles is still the single element the async swap
-                     replaces (data-async-layout, and every form inside posts
-                     with data-async-target="#my-subtitles"), so an upload or
-                     a delete re-renders exactly one container, as before. The
-                     MY chips that come back in that response do not belong
-                     here: adoptUploadChips (track-picker.js) moves them into
-                     #subtitle-tracks and drops the stale chip of the same
-                     data-id. On this render the partial emits no chips at all
-                     (RenderChips is false) — the loop above already did, in
-                     the right place, which is what keeps a no-JS page
-                     correct. */}}
-                {{ if $withUploads }}
-                {{ $usv := userSubtitleView .VideoStreamUserData.ResourceID .Item.PathStr .EIURL .UserSubtitles $subs $row.Expanded }}
-                <div id="my-subtitles" class="flex flex-wrap items-start gap-1.5 sm:contents" data-async-layout='{{`{{ template "user_subtitles_view" (withContext $ .Data) }}`}}'>
-                    {{ template "user_subtitles_view" withContext $ $usv }}
-                </div>
-                {{ end }}
                 </div>
 
                 {{/* Subtitles picked here that did not load, said where the
@@ -365,7 +333,6 @@
                     <span class="font-mono">EM</span> {{ t $.Lang "action.stream.origin.em" }} ·
                     <span class="font-mono">IN</span> {{ t $.Lang "action.stream.origin.in" }} ·
                     <span class="font-mono">OS</span> {{ t $.Lang "action.stream.origin.os" }} ·
-                    <span class="font-mono">MY</span> {{ t $.Lang "action.stream.origin.my" }} ·
                     <span class="font-mono">AI</span> {{ t $.Lang "action.stream.origin.ai" }}
                 </p>
             </div>

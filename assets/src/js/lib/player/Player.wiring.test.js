@@ -118,7 +118,6 @@ const {
     initPlayer,
     destroyPlayer,
     wireTrackHandlers,
-    syncUploadMarks,
     markTrack,
     activateSubtitle,
     findSubtitleItem,
@@ -449,170 +448,7 @@ test('"+N" is a toggle, not a one-way reveal', async () => {
     assert.equal(Array.from(p.modal.querySelectorAll('.lang[data-lang]')).filter((el) => el.hidden).length, hiddenBefore);
 });
 
-// ---- the uploads swap ------------------------------------------------
-
-// asyncSwap is what loadAsyncView leaves behind: #my-subtitles' innerHTML
-// replaced by the partial's response, then an 'async' CustomEvent naming
-// that element.
-//
-// The response is a Go-rendered fixture, not markup written here. Writing it
-// by hand was the one place the drift this whole machinery exists to stop
-// was still possible — and the worst place for it, since the chip
-// attributes it carries (data-lang, data-provider, data-rank,
-// data-autoselect) are exactly what adoptUploadChips, the language row and
-// the filter read. A hand-written copy would have stayed green while the
-// partial stopped emitting one of them.
-//
-//   'upload' — two uploads, the second freshly added (Selected, so it
-//              carries data-autoselect). us-1 is also in the dialog
-//              fixture, so replaying this exercises replace-in-place and
-//              not only the add path.
-//   'empty'  — the list after the last file was deleted. An empty
-//              #my-upload-chips is an answer, not an absence.
-const ASYNC = {
-    upload: readFileSync(path.join(HERE, '__fixtures__/user-subtitles-async.html'), 'utf8'),
-    empty: readFileSync(path.join(HERE, '__fixtures__/user-subtitles-async-empty.html'), 'utf8'),
-};
-
-function asyncSwap(modal, which) {
-    const wrap = modal.querySelector('#my-subtitles');
-    wrap.innerHTML = ASYNC[which];
-    window.dispatchEvent(new dom.window.CustomEvent('async', { detail: { target: wrap } }));
-}
-
-test('an upload lands in the radiogroup, selected, exactly once', async () => {
-    const p = mount();
-    p.wire();
-    assert.ok(p.chip('us-1'), 'the fixture carries one upload already');
-
-    asyncSwap(p.modal, 'upload');
-    await flush();
-
-    const row = p.modal.querySelector('#subtitle-tracks');
-    const fresh = p.chip('us-2');
-    assert.ok(fresh, 'the fresh chip exists');
-    assert.equal(fresh.parentElement, row, 'and it is in the radiogroup, not in #my-subtitles');
-    assert.equal(p.chip('us-1').parentElement, row);
-    // No duplicate of the id the response re-rendered.
-    assert.equal(p.modal.querySelectorAll('.subtitle[data-id="us-1"]').length, 1);
-    // Nothing is left behind in the wrapper, and the marker is consumed.
-    assert.equal(p.modal.querySelectorAll('#my-subtitles .subtitle').length, 0);
-    assert.equal(p.modal.querySelector('#my-upload-chips'), null);
-
-    // Autoselect: the viewer uploaded a file to watch with.
-    assert.ok(active(fresh));
-    assert.equal(fresh.getAttribute('data-default'), 'true');
-    assert.equal(p.modal.querySelectorAll('.subtitle[data-default="true"]').length, 1);
-    assert.equal(p.modal.getAttribute('data-subtitles-off'), 'false');
-    assert.deepEqual(p.puts().map((c) => c.body.id), ['us-2']);
-
-    // The row caught up with the new chip: English now counts three.
-    assert.equal(p.lang('en').querySelector('.lang-count').textContent, '3');
-
-    // And the MY block is where the server puts it — before the AI item,
-    // since an upload is rank 0. Appending instead would move the uploads
-    // past the AI chip on every upload and delete, and the next page load
-    // would move them back: the row reordering for reasons unrelated to
-    // anything the viewer did.
-    const order = Array.from(p.modal.querySelectorAll('#subtitle-tracks .subtitle[data-id]'))
-        .map((el) => el.getAttribute('data-id'));
-    assert.deepEqual(order.slice(-3), ['us-1', 'us-2', 'tr-pt']);
-});
-
-test('deleting the upload that is playing lands on Off, without a PUT', async () => {
-    const p = mount({ tracks: [] });
-    p.wire();
-
-    click(p.chip('us-1'));
-    await flush();
-    assert.equal(p.puts().length, 1);
-    assert.ok(p.video.querySelector('track#us-1'), 'selecting it side-loaded the track');
-
-    // The delete response: the list is empty now.
-    asyncSwap(p.modal, 'empty');
-    await flush();
-
-    assert.equal(p.chip('us-1'), null, 'the chip left the row with the file');
-    assert.equal(p.video.querySelector('track#us-1'), null, 'and so did the orphaned <track>');
-    assert.equal(p.modal.getAttribute('data-subtitles-off'), 'true');
-    assert.equal(p.chip('none').getAttribute('data-default'), 'true');
-    // The viewer chose a deletion, not a track: nothing new is persisted.
-    assert.equal(p.puts().length, 1);
-});
-
-test('deleting an upload that is not playing leaves playback alone', async () => {
-    const p = mount();
-    p.wire();
-    click(p.chip('os-os-en'));
-    await flush();
-
-    asyncSwap(p.modal, 'empty');
-    await flush();
-
-    assert.equal(p.chip('us-1'), null);
-    assert.equal(p.chip('os-os-en').getAttribute('data-default'), 'true');
-    assert.equal(p.modal.getAttribute('data-subtitles-off'), 'false');
-    assert.equal(p.puts().length, 1);
-});
-
-test('the uploads panel survives the swap it is replaced by', async () => {
-    const p = mount();
-    p.wire();
-
-    click(p.modal.querySelector('#my-uploads-toggle'));
-    await flush();
-    assert.equal(p.modal.querySelector('#my-uploads-panel').hidden, false);
-    assert.equal(p.modal.querySelector('#my-subtitles').getAttribute('data-upload-open'), 'true');
-
-    // A delete replaces the toggle and the panel; the wrapper, which is
-    // what remembers, is not replaced.
-    asyncSwap(p.modal, 'upload');
-    await flush();
-    assert.equal(p.modal.querySelector('#my-uploads-panel').hidden, false,
-        'removing two files in a row must not mean re-opening the panel between them');
-
-    // The panel's own "×" closes it exactly as the chip does.
-    click(p.modal.querySelector('#my-uploads-toggle'));
-    await flush();
-    assert.equal(p.modal.querySelector('#my-uploads-panel').hidden, true);
-    assert.equal(p.modal.querySelector('#my-subtitles').getAttribute('data-upload-open'), 'false');
-});
-
 // ---- syncUploadMarks -------------------------------------------------
-
-test('syncUploadMarks marks the upload that is playing, and only then', async () => {
-    const p = mount({ tracks: [['us-1', true]] });
-    syncUploadMarks(p.container, p.modal);
-
-    assert.ok(active(p.chip('us-1')), 'the <track default> says the upload is what plays');
-    assert.equal(p.chip('us-1').getAttribute('data-default'), 'true');
-    assert.equal(p.modal.querySelectorAll('.subtitle[data-default="true"]').length, 1);
-});
-
-test('syncUploadMarks refuses a stale default when an embedded track is playing', async () => {
-    // An embedded track is driven by hls.js and has no <track> element of
-    // its own, so "no showing textTrack" is also what it playing looks
-    // like. Reading the stale `default` attribute as the answer there
-    // handed the marker to the upload as well and left two chips checked.
-    //
-    // Reached the way a viewer reaches it: the page shipped the upload as
-    // the preloaded default, then the viewer picked the embedded Japanese
-    // track, which disables every side-loaded <track> and leaves the
-    // `default` attribute behind.
-    const p = mount({ tracks: [['us-1', true]] });
-    p.wire();
-    click(p.chip('mp-0'));
-    await flush();
-    assert.equal(p.video.querySelector('track#us-1').hasAttribute('default'), true, 'the stale attribute is still there');
-    assert.equal(p.video.textTracks.find((t) => t.id === 'us-1').mode, 'disabled');
-
-    syncUploadMarks(p.container, p.modal);
-
-    assert.equal(p.chip('us-1').getAttribute('data-default'), null, 'the upload must not claim the marker');
-    assert.equal(active(p.chip('us-1')), false);
-    assert.equal(p.modal.querySelectorAll('.subtitle[data-default="true"]').length, 1);
-    assert.equal(p.chip('mp-0').getAttribute('data-default'), 'true');
-});
 
 // ---- persisting the choice ------------------------------------------
 
@@ -978,52 +814,6 @@ test('the undo waits for the write it undoes, and stands down for a newer choice
     w.stop();
 });
 
-// The upload is where this fails most: dropped into the open dialog,
-// auto-selected there, under a toast saying it worked. The sentence is said
-// in the dialog, not to the player toast behind its backdrop. Negative
-// controls: without the modal.open branch it goes to the toast (the first
-// assertion); without the close listener it greets the next opening; without
-// the hiding in activateSubtitle it outlives the next pick.
-test('a failed upload in the open dialog is explained there, until the next pick or the dialog closing', async (t) => {
-    // destroyPlayer is what resets the mount's failures (releaseTrackDialog).
-    t.after(() => destroyPlayer());
-    const p = mount();
-    p.wire();
-    const w = watch(p);
-    const line = p.modal.querySelector('#subtitle-load-error');
-    assert.equal(line.hidden, true, 'rendered empty and hidden');
-    p.modal.setAttribute('open', '');
-    asyncSwap(p.modal, 'upload');
-    await flush();
-    assert.equal(p.chip('us-2').getAttribute('data-default'), 'true', 'the upload was auto-selected');
-
-    failLoad(p.video.querySelector('track#us-2'));
-    await flush();
-    assert.deepEqual(w.said, [], 'not to the backdrop');
-    assert.equal(line.hidden, false);
-    assert.equal(line.textContent, 'player.subtitleLoadErrorUpload');
-    assert.equal(p.chip('us-2').getAttribute('data-default'), null, 'the chip moves back under it');
-    assert.equal(loadErrors(p)[0].data.provider, 'UserSubtitle');
-
-    p.modal.removeAttribute('open');
-    p.modal.dispatchEvent(new dom.window.Event('close'));
-    assert.equal(line.hidden, true, 'it goes with the dialog');
-    assert.deepEqual(w.said, [], 'and no toast follows what was read in the dialog');
-
-    // Once more, then a press on something else: the line is about the
-    // track that failed, and now stale.
-    p.modal.setAttribute('open', '');
-    click(p.chip('us-2'));
-    await flush();
-    failLoad(p.video.querySelector('track#us-2'));
-    await flush();
-    assert.equal(line.hidden, false);
-    click(p.chip('os-os-en'));
-    await flush();
-    assert.equal(line.hidden, true, 'the next pick takes it away');
-    w.stop();
-});
-
 // Negative controls: without the `data-default` test the first failure is
 // said and reported; without the `Translated` test the AI chip is taken off.
 test('only the track on screen is a failure the viewer hears of; a translation recovers its own', async (t) => {
@@ -1044,32 +834,6 @@ test('only the track on screen is a failure the viewer hears of; a translation r
     assert.deepEqual(w.said, []);
     assert.equal(p.chip('tr-pt').getAttribute('data-default'), 'true', 'useSubtitleTranslation owns that track');
     assert.equal(loadErrors(p).length, 0);
-    w.stop();
-});
-
-// Negative control: without the readyState scan the server's default fails
-// before anybody listens and nothing is said.
-test('a saved upload that failed before the player mounted lands on Off, and stays saved', async (t) => {
-    // destroyPlayer is what resets the mount's failures (releaseTrackDialog).
-    t.after(() => destroyPlayer());
-    const p = mount({ tracks: [['us-1', true]] });
-    // The server's render of a saved upload: the chip default and saved.
-    p.chip('none').removeAttribute('data-default');
-    p.chip('us-1').setAttribute('data-default', 'true');
-    p.chip('us-1').setAttribute('data-saved', 'true');
-    p.modal.setAttribute('data-subtitles-off', 'false');
-    p.wire();
-    Object.defineProperty(p.video.querySelector('track#us-1'), 'readyState', { configurable: true, value: 3 });
-
-    const w = watch(p);
-
-    assert.deepEqual(w.said, ['player.subtitleLoadErrorUpload']);
-    assert.equal(p.chip('none').getAttribute('data-default'), 'true');
-    assert.equal(p.modal.getAttribute('data-last-subtitle'), null);
-    // Not this page's pick: a failure that may pass is no reason to undo a
-    // choice made in another session.
-    assert.equal(p.puts().length, 0);
-    assert.deepEqual(savedIds(p), ['us-1']);
     w.stop();
 });
 

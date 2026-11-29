@@ -32,7 +32,7 @@ Two-pass approach:
    - Find the **next episode after the last watched one** (not the first unwatched — user may have watched some episodes elsewhere)
    - Create a synthetic `WatchHistory` entry pointing to that episode
 
-Results are merged, sorted by `updated_at DESC`, limited, and enriched with metadata.
+Results are merged, sorted by `updated_at DESC`, limited to 64 titles (`continueWatchingLimit` in `handlers/index/handler.go`), and enriched with metadata.
 
 ### Metadata Enrichment (`enrichWatchHistory`)
 

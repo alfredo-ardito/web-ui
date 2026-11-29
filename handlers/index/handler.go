@@ -59,6 +59,10 @@ func (s *Handler) index(c *gin.Context) {
 	}, errKey, errArgs)
 }
 
+// continueWatchingLimit is how many titles the Continue Watching ribbon holds.
+// Older ones drop off the end as new ones are watched.
+const continueWatchingLimit = 64
+
 // Render answers with the home page 
 // under the given status, errKey (when set) shown above the form with the
 // numbers in errArgs (nil for a message that quotes none). GET / is its
@@ -75,7 +79,7 @@ func Render(c *gin.Context, tb template.Builder[*web.Context], pg *cs.PG, status
 	user := auth.GetUserFromContext(c)
 	if user.HasAuth() {
 		if db := pg.Get(); db != nil {
-			data.ContinueWatching, _ = models.GetRecentlyWatched(c.Request.Context(), db, user.ID, 10)
+			data.ContinueWatching, _ = models.GetRecentlyWatched(c.Request.Context(), db, user.ID, continueWatchingLimit)
 		}
 	}
 

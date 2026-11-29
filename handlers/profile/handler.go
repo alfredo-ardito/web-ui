@@ -29,7 +29,6 @@ import (
 	"github.com/webtor-io/web-ui/services/stremio"
 	ua "github.com/webtor-io/web-ui/services/url_alias"
 	usettings "github.com/webtor-io/web-ui/services/user_settings"
-	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 
 	"github.com/gin-gonic/gin"
@@ -53,7 +52,6 @@ type Data struct {
 	StremioSettings     *models.StremioSettingsData
 	Is4KAvailable       bool
 	MinBitrateFor4KMbps int64
-	VaultStats          *vault.UserStats
 	UserSettings        *models.UserSettings
 	ErrKey              string
 	DisableAPI          bool
@@ -78,7 +76,6 @@ type Handler struct {
 	at           *at.AccessToken
 	pg           *cs.PG
 	claims       *claims.Claims
-	vault        *vault.Vault
 	userSettings *usettings.Service
 	// restAPI holds the account's private tracker records, which the export
 	// reads through rest-api's internal endpoint.
@@ -99,14 +96,13 @@ type Handler struct {
 	identityEditable bool
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, v *vault.Vault, us *usettings.Service, restAPI *api.Api) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], a *auth.Auth, at *at.AccessToken, ual *ua.UrlAlias, pg *cs.PG, cl *claims.Claims, us *usettings.Service, restAPI *api.Api) {
 	h := &Handler{
 		tb:               tm.MustRegisterViews("profile/*").WithLayout("main"),
 		at:               at,
 		ual:              ual,
 		pg:               pg,
 		claims:           cl,
-		vault:            v,
 		userSettings:     us,
 		restAPI:          restAPI,
 		disableAPI:       c.Bool(common.DisableAPIFlag),
@@ -209,30 +205,15 @@ var deletePrivateRecords = func(ctx context.Context, a *api.Api, uid string) err
 	return err
 }
 
-// forgetVaultPledger takes the account off Vault's pledger list of every
-// private resource it pledged to; nothing to do without Vault.
-var forgetVaultPledger = func(ctx context.Context, v *vault.Vault, userID uuid.UUID) error {
-	if v == nil {
-		return nil
-	}
-	return v.ForgetUser(ctx, userID)
-}
-
 func (s *Handler) delete(c *gin.Context) {
 	u := auth.GetUserFromContext(c)
 	db := s.pg.Get()
 	ctx := c.Request.Context()
-	// The private tracker records and the uid on Vault's pledger lists go
-	// first, while the session and the account are still there to try again
+	// The private tracker records go first, while the session and the account are still there to try again
 	// from: once the row is gone, nothing deletes them. Either failing stops
 	// the deletion. The log names the account by its hash, never by uid.
 	if err := deletePrivateRecords(ctx, s.restAPI, api.GenerateSessionIDFromUser(u)); err != nil {
 		log.WithError(err).WithField("user_hash", auth.LogHash(u.ID)).Warn("account deletion: failed to delete private tracker records")
-		web.RedirectWithError(c, web.NewUserError("error.generic", err))
-		return
-	}
-	if err := forgetVaultPledger(ctx, s.vault, u.ID); err != nil {
-		log.WithError(err).WithField("user_hash", auth.LogHash(u.ID)).Warn("account deletion: failed to take the account off vault pledger lists")
 		web.RedirectWithError(c, web.NewUserError("error.generic", err))
 		return
 	}
@@ -369,16 +350,6 @@ func (s *Handler) get(c *gin.Context) {
 		ss = existingSS.Settings
 	}
 
-	// Get vault statistics if vault service is available
-	var vaultStats *vault.UserStats
-	if s.vault != nil {
-		vaultStats, _, err = s.vault.GetUserStats(c.Request.Context(), u)
-		if err != nil {
-			_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get vault user stats"))
-			return
-		}
-	}
-
 	// Per-user preferences (adult-content visibility, etc). Missing row
 	// falls through to Default() — the toggle renders unchecked.
 	userSettings, err := s.userSettings.Get(c.Request.Context(), u.ID)
@@ -394,7 +365,6 @@ func (s *Handler) get(c *gin.Context) {
 		Devices:            devices,
 		AddonUrls:          addonUrls,
 		StremioSettings:    ss,
-		VaultStats:         vaultStats,
 		UserSettings:       userSettings,
 		ErrKey:             c.Query("err"),
 		DisableAPI:         s.disableAPI,

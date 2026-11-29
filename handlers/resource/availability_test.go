@@ -120,7 +120,7 @@ func TestPieceMap_HolesNeedAvailabilityKnown(t *testing.T) {
 func TestResolveStatus_CarriesTheHoles(t *testing.T) {
 	stats := &TorrentStatsData{Total: 100, Completed: 10, Peers: 12, Fill: []byte{255, 0}, Active: []byte{0},
 		Holes: []byte{2}, AvailabilityKnown: true, Availability: 0.73, WantedMissing: 3, ReaderMissing: 1}
-	st := resolveStatus(nil, nil, stats)
+	st := resolveStatus(stats)
 	if st.State != "caching" || st.Missing != base64.StdEncoding.EncodeToString([]byte{2}) {
 		t.Fatalf("caching: %+v", st)
 	}
@@ -129,7 +129,7 @@ func TestResolveStatus_CarriesTheHoles(t *testing.T) {
 		t.Errorf("view torrent: %+v", tr)
 	}
 	stats.Completed = 100
-	if cached := presented(resolveStatus(nil, nil, stats), true); cached.State != "cached" || cached.Missing != "" {
+	if cached := presented(resolveStatus(stats), true); cached.State != "cached" || cached.Missing != "" {
 		t.Errorf("no bar, no holes: %+v", cached)
 	}
 }
@@ -140,7 +140,7 @@ func TestResolveStatus_CarriesTheHoles(t *testing.T) {
 func TestResolveStatus_AvailabilityNotKnownIsNotRead(t *testing.T) {
 	stats := &TorrentStatsData{Total: 100, Completed: 10, Peers: 12, Fill: []byte{255, 0}, Active: []byte{0},
 		Holes: []byte{2}, Availability: 0.73, WantedMissing: 3, ReaderMissing: 1}
-	st := resolveStatus(nil, nil, stats)
+	st := resolveStatus(stats)
 	if st.Missing != "" {
 		t.Errorf("hatched while not known: %q", st.Missing)
 	}

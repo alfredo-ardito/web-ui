@@ -81,4 +81,3 @@ func TestRenderNilChecklistProducesNothing(t *testing.T) {
 		t.Errorf("expected empty output for a nil checklist, got:\n%s", out)
 	}
 }
-

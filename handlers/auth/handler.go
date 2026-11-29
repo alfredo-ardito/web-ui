@@ -44,17 +44,6 @@ type LoginCard struct {
 // typos in the URL don't silently render an empty card.
 func loginCardFor(from string) *LoginCard {
 	switch from {
-	case "vault":
-		return &LoginCard{
-			NoteKey:  "auth.login.vaultNote",
-			IntroKey: "vault.signInCard.intro",
-			FeatureKeys: []string{
-				"vault.signInCard.feature1",
-				"vault.signInCard.feature2",
-				"vault.signInCard.feature3",
-				"vault.signInCard.feature4",
-			},
-		}
 	case "library":
 		return &LoginCard{
 			NoteKey:  "auth.login.libraryNote",
@@ -75,16 +64,6 @@ func loginCardFor(from string) *LoginCard {
 				"discover.signInCard.feature2",
 				"discover.signInCard.feature3",
 				"discover.signInCard.feature4",
-			},
-		}
-	case "donate":
-		return &LoginCard{
-			NoteKey:  "auth.login.donateNote",
-			IntroKey: "donate.signInCard.intro",
-			FeatureKeys: []string{
-				"donate.signInCard.feature1",
-				"donate.signInCard.feature2",
-				"donate.signInCard.feature3",
 			},
 		}
 	}

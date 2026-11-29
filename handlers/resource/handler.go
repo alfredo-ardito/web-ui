@@ -19,25 +19,20 @@ import (
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/template"
-	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
 type Handler struct {
-	api   *api.Api
-	jobs  *j.Jobs
-	tb    template.Builder[*web.Context]
-	pg    *cs.PG
-	vault *vault.Vault
-	// statusVault is vault for the status stream, nil without one (a nil
-	// *vault.Vault in the interface would not be nil).
-	statusVault    statusVault
+	api            *api.Api
+	jobs           *j.Jobs
+	tb             template.Builder[*web.Context]
+	pg             *cs.PG
 	enricher       *enrich.Enricher
 	useDirectLinks bool
 	secret         string
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, v *vault.Vault, en *enrich.Enricher) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Context], api *api.Api, jobs *j.Jobs, pg *cs.PG, en *enrich.Enricher) {
 	secret := c.String(common.SessionSecretFlag)
 	helper := NewHelper(secret)
 	h := &Handler{
@@ -45,13 +40,9 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 		jobs:           jobs,
 		tb:             tm.MustRegisterViews("resource/*").WithHelper(helper).WithLayout("main"),
 		pg:             pg,
-		vault:          v,
 		enricher:       en,
 		useDirectLinks: c.BoolT(common.UseDirectLinks),
 		secret:         secret,
-	}
-	if v != nil {
-		h.statusVault = v
 	}
 	r.POST("/", h.post)
 	r.GET("/share", h.share)

@@ -93,18 +93,13 @@ func (s *Handler) getList(ctx context.Context, args *GetArgs) (l *ra.ListRespons
 }
 
 type GetData struct {
-	Args                  *GetArgs
-	Resource              *ExtendedResource
-	List                  *ra.ListResponse
-	Item                  *ra.ListItem
-	VaultPledgeAddForm    *VaultPledgeAddForm
-	VaultButton           *VaultButton
-	VaultPledgeRemoveForm *VaultPledgeRemoveForm
-	Vault                 bool
-	TorrentStatus         *TorrentStatus
+	Args          *GetArgs
+	Resource      *ExtendedResource
+	List          *ra.ListResponse
+	Item          *ra.ListItem
+	TorrentStatus *TorrentStatus
 	// StatusView is the transfer status as the page first renders it
-	// (services/statusview): the Vault database's word only, the viewer's
-	// own link not drawn — the status stream (?session=1) sends the same
+	// (services/statusview): the viewer's own link not drawn — the status stream (?session=1) sends the same
 	// shape a second later. Render with {{ .StatusView | json }} to seed the
 	// client, or read its fields directly.
 	StatusView   *statusview.View
@@ -363,44 +358,9 @@ func (s *Handler) get(c *gin.Context) {
 
 	s.addTitleText(ctx, d, args.User, i18n.GetLang(c))
 
-	// Set vault availability
-	d.Vault = s.vault != nil
-
-	// Prepare initial torrent status (vault DB only, no SSE)
+	// Prepare initial torrent status (idle, no SSE)
 	d.TorrentStatus = s.prepareInitialStatus(ctx, args.ID)
 	d.StatusView = s.initialView(c, d.TorrentStatus)
-
-	// Prepare vault button state. The vault button is a non-critical UI
-	// element (and is also re-fetched async), so if its state can't be
-	// resolved — e.g. a transient vault failure or a canceled request — log
-	// and render the page without it rather than 500'ing the whole page.
-	if s.vault != nil && args.User.HasAuth() {
-		vaultButton, err := s.prepareVaultButton(ctx, args)
-		if err != nil {
-			_ = c.Error(errors.Wrap(err, "failed to prepare vault button"))
-		} else {
-			d.VaultButton = vaultButton
-			if c.Query("pledge-form") == "true" || c.Query("from") == "/vault/add" {
-				vaultPledgeAddForm, err := s.prepareVaultPledgeAddForm(c, args, d.Resource.Private)
-				if err != nil {
-					_ = c.Error(errors.Wrap(err, "failed to prepare vault form"))
-					getTpl.HTML(http.StatusInternalServerError, web.NewContext(c).WithData(d).WithErr(err))
-					return
-				}
-
-				d.VaultPledgeAddForm = vaultPledgeAddForm
-			}
-			if c.Query("pledge-remove-form") == "true" || c.Query("from") == "/vault/remove" {
-				vaultPledgeRemoveForm, err := s.prepareVaultPledgeRemoveForm(c, args)
-				if err != nil {
-					_ = c.Error(errors.Wrap(err, "failed to prepare vault pledge remove form"))
-					getTpl.HTML(http.StatusInternalServerError, web.NewContext(c).WithData(d).WithErr(err))
-					return
-				}
-				d.VaultPledgeRemoveForm = vaultPledgeRemoveForm
-			}
-		}
-	}
 
 	// Prepare rate modal if requested (via rate button or after marking watched).
 	if args.User.HasAuth() && (d.Movie != nil || d.Series != nil) {
@@ -437,22 +397,7 @@ func (s *Handler) privateRefusal(ctx context.Context, c *gin.Context, args *GetA
 		return
 	}
 	r.Target = "main"
-	r.VaultKept = args.User.HasAuth() && pe.Reason == api.ReasonNoRecord && s.vaulted(ctx, c, args.ID)
 	s.tb.Build("resource/private").HTML(http.StatusForbidden, web.NewContext(c).WithData(r))
-}
-
-// vaulted says Vault keeps a copy of the torrent. Unknown (no Vault, or its
-// database did not answer) reads as no: the line is a promise.
-func (s *Handler) vaulted(ctx context.Context, c *gin.Context, id string) bool {
-	if s.vault == nil {
-		return false
-	}
-	res, err := s.vault.GetResource(ctx, id)
-	if err != nil {
-		_ = c.Error(errors.Wrap(err, "failed to get vault resource"))
-		return false
-	}
-	return res != nil && res.Vaulted
 }
 
 // notFound answers a resource URL that names nothing: the ID is not one at

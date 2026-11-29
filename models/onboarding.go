@@ -85,7 +85,6 @@ type OnboardingProgress struct {
 	CreatedAt    time.Time `pg:"created_at"`
 	HasLibrary   bool      `pg:"has_library"`
 	HasWatchlist bool      `pg:"has_watchlist"`
-	HasVault     bool      `pg:"has_vault"`
 	HasStremio   bool      `pg:"has_stremio"`
 }
 
@@ -95,23 +94,9 @@ type OnboardingProgress struct {
 // (user_id, name), library is keyed by (user_id, resource_id) and both
 // watchlists by (user_id, video_id).
 //
-// vault.pledge needed an index of its own: its only user-bearing index was
-// UNIQUE (resource_id, user_id) (migration 33), leading column wrong, so the
-// predicate could not seek. Added in migration 62.
-//
-// withVault mirrors whether the Vault service is wired up. Not because the
-// schema could be missing — web-ui creates it itself (migration 24) — but
-// because /vault is only routed when the service is configured, so the step
-// would otherwise link to a 404.
-//
 // Returns (nil, nil) when the account row is gone, so callers can treat a
 // missing user the same as "nothing to show".
-func GetOnboardingProgress(ctx context.Context, db *pg.DB, userID uuid.UUID, withVault bool) (*OnboardingProgress, error) {
-	vaultExpr := "false"
-	if withVault {
-		vaultExpr = `EXISTS (SELECT 1 FROM vault.pledge p WHERE p.user_id = u.user_id)`
-	}
-
+func GetOnboardingProgress(ctx context.Context, db *pg.DB, userID uuid.UUID) (*OnboardingProgress, error) {
 	p := &OnboardingProgress{}
 	_, err := db.QueryOneContext(ctx, p, `
 		SELECT
@@ -121,7 +106,6 @@ func GetOnboardingProgress(ctx context.Context, db *pg.DB, userID uuid.UUID, wit
 				EXISTS (SELECT 1 FROM movie_watchlist m WHERE m.user_id = u.user_id)
 				OR EXISTS (SELECT 1 FROM series_watchlist s WHERE s.user_id = u.user_id)
 			) AS has_watchlist,
-			`+vaultExpr+` AS has_vault,
 			EXISTS (
 				SELECT 1 FROM access_token t
 				WHERE t.user_id = u.user_id AND t.name = 'stremio'

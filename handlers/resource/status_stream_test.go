@@ -28,9 +28,6 @@ import (
 	"github.com/webtor-io/web-ui/services/api"
 	uclaims "github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/i18n"
-	vault "github.com/webtor-io/web-ui/services/vault"
-
-	vaultModels "github.com/webtor-io/web-ui/models/vault"
 )
 
 // The status stream end to end: the real status handler and statusLoop
@@ -357,69 +354,3 @@ func atCapEvents(n int) []string {
 	}
 	return out
 }
-
-// fakeStatusVault is Vault's word on the torrent for the status loop; calls
-// counts the database reads.
-type fakeStatusVault struct {
-	res   *vaultModels.Resource
-	calls *atomic.Int32
-}
-
-func (v fakeStatusVault) GetResource(context.Context, string) (*vaultModels.Resource, error) {
-	if v.calls != nil {
-		v.calls.Add(1)
-	}
-	return v.res, nil
-}
-
-func (v fakeStatusVault) GetVaultAPIResource(context.Context, string) (*vault.Resource, error) {
-	return nil, nil
-}
-
-// blockingVault is a database that never answers: every read waits for
-// its context.
-type blockingVault struct{ calls *atomic.Int32 }
-
-func (v blockingVault) GetResource(ctx context.Context, _ string) (*vaultModels.Resource, error) {
-	v.calls.Add(1)
-	<-ctx.Done()
-	return nil, ctx.Err()
-}
-
-func (v blockingVault) GetVaultAPIResource(ctx context.Context, _ string) (*vault.Resource, error) {
-	<-ctx.Done()
-	return nil, ctx.Err()
-}
-
-// slowDBVault is an exhausted pool in front of a Vault API that answers:
-// the database read waits for its context, the API's call answers at once
-// -- unless its context is over already.
-type slowDBVault struct{ api *vault.Resource }
-
-func (v slowDBVault) GetResource(ctx context.Context, _ string) (*vaultModels.Resource, error) {
-	<-ctx.Done()
-	return nil, ctx.Err()
-}
-
-func (v slowDBVault) GetVaultAPIResource(ctx context.Context, _ string) (*vault.Resource, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return v.api, nil
-}
-
-// The database spends the read's whole budget, and the API's call after it
-// fails at once: a transfer under way keeps the progress the last read
-// had, as it keeps the row. It read "Saving 0%" -- the /vault row's fill
-// reset -- for as long as the pool stayed exhausted (11 950 pool timeouts
-// in six hours on 2026-09-27).
-func TestReadVault_SlowDatabaseKeepsTheTransfer(t *testing.T) {
-	t.Parallel()
-	at64 := &vault.Resource{Status: vault.StatusProcessing, StoredSize: 64, TotalSize: 100}
-	h := &Handler{statusVault: slowDBVault{at64}}
-	db, res := h.readVault(context.Background(), "res", &vaultModels.Resource{Funded: true}, at64)
-	if st := resolveVaultState(db, res); st.State != "vaulting" || st.Progress != 64 {
-		t.Errorf("the database did not answer: %s %v%%, want vaulting 64%%", st.State, st.Progress)
-	}
-}
-

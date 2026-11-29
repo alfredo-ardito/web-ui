@@ -88,16 +88,7 @@
          (status `pieces`), the hairline divider stands in until then and
          whenever nothing moves. */}}
     <div class="tx-bar" data-tx-bar data-mode="divider" data-tone="{{ .Bar.Tone }}"><div class="tx-pbar" data-tx-cells role="img"></div><div class="tx-pdiv"></div></div>
-    {{- /* The hint, and where pieces nobody has are the story, the way to
-         have them fetched anyway: Vault, which the page offers the way its
-         own button does -- the pledge form for a signed-in viewer, the login
-         first for anyone else -- and only where Vault is configured. */}}
-    <p class="tx-hint" data-tx-hint data-tone="{{ $hintTone }}"{{ if not $hint }} hidden{{ end }}><span data-tx-htext>{{ $hint }}</span>
-        {{- if $.Ctx.Vault }}{{ $page := langPath $lang $.Ctx.Path }}
-        {{- if $.Ctx.User | hasAuth }}<a class="tx-vlink" data-tx-vault href="{{ $page }}?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" data-umami-event="vault-clicked" data-umami-event-location="status"{{ if not .Vault }} hidden{{ end }}>
-        {{- else }}<a class="tx-vlink" data-tx-vault href="{{ langPath $lang "/login" }}?from=vault&return-url={{ $page }}" data-async-target="main" data-umami-event="vault-clicked-anonymous" data-umami-event-location="status"{{ if not .Vault }} hidden{{ end }}>
-        {{- end }}<svg aria-hidden="true"><use href="#tx-i-vault"></use></svg><span>{{ t $lang "resource.status.vaultLink" }}</span></a>
-        {{- end }}</p>
+    <p class="tx-hint" data-tx-hint data-tone="{{ $hintTone }}"{{ if not $hint }} hidden{{ end }}><span data-tx-htext>{{ $hint }}</span></p>
     {{- /* "Where the bottleneck is". popover="auto": opens from the chain,
          closes on Esc and on a press outside with no script at all; the
          script only places it under the chain (lib/transferStatus.js). */}}

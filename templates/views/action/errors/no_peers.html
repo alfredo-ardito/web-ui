@@ -13,8 +13,7 @@
 {{ $timeout := eq .Data.Reason "timeout" }}
 {{ $refused := eq .Data.Reason "refused" }}
 {{ $own := and $refused .Data.Own }}
-{{ $pitch := false }}
-{{ $body := or $slow $timeout $refused $pitch (not $isFree) }}
+{{ $body := or $slow $timeout $refused }}
 <div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
     <div class="flex items-start gap-3 flex-wrap">
         <div class="flex items-start gap-3 flex-1 min-w-[200px]">
@@ -38,8 +37,7 @@
         {{- else if $timeout }}{{ t $.Lang "action.noPeers.timeoutBody" }}
         {{- else if $own }}{{ t $.Lang "action.noPeers.own.body" }}
         {{- else if $refused }}{{ t $.Lang "action.noPeers.refusedBody" }}
-        {{- else if $pitch }}{{ t $.Lang "action.noPeers.vaultPitch" }}
-        {{- else }}{{ t $.Lang "action.noPeers.vaultUse" }}{{ end -}}
+        {{- end -}}
     </p>
     {{- end }}
 

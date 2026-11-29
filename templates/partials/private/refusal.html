@@ -22,9 +22,6 @@
         <h3 class="font-semibold text-base text-base-content leading-snug">{{ t $.Lang "private.page.title" }}</h3>
     </div>
     <p class="text-sm text-w-sub mt-3 leading-relaxed">{{ t $.Lang .Data.Key }}</p>
-    {{- if .Data.VaultKept }}
-    <p class="text-sm text-w-sub mt-2 leading-relaxed">{{ t $.Lang "private.page.vaultKept" }}</p>
-    {{- end }}
     {{- if .Data.SignIn }}
     <div class="mt-4 flex justify-end">
         <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="btn btn-sm btn-soft-cyan" data-async-target="main">{{ t $.Lang "private.page.signIn" }}</a>

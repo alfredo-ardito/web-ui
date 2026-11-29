@@ -11,9 +11,6 @@ import (
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/ratemeter"
-	vault "github.com/webtor-io/web-ui/services/vault"
-
-	vaultModels "github.com/webtor-io/web-ui/models/vault"
 )
 
 // statsWatch follows the seeder's stats stream (thp ?stats) for statusLoop:
@@ -278,10 +275,10 @@ func (w *statsWatch) tick(now time.Time) {
 	}
 }
 
-// status is the torrent's status at now: Vault's word (db, apiRes) over
-// what the stream says, with the caching verdicts. settling is the
+// status is the torrent's status at now: what the stream says, with the
+// caching verdicts. settling is the
 // stream's half of it -- the view's hold has the other (statusLoop).
-func (w *statsWatch) status(db *vaultModels.Resource, apiRes *vault.Resource, now time.Time) *TorrentStatus {
+func (w *statsWatch) status(now time.Time) *TorrentStatus {
 	if w.last != nil {
 		// Zero over a closed stream too: we do not know, as for the
 		// caching verdicts below.
@@ -290,7 +287,7 @@ func (w *statsWatch) status(db *vaultModels.Resource, apiRes *vault.Resource, no
 			w.last.LiveFor = now.Sub(w.liveSince)
 		}
 	}
-	status := resolveStatus(db, apiRes, w.last)
+	status := resolveStatus(w.last)
 	if w.gapRate > 0 && status.Rate > w.gapRate {
 		status.Rate = w.gapRate
 	}

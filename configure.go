@@ -9,7 +9,6 @@ func configure(app *cli.App) {
 	migrationCMD := makePGMigrationCMD()
 	enrichCMD := makeEnrichCMD()
 	cacheIndexCMD := makeCacheIndexCMD()
-	vaultCMD := makeVaultCMD()
 	adminCMD := makeAdminCMD()
-	app.Commands = []cli.Command{serveCMD, migrationCMD, enrichCMD, cacheIndexCMD, vaultCMD, adminCMD}
+	app.Commands = []cli.Command{serveCMD, migrationCMD, enrichCMD, cacheIndexCMD, adminCMD}
 }

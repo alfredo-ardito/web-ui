@@ -123,7 +123,7 @@ func TestStatsWatch_PlannedClosesKeepTheStatus(t *testing.T) {
 				}
 				now = opened.Add(30 * time.Minute)
 				w.closed(ctx, now)
-				if st := w.status(nil, nil, now); st.State != c.want {
+				if st := w.status(now); st.State != c.want {
 					t.Fatalf("close %d: %s, want %s", i, st.State, c.want)
 				}
 				if clk.pending() != 1 {
@@ -134,7 +134,7 @@ func TestStatsWatch_PlannedClosesKeepTheStatus(t *testing.T) {
 				w.result(ctx, recvStats(t, w), now)
 				// A new stream opens with the full frame.
 				w.frame(statsEvent(done, 3, 5), now)
-				if st := w.status(nil, nil, now.Add(time.Second)); st.State != c.want {
+				if st := w.status(now.Add(time.Second)); st.State != c.want {
 					t.Fatalf("reopened %d: %s, want %s", i, st.State, c.want)
 				}
 			}
@@ -164,7 +164,7 @@ func TestStatsWatch_ShortStreamWithoutProgressIsNotReopened(t *testing.T) {
 	w.result(ctx, recvStats(t, w), t0)
 	w.frame(statsEvent(100, 3, 5), t0)
 	w.closed(ctx, t0.Add(30*time.Minute))
-	if clk.pending() != 0 || w.status(nil, nil, t0.Add(30*time.Minute)).State != "cached" {
+	if clk.pending() != 0 || w.status(t0.Add(30*time.Minute)).State != "cached" {
 		t.Errorf("complete torrent: pending %d", clk.pending())
 	}
 }
@@ -190,11 +190,11 @@ func TestStatsWatch_ReconnectStartsTheNoSeedersWindowOver(t *testing.T) {
 	w.result(ctx, recvStats(t, w), back)
 	w.frame(statsEvent(71, 0, 0), back)
 	for _, after := range []time.Duration{6 * time.Second, 29 * time.Second} {
-		if st := w.status(nil, nil, back.Add(after)); st.NoSeeders || !st.Paused {
+		if st := w.status(back.Add(after)); st.NoSeeders || !st.Paused {
 			t.Errorf("%v after the reconnect: no_seeders %v paused %v, want paused", after, st.NoSeeders, st.Paused)
 		}
 	}
-	if st := w.status(nil, nil, back.Add(noSeedersAfter+time.Second)); !st.NoSeeders {
+	if st := w.status(back.Add(noSeedersAfter + time.Second)); !st.NoSeeders {
 		t.Errorf("an empty swarm for %v of the new stream: want no seeders", noSeedersAfter+time.Second)
 	}
 }

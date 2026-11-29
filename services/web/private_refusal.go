@@ -11,7 +11,6 @@ type PrivateRefusal struct {
 	Reason    string // rest-api's reason: an Umami property
 	SignIn    bool   // the way out is an account
 	Upload    bool   // the way out is the user's own .torrent
-	VaultKept bool   // a Vault copy is kept and plays after the upload (the page sets it)
 	Target    string // data-async-target of the upload form: "main" on the page, "#log-load" in the card
 }
 

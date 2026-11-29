@@ -25,7 +25,6 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/template"
-	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -75,19 +74,19 @@ func fakeRestAPI(t *testing.T) (*httptest.Server, func() []string) {
 // real ones branch on. The template manager resolves "templates/" against the
 // working directory, hence the chdir.
 func newResourceRouter(t *testing.T, restAPI *httptest.Server) *gin.Engine {
-	return newResourceRouterAs(t, restAPI, nil, nil)
+	return newResourceRouterAs(t, restAPI, nil)
 }
 
-// newResourceRouterAs is newResourceRouter with a Vault (nil: none) and, when
-// user is set, that user signed in on every request.
-func newResourceRouterAs(t *testing.T, restAPI *httptest.Server, v *vault.Vault, user *models.User) *gin.Engine {
+// newResourceRouterAs is newResourceRouter with, when user is set, that user
+// signed in on every request.
+func newResourceRouterAs(t *testing.T, restAPI *httptest.Server, user *models.User) *gin.Engine {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
 		"templates/layouts/main.html":           `{{ template "main" . }}`,
 		"templates/views/index.html":            `{{ define "main" }}[home][err={{ .ErrKey }}][instruction={{ .Data.Instruction }}]{{ end }}`,
 		"templates/views/resource/get.html":     `{{ define "main" }}[resource][name={{ .Data.Resource.Name }}]{{ end }}`,
-		"templates/views/resource/private.html": `{{ define "main" }}[private][key={{ .Data.Key }}][signin={{ .Data.SignIn }}][upload={{ .Data.Upload }}][vault={{ .Data.VaultKept }}][target={{ .Data.Target }}]{{ end }}`,
+		"templates/views/resource/private.html": `{{ define "main" }}[private][key={{ .Data.Key }}][signin={{ .Data.SignIn }}][upload={{ .Data.Upload }}][target={{ .Data.Target }}]{{ end }}`,
 	}
 	for name, body := range files {
 		p := filepath.Join(dir, name)
@@ -145,7 +144,7 @@ func newResourceRouterAs(t *testing.T, restAPI *httptest.Server, v *vault.Vault,
 	tm := template.NewManager[*web.Context](re)
 	// A database handle without a host (Get is nil): an anonymous visitor's
 	// page renders without a database, a signed-in one's does not.
-	RegisterHandler(c, r, tm, api.New(c, restAPI.Client()), nil, &cs.PG{}, v, nil)
+	RegisterHandler(c, r, tm, api.New(c, restAPI.Client()), nil, &cs.PG{}, nil)
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)

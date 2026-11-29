@@ -15,7 +15,6 @@ import (
 	uuid "github.com/satori/go.uuid"
 
 	"github.com/webtor-io/web-ui/models"
-	vaultmodels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 )
 
@@ -51,7 +50,6 @@ type Export struct {
 	// after Build. The tracker URLs and keys stay out, as the Torznab key
 	// does (TorznabIndexerItem.HasAPIKey).
 	PrivateTrackers []api.PrivateTrackerRecord `json:"private_trackers"` // always an array; hosts only, no URLs
-	Vault           *VaultData                 `json:"vault,omitempty"`
 }
 
 type UserData struct {
@@ -164,29 +162,6 @@ type DeviceAuthItem struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
-type VaultData struct {
-	Balance      *float64      `json:"balance,omitempty"`
-	UpdatedAt    *time.Time    `json:"updated_at,omitempty"`
-	Pledges      []VaultPledge `json:"pledges"`
-	Transactions []VaultTxLog  `json:"transactions"`
-}
-
-type VaultPledge struct {
-	ResourceID string    `json:"resource_id"`
-	Amount     float64   `json:"amount"`
-	Funded     bool      `json:"funded"`
-	FrozenAt   time.Time `json:"frozen_at"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
-}
-
-type VaultTxLog struct {
-	ResourceID *string   `json:"resource_id,omitempty"`
-	Balance    float64   `json:"balance"`
-	OpType     string    `json:"op_type"`
-	CreatedAt  time.Time `json:"created_at"`
-}
-
 // Build assembles a fresh Export for the given user. Pure function — takes
 // the *pg.DB the handler already has and returns the populated struct ready
 // for json.Marshal. Errors are wrapped per CLAUDE.md guidance: only the
@@ -228,9 +203,6 @@ func Build(ctx context.Context, db *pg.DB, u *models.User) (*Export, error) {
 		return nil, err
 	}
 	if err := exp.fillSubtitlesAndTokens(ctx, db, u.UserID); err != nil {
-		return nil, err
-	}
-	if err := exp.fillVault(ctx, db, u.UserID); err != nil {
 		return nil, err
 	}
 	return exp, nil
@@ -465,67 +437,4 @@ func (e *Export) fillSubtitlesAndTokens(ctx context.Context, db *pg.DB, uID uuid
 		})
 	}
 	return nil
-}
-
-func (e *Export) fillVault(ctx context.Context, db *pg.DB, uID uuid.UUID) error {
-	vp, err := vaultmodels.GetUserVP(ctx, db, uID)
-	if err != nil {
-		return errors.Wrap(err, "failed to load vault balance")
-	}
-	pledges, err := vaultmodels.GetUserPledges(ctx, db, uID)
-	if err != nil {
-		return errors.Wrap(err, "failed to load vault pledges")
-	}
-	logs, err := vaultmodels.ListUserTxLogs(ctx, db, uID)
-	if err != nil {
-		return err
-	}
-	if vp == nil && len(pledges) == 0 && len(logs) == 0 {
-		return nil
-	}
-
-	v := &VaultData{
-		Pledges:      make([]VaultPledge, 0, len(pledges)),
-		Transactions: make([]VaultTxLog, 0, len(logs)),
-	}
-	if vp != nil {
-		v.Balance = vp.Total
-		t := vp.UpdatedAt
-		v.UpdatedAt = &t
-	}
-	for _, p := range pledges {
-		v.Pledges = append(v.Pledges, VaultPledge{
-			ResourceID: p.ResourceID,
-			Amount:     p.Amount,
-			Funded:     p.Funded,
-			FrozenAt:   p.FrozenAt,
-			CreatedAt:  p.CreatedAt,
-			UpdatedAt:  p.UpdatedAt,
-		})
-	}
-	for _, l := range logs {
-		v.Transactions = append(v.Transactions, VaultTxLog{
-			ResourceID: l.ResourceID,
-			Balance:    l.Balance,
-			OpType:     opTypeName(l.OpType),
-			CreatedAt:  l.CreatedAt,
-		})
-	}
-	e.Vault = v
-	return nil
-}
-
-func opTypeName(t int16) string {
-	switch t {
-	case vaultmodels.OpTypeChangeTier:
-		return "change_tier"
-	case vaultmodels.OpTypeFund:
-		return "fund"
-	case vaultmodels.OpTypeClaim:
-		return "claim"
-	case vaultmodels.OpTypeAbuseRefund:
-		return "abuse_refund"
-	default:
-		return "unknown"
-	}
 }

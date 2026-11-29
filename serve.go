@@ -29,7 +29,6 @@ import (
 	"github.com/webtor-io/web-ui/handlers/stremio/settings"
 	"github.com/webtor-io/web-ui/handlers/stremio/stremio_addon_url"
 	uvsh "github.com/webtor-io/web-ui/handlers/user_video_status"
-	vh "github.com/webtor-io/web-ui/handlers/vault"
 	wh "github.com/webtor-io/web-ui/handlers/watch_history"
 	jj "github.com/webtor-io/web-ui/jobs"
 	at "github.com/webtor-io/web-ui/services/access_token"
@@ -50,7 +49,6 @@ import (
 	ua "github.com/webtor-io/web-ui/services/url_alias"
 	usettings "github.com/webtor-io/web-ui/services/user_settings"
 	uvss "github.com/webtor-io/web-ui/services/user_video_status"
-	"github.com/webtor-io/web-ui/services/vault"
 
 	"github.com/gin-contrib/multitemplate"
 	"github.com/gin-gonic/gin"
@@ -104,8 +102,6 @@ func configureServe(c *cli.Command) {
 	c.Flags = jj.RegisterFlags(c.Flags)
 	c.Flags = ci.RegisterFlags(c.Flags)
 	c.Flags = turnstile.RegisterFlags(c.Flags)
-	c.Flags = vault.RegisterApiFlags(c.Flags)
-	c.Flags = vault.RegisterFlags(c.Flags)
 	c.Flags = thumb.RegisterFlags(c.Flags)
 	c.Flags = memwatch.RegisterFlags(c.Flags)
 	c.Flags = streamprefs.RegisterFlags(c.Flags)
@@ -338,26 +334,12 @@ func serve(c *cli.Context) error {
 	userSettingsSvc := usettings.New(pg)
 	r.Use(usettings.Middleware(userSettingsSvc), metrics.Mark("settings"))
 
-	// Setting Vault API early: the onboarding middleware below needs to know
-	// whether Vault is configured, and vault.New is nil exactly when this is.
-	vaultApi := vault.NewApi(c, cl)
-
 	// Setting Onboarding. Derives the activation checklist from existing
 	// feature tables and keeps no state of its own. Mounted globally, before
 	// any route is registered, because the navbar shows a progress counter on
 	// every page — and after auth/claims, which the resolver reads.
-	onboardingSvc := onboarding.New(pg, vaultApi != nil)
+	onboardingSvc := onboarding.New(pg)
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
-
-	// Mounted here for the same reason the onboarding middleware above is:
-	// gin's r.Use only applies to routes registered after it, and the navbar
-	// renders on every page. vaultApi != nil is the existing source of truth
-	// for whether vault is configured -- do not introduce a second one.
-	vaultConfigured := vaultApi != nil
-	r.Use(func(c *gin.Context) {
-		w.SetVaultEnabled(c, vaultConfigured)
-		c.Next()
-	})
 
 	// Setting JobQueues
 	queues := job.NewQueues(job.NewStorage(redis, gin.Mode()))
@@ -375,17 +357,8 @@ func serve(c *cli.Context) error {
 	// Setting Turnstile
 	actionTS := turnstile.NewAction(c)
 
-	// Setting Vault (vaultApi is built earlier — the onboarding middleware
-	// needs to know whether Vault is configured before any route is mounted)
-	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
-
-	// Setting VaultHandler
-	if v != nil {
-		vh.RegisterHandler(r, v, tm, pg)
-	}
-
 	// Setting ResourceHandler
-	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en)
+	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, en)
 
 	// Setting IndexHandler
 	wi.RegisterHandler(r, tm, pg)
@@ -403,7 +376,7 @@ func serve(c *cli.Context) error {
 	wa.RegisterHandler(r, tm, jobs, sapi, actionTS, streamPrefs)
 
 	// Setting ProfileHandler
-	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, v, userSettingsSvc, sapi)
+	p.RegisterHandler(c, r, tm, a, ats, ual, pg, uc, userSettingsSvc, sapi)
 
 	// Setting device authorization confirmation page (the human half of the
 	// device flow; the API half lives in handlers/api)
@@ -459,15 +432,15 @@ func serve(c *cli.Context) error {
 	// Setting Stremio Settings
 	settings.RegisterHandler(r, ats, pg)
 
-	// Setting JSON API (same library tree again, plus vault and profile)
-	japi.RegisterHandler(c, r, pg, ats, sapi, jobs, v, userSettingsSvc, redis.Get())
+	// Setting JSON API (same library tree again, plus profile)
+	japi.RegisterHandler(c, r, pg, ats, sapi, jobs, userSettingsSvc, redis.Get())
 
 	// Setting Instructions
-	instructions.RegisterHandler(c, r, tm, v)
+	instructions.RegisterHandler(c, r, tm)
 
 	// Setting Events
 	if nats != nil {
-		eh := event.New(c, nats, pg, v, uc, cacheIndex)
+		eh := event.New(c, nats, pg, uc, cacheIndex)
 		if eh != nil {
 			servers = append(servers, eh)
 			defer eh.Close()

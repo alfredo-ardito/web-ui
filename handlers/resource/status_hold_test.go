@@ -148,7 +148,7 @@ func swarmRun(piece, n int, enter, done func(i int) float64, phase time.Duration
 	sent := make([]testPiece, n)
 	last := ""
 	show := func(now time.Time) {
-		st := w.status(nil, nil, now)
+		st := w.status(now)
 		env.present(st, atCap, atCap, 0, 0, now)
 		if now.Sub(t0) < time.Duration(warm)*time.Second {
 			return

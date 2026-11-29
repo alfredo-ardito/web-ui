@@ -2,7 +2,6 @@ package resource
 
 import (
 	"encoding/json"
-	"flag"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -13,13 +12,8 @@ import (
 	"time"
 
 	uuid "github.com/satori/go.uuid"
-	"github.com/urfave/cli"
-	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/models"
-	"github.com/webtor-io/web-ui/models/pgtest"
-	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
-	"github.com/webtor-io/web-ui/services/vault"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -90,7 +84,7 @@ func TestPrivateRefusalPage(t *testing.T) {
 	t.Run("anonymous", func(t *testing.T) {
 		answer(http.StatusForbidden, `{"error":"private torrent: only a signed-in user who added it with their own tracker can play it","code":"private_torrent","reason":"sign_in"}`)
 		body := refused(t, getPage(anon, ""))
-		if want := "[private][key=error.private_sign_in][signin=true][upload=false][vault=false][target=main]"; body != want {
+		if want := "[private][key=error.private_sign_in][signin=true][upload=false][target=main]"; body != want {
 			t.Errorf("body %q, want %q", body, want)
 		}
 	})
@@ -117,34 +111,9 @@ func TestPrivateRefusalPage(t *testing.T) {
 
 	t.Run("signed in without a record", func(t *testing.T) {
 		answer(http.StatusForbidden, `{"error":"x","code":"private_torrent","reason":"no_record"}`)
-		// A Vault whose database does not answer: the page still renders,
-		// without the line about the kept copy.
-		v := vault.New(cli.NewContext(cli.NewApp(), flag.NewFlagSet("v", flag.ContinueOnError), nil), &vault.Api{}, nil, nil, &cs.PG{}, nil)
-		r := newResourceRouterAs(t, restAPI, v, user)
-		if body, want := refused(t, getPage(r, "")), "[private][key=error.private_no_record][signin=false][upload=true][vault=false][target=main]"; body != want {
+		r := newResourceRouterAs(t, restAPI, user)
+		if body, want := refused(t, getPage(r, "")), "[private][key=error.private_no_record][signin=false][upload=true][target=main]"; body != want {
 			t.Errorf("body %q, want %q", body, want)
-		}
-	})
-
-	t.Run("signed in without a record, kept in Vault", func(t *testing.T) {
-		db := pgtest.Start(t)
-		// Pledged, not stored yet: nothing is kept.
-		res := &vaultModels.Resource{ResourceID: privHash, RequiredVP: 1, Name: "probe"}
-		if _, err := db.Model(res).Insert(); err != nil {
-			t.Fatal(err)
-		}
-		answer(http.StatusForbidden, `{"error":"x","code":"private_torrent","reason":"no_record"}`)
-		v := vault.New(cli.NewContext(cli.NewApp(), flag.NewFlagSet("v", flag.ContinueOnError), nil), &vault.Api{}, nil, nil, pgtest.CS(t, db), nil)
-		r := newResourceRouterAs(t, restAPI, v, user)
-		if body := refused(t, getPage(r, "")); !strings.Contains(body, "[upload=true][vault=false]") {
-			t.Errorf("not vaulted yet: body %q", body)
-		}
-		res.Vaulted = true
-		if _, err := db.Model(res).WherePK().Column("vaulted").Update(); err != nil {
-			t.Fatal(err)
-		}
-		if body := refused(t, getPage(r, "")); !strings.Contains(body, "[upload=true][vault=true]") {
-			t.Errorf("vaulted: body %q, want the kept copy", body)
 		}
 	})
 
@@ -211,7 +180,7 @@ func TestPrivateRefusalPartialRenders(t *testing.T) {
 	signIn := w.NewPrivateRefusal(&api.PrivateError{Status: 403, Code: api.CodePrivateTorrent, Reason: api.ReasonSignIn}, false)
 	signIn.Target = "main"
 	upload := w.NewPrivateRefusal(&api.PrivateError{Status: 403, Code: api.CodePrivateTorrent, Reason: api.ReasonNoRecord}, true)
-	upload.Target, upload.VaultKept = "#log-load", true
+	upload.Target = "#log-load"
 
 	for _, lang := range []string{"en", "ru"} {
 		out := render(lang, signIn)
@@ -232,7 +201,7 @@ func TestPrivateRefusalPartialRenders(t *testing.T) {
 	if !strings.Contains(out, `/login?return-url=%2f`+privHash) {
 		t.Errorf("no sign-in link back to the page:\n%s", out)
 	}
-	for _, banned := range []string{`enctype="multipart/form-data"`, tr("en", "private.page.vaultKept")} {
+	for _, banned := range []string{`enctype="multipart/form-data"`} {
 		if strings.Contains(out, banned) {
 			t.Errorf("anonymous: %q rendered:\n%s", banned, out)
 		}
@@ -241,7 +210,7 @@ func TestPrivateRefusalPartialRenders(t *testing.T) {
 	out = render("en", upload)
 	for _, want := range []string{
 		`enctype="multipart/form-data"`, `data-async-target="#log-load"`, `accept=".torrent`,
-		"private-reupload-upload", template.HTMLEscapeString(tr("en", "private.page.vaultKept")),
+		"private-reupload-upload",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("signed in without a record: missing %q in\n%s", want, out)

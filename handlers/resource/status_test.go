@@ -2,50 +2,19 @@ package resource
 
 import (
 	"context"
-	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/statusview"
-
-	vaultModels "github.com/webtor-io/web-ui/models/vault"
-	vault "github.com/webtor-io/web-ui/services/vault"
 )
 
 // --- Mock implementations ---
 
-type mockStatusVaultDB struct {
-	resource *vaultModels.Resource
-	err      error
-}
-
-func (m *mockStatusVaultDB) GetResource(_ context.Context, _ string) (*vaultModels.Resource, error) {
-	return m.resource, m.err
-}
-
-type mockStatusVaultAPI struct {
-	resource *vault.Resource
-	err      error
-}
-
-func (m *mockStatusVaultAPI) GetResource(_ context.Context, _ string) (*vault.Resource, error) {
-	return m.resource, m.err
-}
-
 // --- Tests for resolveStatus ---
 
 func TestResolveStatus_Idle(t *testing.T) {
-	status := resolveStatus(nil, nil, nil)
-	if status.State != "idle" {
-		t.Errorf("expected idle, got %q", status.State)
-	}
-}
-
-func TestResolveStatus_IdleNotFunded(t *testing.T) {
-	db := &vaultModels.Resource{Funded: false, Vaulted: false}
-	status := resolveStatus(db, nil, nil)
+	status := resolveStatus(nil)
 	if status.State != "idle" {
 		t.Errorf("expected idle, got %q", status.State)
 	}
@@ -53,7 +22,7 @@ func TestResolveStatus_IdleNotFunded(t *testing.T) {
 
 func TestResolveStatus_Caching(t *testing.T) {
 	stats := &TorrentStatsData{Total: 100, Completed: 45, Seeders: 3}
-	status := resolveStatus(nil, nil, stats)
+	status := resolveStatus(stats)
 	if status.State != "caching" {
 		t.Errorf("expected caching, got %q", status.State)
 	}
@@ -67,212 +36,15 @@ func TestResolveStatus_Caching(t *testing.T) {
 
 func TestResolveStatus_Cached(t *testing.T) {
 	stats := &TorrentStatsData{Total: 100, Completed: 100, Seeders: 5}
-	status := resolveStatus(nil, nil, stats)
+	status := resolveStatus(stats)
 	if status.State != "cached" {
 		t.Errorf("expected cached, got %q", status.State)
 	}
 }
 
-func TestResolveStatus_VaultingQueued(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true, Vaulted: false}
-	apiRes := &vault.Resource{Status: vault.StatusQueued}
-	status := resolveStatus(db, apiRes, nil)
-	if status.State != "vaulting" {
-		t.Errorf("expected vaulting, got %q", status.State)
-	}
-	if status.Progress != 0 {
-		t.Errorf("expected progress 0, got %v", status.Progress)
-	}
-}
-
-func TestResolveStatus_VaultingProcessing(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true, Vaulted: false}
-	apiRes := &vault.Resource{Status: vault.StatusProcessing, StoredSize: 72, TotalSize: 100}
-	status := resolveStatus(db, apiRes, nil)
-	if status.State != "vaulting" {
-		t.Errorf("expected vaulting, got %q", status.State)
-	}
-	if status.Progress != 72 {
-		t.Errorf("expected progress 72, got %v", status.Progress)
-	}
-}
-
-func TestResolveStatus_Vaulted_DB(t *testing.T) {
-	db := &vaultModels.Resource{Vaulted: true}
-	status := resolveStatus(db, nil, nil)
-	if status.State != "vaulted" {
-		t.Errorf("expected vaulted, got %q", status.State)
-	}
-}
-
-func TestResolveStatus_Vaulted_API(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true, Vaulted: false}
-	apiRes := &vault.Resource{Status: vault.StatusCompleted}
-	status := resolveStatus(db, apiRes, nil)
-	if status.State != "vaulted" {
-		t.Errorf("expected vaulted, got %q", status.State)
-	}
-}
-
-func TestResolveStatus_VaultFailed(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true, Vaulted: false}
-	apiRes := &vault.Resource{Status: vault.StatusFailed}
-	apiRes.Error = "unexpected status 502 downloading url=http://thp.internal:8080/abc?token=T&api-key=K"
-	status := resolveStatus(db, apiRes, nil)
-	// Funded, last transfer attempt failed: say so (the system retries). This
-	// used to hide as "vaulting".
-	if status.State != "vault_failed" {
-		t.Errorf("expected vault_failed, got %+v", status)
-	}
-	// The Vault worker's raw error quotes the URL it fetched, token and
-	// api-key included: it goes to nobody's browser.
-	b, _ := json.Marshal(status)
-	if strings.Contains(string(b), "token=") || strings.Contains(string(b), "thp.internal") {
-		t.Errorf("the Vault error went out on the status: %s", b)
-	}
-}
-
-func TestResolveStatus_VaultWaitingForSeeders(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true}
-	queued := &vault.Resource{Status: vault.StatusQueued}
-	// Nothing stored, seeder in the swarm and sees nobody for the whole
-	// noSeedersAfter → waiting for seeders.
-	if st := resolveStatus(db, queued, &TorrentStatsData{Total: 100, Seeders: 0, Peers: 0, Live: true, LiveFor: noSeedersAfter}); st.State != "vault_waiting" {
-		t.Errorf("queued + empty live swarm must read vault_waiting, got %+v", st)
-	}
-	// The same swarm just come live (Vault's first read loaded the torrent):
-	// the seeder has not reached trackers and the DHT yet, an empty swarm
-	// says nothing.
-	if st := resolveStatus(db, queued, &TorrentStatsData{Total: 100, Seeders: 0, Peers: 0, Live: true, LiveFor: noSeedersAfter - time.Second}); st.State != "vaulting" || st.Progress != 0 {
-		t.Errorf("queued + swarm live for less than noSeedersAfter must read vaulting 0%%, got %+v", st)
-	}
-	// The same empty swarm from a cold reply: the seeder read the numbers
-	// from disk and did not join the swarm -- nobody streams the torrent and
-	// Vault has not started on it. Nothing is known about seeders, so no
-	// "no seeders online, points returned" to someone who has just paid.
-	if st := resolveStatus(db, queued, &TorrentStatsData{Total: 100, Seeders: 0, Peers: 0}); st.State != "vaulting" || st.Progress != 0 {
-		t.Errorf("queued + cold reply must read vaulting 0%%, got %+v", st)
-	}
-	// Peers around → plain vaulting.
-	if st := resolveStatus(db, queued, &TorrentStatsData{Total: 100, Seeders: 2, Peers: 3, Live: true, LiveFor: noSeedersAfter}); st.State != "vaulting" || st.Seeders != 2 {
-		t.Errorf("queued + peers must stay vaulting with the swarm, got %+v", st)
-	}
-	// No stats at all → we do not know, so no claim.
-	if st := resolveStatus(db, queued, nil); st.State != "vaulting" {
-		t.Errorf("queued without stats must stay vaulting, got %+v", st)
-	}
-	// Progress already made → not waiting even if the swarm emptied.
-	if st := resolveStatus(db, &vault.Resource{Status: vault.StatusProcessing, StoredSize: 50, TotalSize: 100}, &TorrentStatsData{Total: 100, Live: true, LiveFor: noSeedersAfter}); st.State != "vaulting" {
-		t.Errorf("progress > 0 must stay vaulting, got %+v", st)
-	}
-	// The whole file in the cache → Vault takes it from there: not "no
-	// seeders online". Those are the stats the loop sets for cached
-	// content (the export has no stat item), with nobody in them; and the
-	// last live frame of a torrent the seeder holds complete, before it
-	// closes the stream.
-	if st := resolveStatus(db, queued, &TorrentStatsData{Total: 1, Completed: 1, Seeders: 0}); st.State != "vaulting" || st.Progress != 0 {
-		t.Errorf("queued, cached: must read vaulting 0%%, got %+v", st)
-	}
-	if st := resolveStatus(db, queued, &TorrentStatsData{Total: 100, Completed: 100, Live: true, LiveFor: noSeedersAfter}); st.State != "vaulting" || st.Progress != 0 {
-		t.Errorf("queued, complete in a live seeder: must read vaulting 0%%, got %+v", st)
-	}
-	// Some of it cached, nobody around: still waiting for seeders -- when
-	// the seeder is in the swarm to see that.
-	if st := resolveStatus(db, queued, &TorrentStatsData{Total: 100, Completed: 40, Live: true, LiveFor: noSeedersAfter}); st.State != "vault_waiting" {
-		t.Errorf("queued, partly cached, empty live swarm: got %+v", st)
-	}
-	if st := resolveStatus(db, queued, &TorrentStatsData{Total: 100, Completed: 40}); st.State != "vaulting" {
-		t.Errorf("queued, partly cached, cold reply: must read vaulting, got %+v", st)
-	}
-}
-
-// Nothing cached yet: idle, with the swarm the seeder reports -- the
-// approved "Waiting (14 seeders)" -- and the availability it knows, so the
-// pieces nobody has can be the story before a single one is cached.
-func TestResolveStatus_IdleCarriesTheSwarm(t *testing.T) {
-	st := resolveStatus(nil, nil, &TorrentStatsData{Total: 100, Seeders: 14, Leechers: 2, Peers: 16})
-	if st.State != "idle" || st.Seeders != 14 || st.Leechers != 2 || !st.swarmKnown {
-		t.Errorf("idle with a swarm: %+v", st)
-	}
-	holes := &TorrentStatsData{Total: 100, Peers: 12, Fill: []byte{0, 0}, Active: []byte{0}, Holes: []byte{1},
-		AvailabilityKnown: true, Availability: 0.73, WantedMissing: 5, ReaderMissing: 3}
-	st = resolveStatus(nil, nil, holes)
-	if st.State != "idle" || !st.availKnown || !st.holes || st.readerMissing != 3 || st.Missing == "" || st.Pieces == "" {
-		t.Errorf("idle with holes: %+v", st)
-	}
-	// Vault's word still outranks it.
-	if st := resolveStatus(&vaultModels.Resource{Vaulted: true}, nil, holes); st.State != "vaulted" {
-		t.Errorf("vaulted: %+v", st)
-	}
-}
-
-func TestResolveStatus_CachingAndVaulting(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true, Vaulted: false}
-	apiRes := &vault.Resource{Status: vault.StatusProcessing, StoredSize: 30, TotalSize: 100}
-	stats := &TorrentStatsData{Total: 100, Completed: 60, Seeders: 2}
-	status := resolveStatus(db, apiRes, stats)
-	// Vaulting has higher priority than caching
-	if status.State != "vaulting" {
-		t.Errorf("expected vaulting (higher priority), got %q", status.State)
-	}
-	if status.Progress != 30 {
-		t.Errorf("expected progress 30, got %v", status.Progress)
-	}
-	if status.Seeders != 2 {
-		t.Errorf("expected seeders 2 from stats, got %v", status.Seeders)
-	}
-}
-
-func TestResolveStatus_CachedAndVaulting(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true, Vaulted: false}
-	apiRes := &vault.Resource{Status: vault.StatusProcessing, StoredSize: 50, TotalSize: 100}
-	stats := &TorrentStatsData{Total: 100, Completed: 100, Seeders: 5}
-	status := resolveStatus(db, apiRes, stats)
-	// Vaulting has higher priority than cached
-	if status.State != "vaulting" {
-		t.Errorf("expected vaulting (higher priority), got %q", status.State)
-	}
-	if status.Seeders != 5 {
-		t.Errorf("expected seeders 5 from stats, got %v", status.Seeders)
-	}
-}
-
-func TestResolveStatus_CachingAndVaulted(t *testing.T) {
-	db := &vaultModels.Resource{Vaulted: true}
-	stats := &TorrentStatsData{Total: 100, Completed: 50, Seeders: 3}
-	status := resolveStatus(db, nil, stats)
-	// Vaulted has highest priority
-	if status.State != "vaulted" {
-		t.Errorf("expected vaulted (highest priority), got %q", status.State)
-	}
-}
-
-func TestResolveStatus_ZeroTotalSize(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true, Vaulted: false}
-	apiRes := &vault.Resource{Status: vault.StatusProcessing, StoredSize: 0, TotalSize: 0}
-	status := resolveStatus(db, apiRes, nil)
-	if status.State != "vaulting" {
-		t.Errorf("expected vaulting, got %q", status.State)
-	}
-	if status.Progress != 0 {
-		t.Errorf("expected progress 0, got %v", status.Progress)
-	}
-}
-
-func TestResolveStatus_FundedNoAPI(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true, Vaulted: false}
-	status := resolveStatus(db, nil, nil)
-	if status.State != "vaulting" {
-		t.Errorf("expected vaulting (funded, no API data), got %q", status.State)
-	}
-	if status.Progress != 0 {
-		t.Errorf("expected progress 0, got %v", status.Progress)
-	}
-}
-
 func TestResolveStatus_StatsZeroTotal(t *testing.T) {
 	stats := &TorrentStatsData{Total: 0, Completed: 0, Seeders: 1}
-	status := resolveStatus(nil, nil, stats)
+	status := resolveStatus(stats)
 	if status.State != "idle" {
 		t.Errorf("expected idle for zero total stats, got %q", status.State)
 	}
@@ -280,53 +52,16 @@ func TestResolveStatus_StatsZeroTotal(t *testing.T) {
 
 // --- Tests for prepareInitialStatus ---
 
-func TestPrepareInitialStatus_NoVault(t *testing.T) {
-	h := &Handler{vault: nil}
+func TestPrepareInitialStatus_Idle(t *testing.T) {
+	h := &Handler{}
 	status := h.prepareInitialStatus(context.Background(), "test-id")
 	if status.State != "idle" {
 		t.Errorf("expected idle, got %q", status.State)
 	}
 }
 
-func TestPrepareInitialStatus_DBError(t *testing.T) {
-	// When vault DB returns an error, prepareInitialStatus falls back to idle.
-	// We test resolveStatus with nil (the fallback path).
-	status := resolveStatus(nil, nil, nil)
-	if status.State != "idle" {
-		t.Errorf("expected idle on error fallback, got %q", status.State)
-	}
-}
-
-func TestPrepareInitialStatus_Vaulted(t *testing.T) {
-	db := &vaultModels.Resource{Vaulted: true}
-	status := resolveStatus(db, nil, nil)
-	if status.State != "vaulted" {
-		t.Errorf("expected vaulted, got %q", status.State)
-	}
-}
-
-func TestPrepareInitialStatus_Funded(t *testing.T) {
-	db := &vaultModels.Resource{Funded: true, Vaulted: false}
-	status := resolveStatus(db, nil, nil)
-	if status.State != "vaulting" {
-		t.Errorf("expected vaulting, got %q", status.State)
-	}
-	if status.Progress != 0 {
-		t.Errorf("expected progress 0, got %v", status.Progress)
-	}
-}
-
-type mockVaultForStatus struct {
-	resource *vaultModels.Resource
-	err      error
-}
-
-func (m *mockVaultForStatus) GetResource(_ context.Context, _ string) (*vaultModels.Resource, error) {
-	return m.resource, m.err
-}
-
 func TestResolveStatus_CarriesSeedersLeechersPeers(t *testing.T) {
-	st := resolveStatus(nil, nil, &TorrentStatsData{Total: 100, Completed: 10, Seeders: 4, Leechers: 9, Peers: 13})
+	st := resolveStatus(&TorrentStatsData{Total: 100, Completed: 10, Seeders: 4, Leechers: 9, Peers: 13})
 	if st.State != "caching" || st.Seeders != 4 || st.Leechers != 9 || st.Peers != 13 {
 		t.Errorf("swarm counters must ride on the status: %+v", st)
 	}
@@ -413,65 +148,6 @@ func presented(st *TorrentStatus, withView bool) *TorrentStatus {
 	env := &viewEnv{lang: "en", loc: ruLoc().Localizer("en"), tier: "free", withView: withView}
 	env.present(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, dashT0)
 	return st
-}
-
-// Complete content draws no bar: a static full bar told the user nothing
-// the badge did not.
-func TestPresent_NoBarForCompleteContent(t *testing.T) {
-	if st := presented(resolveStatus(&vaultModels.Resource{Funded: true, Vaulted: true}, nil, nil), true); st.Pieces != "" {
-		t.Error("vaulted must not draw a bar")
-	}
-	if st := presented(resolveStatus(nil, nil, &TorrentStatsData{Total: 10, Completed: 10, Fill: []byte{255}, Active: []byte{0}, PiecesDone: 1, PiecesTotal: 1}), true); st.State != "cached" || st.Pieces != "" || st.PiecesLabel != "" {
-		t.Errorf("cached must not draw a bar: %+v", st)
-	}
-	if idle := presented(resolveStatus(nil, nil, nil), true); idle.Pieces != "" {
-		t.Error("idle must not pretend to know the pieces")
-	}
-	// Whole, the swarm sends nothing any more: no speed on its link,
-	// whatever the smoothed rate still says.
-	cached := presented(resolveStatus(nil, nil, &TorrentStatsData{Total: 10, Completed: 10, Seeders: 3, Rate: 4 << 20}), true)
-	if seg := cached.View.Segs[0]; seg.On {
-		t.Errorf("a cached torrent's swarm link moves: %+v", seg)
-	}
-}
-
-// One policy for the piece bar -- statusview's (View.Bar): the bar's data
-// goes out exactly where the page draws a bar. An idle seeder that knows
-// its pieces draws nothing; one whose pieces nobody else has does (the
-// hatch). The Vault dashboard draws no bar at all.
-func TestPresent_PieceBarOnlyWhereDrawn(t *testing.T) {
-	bar := func(st *TorrentStatus) bool {
-		return st.Pieces != "" && st.Active != "" && st.PiecesLabel != "" && st.View.Bar.Mode == "pieces"
-	}
-	stats := &TorrentStatsData{Total: 100, Completed: 0, Seeders: 1, Fill: []byte{255, 0}, Active: []byte{0}, PiecesDone: 1, PiecesTotal: 2}
-	if st := presented(resolveStatus(nil, nil, stats), true); st.State != "idle" || st.Pieces != "" || st.PiecesLabel != "" {
-		t.Errorf("idle with known pieces must not draw a bar: %+v", st)
-	}
-	stats.Completed = 10
-	if st := presented(resolveStatus(nil, nil, stats), true); st.State != "caching" || !bar(st) {
-		t.Errorf("caching must draw the bar: %+v", st)
-	}
-	holes := &TorrentStatsData{Total: 100, Peers: 12, Fill: []byte{0, 0}, Active: []byte{0}, Holes: []byte{2}, AvailabilityKnown: true, PiecesTotal: 2}
-	if st := presented(resolveStatus(nil, nil, holes), true); st.State != "idle" || !bar(st) || st.Missing == "" {
-		t.Errorf("idle with holes draws the bar: %+v", st)
-	}
-	db := &vaultModels.Resource{Funded: true}
-	// Vault waiting for seeders: the purple bar over what the cache holds,
-	// as the approved design (2026-09-25) draws it.
-	waiting := presented(resolveStatus(db, &vault.Resource{Status: vault.StatusQueued}, &TorrentStatsData{Total: 100, Fill: []byte{255, 0}, Active: []byte{0}, Live: true, LiveFor: noSeedersAfter, PiecesTotal: 2}), true)
-	if waiting.State != "vault_waiting" || !bar(waiting) {
-		t.Errorf("waiting for seeders draws the cache's pieces: %+v", waiting)
-	}
-	failed := presented(resolveStatus(db, &vault.Resource{Status: vault.StatusFailed, StoredSize: 30, TotalSize: 100}, &TorrentStatsData{Total: 100, Completed: 30, Fill: []byte{255, 0}, Active: []byte{0}, PiecesTotal: 2}), true)
-	if failed.State != "vault_failed" || !bar(failed) {
-		t.Errorf("a failed transfer with stored pieces keeps its bar: %+v", failed)
-	}
-	// The dashboard's rows draw the badge and the fill, never the bar:
-	// its data was three quarters of a row's bytes.
-	dash := presented(resolveStatus(nil, nil, &TorrentStatsData{Total: 100, Completed: 10, Seeders: 1, Fill: []byte{255, 0}, Active: []byte{1}, Holes: []byte{2}, AvailabilityKnown: true, PiecesTotal: 2}), false)
-	if dash.Pieces != "" || dash.Active != "" || dash.Missing != "" || dash.PiecesLabel != "" || dash.Badge == nil {
-		t.Errorf("the dashboard got the bar: %+v", dash)
-	}
 }
 
 // The verdict is earned, not assumed: nothing is said about partially cached

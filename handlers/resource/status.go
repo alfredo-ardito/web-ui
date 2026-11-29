@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	log "github.com/sirupsen/logrus"
 	csrf "github.com/utrack/gin-csrf"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -21,10 +20,7 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics"
 	"github.com/webtor-io/web-ui/services/statusview"
-	vault "github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
-
-	vaultModels "github.com/webtor-io/web-ui/models/vault"
 )
 
 // TorrentStatus represents the current combined status of a torrent. On the
@@ -442,75 +438,11 @@ func (m *pieceMap) holes() []byte {
 	return bits
 }
 
-// resolveStatus is a pure function that determines the combined torrent status
-// from vault DB state, vault API state, and torrent seeding stats.
-// Priority: vaulted > vaulting > cached > caching > idle.
-func resolveStatus(dbResource *vaultModels.Resource, apiResource *vault.Resource, stats *TorrentStatsData) *TorrentStatus {
-	vaultState := resolveVaultState(dbResource, apiResource)
-	cachingState := resolveCachingState(stats)
-
-	if vaultState.State == "vaulted" {
-		return vaultState
-	}
-	if vaultState.State == "vaulting" || vaultState.State == "vault_failed" {
-		vaultState.withSwarm(stats)
-		// Funded, nothing stored, and the seeder sees nobody: the transfer is
-		// not slow, it is waiting for a swarm that is not there. Saying so is
-		// the difference between "stuck at 0%" and "no seeders yet". Only
-		// once this stream has seen the swarm live, and empty, for
-		// noSeedersAfter (a page open or a reconnect starts over): a cold
-		// reply (nobody streams the torrent and Vault has not started on it
-		// -- a pledge still in Vault's queue) has no swarm by design, and
-		// read as one it told the user who had just paid "no seeders online,
-		// points returned"; a swarm just come live (Vault's first read loaded
-		// the torrent, and the stream turns live by itself: torrent-web-seeder
-		// Stat.StatStream peeks every tick) is empty for tens of seconds
-		// while the seeder reaches trackers and the DHT -- the caching
-		// badge's verdict waits as long. Not for
-		// content whole in the cache: Vault takes it from there, no swarm
-		// needed (a cached torrent's stats are the synthetic "cached" ones,
-		// with nobody in them).
-		if vaultState.State == "vaulting" && vaultState.Progress == 0 && stats != nil && stats.LiveFor >= noSeedersAfter && stats.Seeders == 0 && stats.Peers == 0 && !stats.whole() {
-			vaultState.State = "vault_waiting"
-		}
-		return vaultState
-	}
-	// Cached, caching, or idle -- idle with the swarm the seeder reports,
-	// when it does: who is there ("Waiting (14 seeders)"), and whether they
-	// have the pieces at all.
-	return cachingState
-}
-
-func resolveVaultState(dbResource *vaultModels.Resource, apiResource *vault.Resource) *TorrentStatus {
-	if dbResource == nil {
-		return &TorrentStatus{State: "idle"}
-	}
-	if dbResource.Vaulted {
-		return &TorrentStatus{State: "vaulted"}
-	}
-	if !dbResource.Funded {
-		return &TorrentStatus{State: "idle"}
-	}
-	// Funded but not vaulted — check API for progress
-	if apiResource == nil {
-		return &TorrentStatus{State: "vaulting", Progress: 0}
-	}
-	switch apiResource.Status {
-	case vault.StatusProcessing:
-		return &TorrentStatus{State: "vaulting", Progress: apiResource.GetProgress()}
-	case vault.StatusCompleted:
-		return &TorrentStatus{State: "vaulted"}
-	case vault.StatusQueued:
-		return &TorrentStatus{State: "vaulting", Progress: 0}
-	default:
-		// Failed (or unknown): still funded and the system retries, but the
-		// user deserves to know the last attempt did not go through — this
-		// used to render as "Vaulting N%" forever. The API's error text is
-		// not passed on: it is the Vault worker's raw error, which quotes
-		// the URL it fetched (token and api-key included), and nothing on
-		// the page shows it.
-		return &TorrentStatus{State: "vault_failed", Progress: apiResource.GetProgress()}
-	}
+// resolveStatus is the torrent status from the seeder's stats: cached,
+// caching, or idle -- idle with the swarm the seeder reports, when it does:
+// who is there ("Waiting (14 seeders)"), and whether they have the pieces.
+func resolveStatus(stats *TorrentStatsData) *TorrentStatus {
+	return resolveCachingState(stats)
 }
 
 func resolveCachingState(stats *TorrentStatsData) *TorrentStatus {
@@ -536,17 +468,10 @@ func resolveCachingState(stats *TorrentStatsData) *TorrentStatus {
 	return (&TorrentStatus{State: "caching", Progress: progress}).withSwarm(stats)
 }
 
-// prepareInitialStatus computes the initial status for SSR (vault DB only, no SSE connection).
+// prepareInitialStatus is the status the page renders with before the stream
+// says anything: idle.
 func (s *Handler) prepareInitialStatus(ctx context.Context, resourceID string) *TorrentStatus {
-	if s.statusVault == nil {
-		return &TorrentStatus{State: "idle"}
-	}
-	dbResource, err := s.statusVault.GetResource(ctx, resourceID)
-	if err != nil {
-		log.WithError(err).Warn("failed to get vault resource for initial status")
-		return &TorrentStatus{State: "idle"}
-	}
-	return resolveStatus(dbResource, nil, nil)
+	return &TorrentStatus{State: "idle"}
 }
 
 // status is the SSE endpoint handler for real-time torrent status updates.
@@ -954,72 +879,9 @@ func debugPieces(pattern string) (fill, active []byte, total int) {
 	return fill, active, PieceBuckets * 4
 }
 
-// statusVault is what the status reads from Vault (*vault.Vault): the
-// resource's row in the database, and the Vault API's transfer for a funded
-// one.
-type statusVault interface {
-	GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error)
-	GetVaultAPIResource(ctx context.Context, resourceID string) (*vault.Resource, error)
-}
-
 // firstStatusWait caps how long the stream's first message waits for the
 // seeder's first frame (statusLoop).
 const firstStatusWait = 3 * time.Second
-
-// The loop asks Vault every vaultPollEvery ticks (a second each) while it
-// matters within seconds, every vaultIdlePollEvery otherwise, and every
-// vaultedPollEvery once the torrent is vaulted (vaultPollTicks). Each read
-// is bounded by vaultReadTimeout: the loop waits on it.
-const (
-	vaultPollEvery     = 2
-	vaultedPollEvery   = 30
-	vaultIdlePollEvery = 15
-	vaultReadTimeout   = 2 * time.Second
-)
-
-// vaultPollTicks is how many ticks apart the loop asks Vault. Often while a
-// transfer is under way (funded, not vaulted: its progress) and while the
-// viewer is signed in -- a pledge is a click away, and the page does not
-// reopen its stream after one, so "vaulting" shows up on this stream's next
-// read. Otherwise the torrent changes only when someone else pledges, and a
-// tab stays open for hours (p99 4.3 h, 2026-10-02): every 2 s that was most
-// of the database's reads. Vaulted is final on this page (the stream stays
-// open only for the viewer's link): far less often still.
-func vaultPollTicks(db *vaultModels.Resource, signedIn bool) int {
-	switch {
-	case db != nil && db.Vaulted:
-		return vaultedPollEvery
-	case db != nil && db.Funded, signedIn:
-		return vaultPollEvery
-	}
-	return vaultIdlePollEvery
-}
-
-// readVault is Vault's word on the resource, bounded: the database row, and
-// the Vault API's transfer for a funded one. A failed read keeps what the
-// last one said, the row (db) and the transfer (last): a database that
-// spent the whole budget leaves the API's call an expired context, and a
-// transfer under way read "Saving 0%" for as long as the pool stayed
-// exhausted.
-func (s *Handler) readVault(ctx context.Context, resourceID string, db *vaultModels.Resource, last *vault.Resource) (*vaultModels.Resource, *vault.Resource) {
-	ctx, cancel := context.WithTimeout(ctx, vaultReadTimeout)
-	defer cancel()
-	dbRes, err := s.statusVault.GetResource(ctx, resourceID)
-	if err != nil {
-		log.WithError(err).WithField("resourceID", resourceID).Warn("failed to get vault resource for status")
-	} else {
-		db = dbRes
-	}
-	if db == nil || !db.Funded || db.Vaulted {
-		return db, nil
-	}
-	apiRes, err := s.statusVault.GetVaultAPIResource(ctx, resourceID)
-	if err != nil {
-		log.WithError(err).WithField("resourceID", resourceID).Warn("failed to get vault api resource for status")
-		return db, last
-	}
-	return db, apiRes
-}
 
 // statusLoop runs in a background goroutine, computing status updates and sending them to the channel.
 // For the resource page (env.withView) it also follows the viewer's own thp
@@ -1035,8 +897,6 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 	// shown: the states (key and mode) this stream has sent, each counted
 	// once (metrics.StatusView): which states the page shows at all.
 	shown := map[string]bool{}
-	var lastDBResource *vaultModels.Resource
-	var lastAPIResource *vault.Resource
 
 	// The viewer's own link (thp /session-stats), opened once the export
 	// response says which node serves them — cached content included. Each
@@ -1053,8 +913,6 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
 
-	vaultTick := 0
-
 	// Nothing goes out before the stats stream has said something, up to
 	// firstStatusWait: connected, it has no frame yet, and the status
 	// without one is "idle" -- a partly cached torrent blinked from the
@@ -1065,14 +923,9 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		if !stats.answered && now.Sub(started) < firstStatusWait {
 			return true
 		}
-		status := stats.status(lastDBResource, lastAPIResource, now)
+		status := stats.status(now)
 		status.settling = status.settling && !env.hold.Moved()
 		env.present(status, env.viewer(sess, now), env.last(sess, now), sizeBytes, 0, now)
-		// A vaulted torrent's page stream stays open for the viewer's own
-		// link; once that link cannot come, nothing is left to say.
-		if env.withView && status.State == "vaulted" && sess.dead() {
-			status.Final = true
-		}
 		msg := encodeStatus(status, env)
 		if msg.data == lastJSON {
 			return true
@@ -1088,11 +941,6 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 			return false
 		}
 		return !msg.end
-	}
-
-	// Fetch vault state before first send to avoid idle→vaulted flicker
-	if s.statusVault != nil {
-		lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, nil, nil)
 	}
 
 	for {
@@ -1134,11 +982,6 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 			}
 
 		case <-ticker.C:
-
-			vaultTick++
-			if s.statusVault != nil && vaultTick%vaultPollTicks(lastDBResource, env.signedIn) == 0 {
-				lastDBResource, lastAPIResource = s.readVault(ctx, resourceID, lastDBResource, lastAPIResource)
-			}
 
 			stats.tick(time.Now())
 

@@ -11,13 +11,11 @@ import (
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/claims"
-	"github.com/webtor-io/web-ui/services/vault"
 )
 
 type Handler struct {
 	nats   *cs.NATS
 	pg     *cs.PG
-	vault  *vault.Vault
 	claims *claims.Claims
 	// ci follows the seeder's cache events (cached.go); nil leaves them unread.
 	ci   cacheIndexer
@@ -27,7 +25,7 @@ type Handler struct {
 	done   chan struct{}
 }
 
-func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Claims, index *cache_index.CacheIndex) *Handler {
+func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, cl *claims.Claims, index *cache_index.CacheIndex) *Handler {
 	if !c.Bool(useEventHandlerFlag) {
 		return nil
 	}
@@ -39,7 +37,6 @@ func New(c *cli.Context, nats *cs.NATS, pg *cs.PG, v *vault.Vault, cl *claims.Cl
 		ci:     ci,
 		nats:   nats,
 		pg:     pg,
-		vault:  v,
 		claims: cl,
 		done:   make(chan struct{}),
 	}
@@ -52,10 +49,6 @@ func (h *Handler) Serve() error {
 		return nil
 	}
 	js, err := nc.JetStream()
-	if err != nil {
-		return err
-	}
-	err = h.subscribe(js, "common", "resource.vaulted", "web-ui-resource-vaulted", h.resourceVaulted, 0)
 	if err != nil {
 		return err
 	}

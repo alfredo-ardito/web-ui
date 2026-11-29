@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	uuid "github.com/satori/go.uuid"
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
@@ -199,7 +198,7 @@ func txPage() *w.Context {
 	}
 	// Vault configured, an anonymous viewer: the hint's Vault link leads
 	// to the login first, the way the page's own Vault button does.
-	return &w.Context{Lang: "ru", Data: gd, User: &auth.User{}, CSRF: "csrf-token", Path: "/" + intentHash, Vault: true}
+	return &w.Context{Lang: "ru", Data: gd, User: &auth.User{}, CSRF: "csrf-token", Path: "/" + intentHash}
 }
 
 func txRender(t *testing.T, tpl *template.Template, name string, data any) string {
@@ -236,7 +235,6 @@ func TestTransferStatusSSR(t *testing.T) {
 				"data-tx-badge ": 1,
 				"data-tx-row":    4,
 				"data-tx-hint":   1,
-				"data-tx-vault":  1,
 				"data-tx-bar":    1,
 				`class="tx-ln"`:  2,
 				`class="tx-hd"`:  2,
@@ -286,8 +284,7 @@ func TestTransferStatusSSR(t *testing.T) {
 			}
 			// Hidden slots: one per node, segment and row that is not shown,
 			// plus the box pair and the details' box when there is no plan,
-			// the hint without one, and the Vault link where it is not
-			// offered.
+			// and the hint without one.
 			hidden := 0
 			for _, n := range v.Nodes {
 				if !n.Show {
@@ -314,45 +311,10 @@ func TestTransferStatusSSR(t *testing.T) {
 			if hint == "" {
 				hidden++
 			}
-			if !v.Vault {
-				hidden++
-			}
 			if n := count(html, " hidden"); n != hidden {
 				t.Errorf("%d hidden slots, want %d", n, hidden)
 			}
 		})
-	}
-}
-
-// The Vault link is the page's Vault button in words: the pledge form for a
-// signed-in viewer, the login first for anyone else -- and nothing at all
-// where Vault is not configured (capability, not deployment: CLAUDE.md).
-func TestTransferStatusVaultLink(t *testing.T) {
-	tpl := txTemplates(t)
-	var missing *statusview.View
-	for _, st := range txStates(t) {
-		if st.Design == "missing_idle" {
-			missing = st.Status.View
-		}
-	}
-	anon := txPage()
-	html := txBlock(txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(anon, missing)))
-	if !strings.Contains(html, `href="/ru/login?from=vault&return-url=%2fru%2f`+intentHash+`" data-async-target="main" data-umami-event="vault-clicked-anonymous" data-umami-event-location="status">`) {
-		t.Errorf("anonymous: the login first:\n%s", html)
-	}
-	if !strings.Contains(html, "Сохранить в Vault — догрузит сам") {
-		t.Error("the link's words")
-	}
-	signedIn := txPage()
-	signedIn.User = &auth.User{ID: uuid.FromStringOrNil("7c1b5f7e-4f4e-4b43-9d4e-1f9a1b2c3d4e")}
-	html = txBlock(txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(signedIn, missing)))
-	if !strings.Contains(html, `href="/ru/`+intentHash+`?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" data-umami-event="vault-clicked" data-umami-event-location="status">`) {
-		t.Errorf("signed in: the pledge form:\n%s", html)
-	}
-	noVault := txPage()
-	noVault.Vault = false
-	if html := txBlock(txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(noVault, missing))); strings.Contains(html, "data-tx-vault") || strings.Contains(html, "Vault — ") {
-		t.Errorf("no Vault configured, yet a link:\n%s", html)
 	}
 }
 

@@ -35,7 +35,6 @@ import (
 	co "github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/libapi"
 	usettings "github.com/webtor-io/web-ui/services/user_settings"
-	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -51,7 +50,6 @@ type Handler struct {
 	api          *restapi.Api
 	pg           *cs.PG
 	jobs         *j.Jobs
-	vault        *vault.Vault
 	userSettings *usettings.Service
 	limiter      *libapi.RateLimiter
 	// domain is the site's public base URL; device verification URIs and the
@@ -67,7 +65,7 @@ type Handler struct {
 	keyOrigins map[string]bool
 }
 
-func RegisterHandler(c *cli.Context, r *gin.Engine, pg *cs.PG, ats *at.AccessToken, sapi *restapi.Api, jobs *j.Jobs, v *vault.Vault, us *usettings.Service, rdb redis.UniversalClient) {
+func RegisterHandler(c *cli.Context, r *gin.Engine, pg *cs.PG, ats *at.AccessToken, sapi *restapi.Api, jobs *j.Jobs, us *usettings.Service, rdb redis.UniversalClient) {
 	if c.Bool(co.DisableAPIFlag) {
 		return
 	}
@@ -76,7 +74,6 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, pg *cs.PG, ats *at.AccessTok
 		api:          sapi,
 		pg:           pg,
 		jobs:         jobs,
-		vault:        v,
 		userSettings: us,
 		limiter:      libapi.NewRateLimiter(c).WithRedis(rdb, "rl:api"),
 		domain:       strings.TrimSuffix(c.String(co.DomainFlag), "/"),
@@ -136,10 +133,6 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, pg *cs.PG, ats *at.AccessTok
 	gr.PATCH("/library/:resource_id", h.renameLibrary)
 	gr.DELETE("/library/:resource_id", h.deleteLibrary)
 
-	gr.GET("/vault", h.getVault)
-	gr.POST("/vault/pledges", h.postVaultPledge)
-	gr.GET("/vault/pledges/:resource_id", h.getVaultPledge)
-	gr.DELETE("/vault/pledges/:resource_id", h.deleteVaultPledge)
 
 	gr.GET("/profile", h.getProfile)
 	gr.PATCH("/profile", h.patchProfile)

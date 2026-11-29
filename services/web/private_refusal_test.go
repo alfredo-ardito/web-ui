@@ -31,8 +31,8 @@ func TestNewPrivateRefusal(t *testing.T) {
 			if r.SignIn != tc.signIn || r.Upload != tc.upload {
 				t.Errorf("SignIn=%v Upload=%v, want %v/%v", r.SignIn, r.Upload, tc.signIn, tc.upload)
 			}
-			if r.VaultKept || r.Target != "" {
-				t.Errorf("VaultKept=%v Target=%q: the caller sets these", r.VaultKept, r.Target)
+			if r.Target != "" {
+				t.Errorf("Target=%q: the caller sets this", r.Target)
 			}
 		})
 	}

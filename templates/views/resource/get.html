@@ -306,11 +306,6 @@
             {{ end }}
             <div class="col-[2/3] row-start-2 sm:row-start-3 min-w-0">
                 <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ template "vault/button" (withContext $ .Data.VaultButton) }}`}}" data-async-get="">
-                        {{ if .Vault }}
-                            {{ template "vault/button" (withContext $ .VaultButton) }}
-                        {{ end }}
-                    </div>
                     <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                         {{ template "library/button" (withContext $ .Resource) }}
                     </div>
@@ -374,11 +369,6 @@
             {{ end }}
             <div class="col-[2/3] row-start-2 sm:row-start-3 min-w-0">
                 <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-                    <div id="pledge-button" class="shrink-0" data-async-layout="{{`{{ template "vault/button" (withContext $ .Data.VaultButton) }}`}}" data-async-get="">
-                        {{ if .Vault }}
-                            {{ template "vault/button" (withContext $ .VaultButton) }}
-                        {{ end }}
-                    </div>
                     <div id="library-button" class="shrink-0" data-async-layout="{{`{{ with .Data }}{{ if has . "Resource" }}{{ template "library/button" (withContext $ .Resource) }}{{ end }}{{ end }}`}}">
                         {{ template "library/button" (withContext $ .Resource) }}
                     </div>
@@ -418,11 +408,6 @@
     <div id="content" class="scroll-mt-18" data-async-layout="{{`{{ template "resource/content" . }}`}}" data-async-update-title="{{`{{ template "title" . }} | Webtor.io`}}" data-async-update-nav="{{`{{ template "nav" . }}`}}">
     {{ template "resource/content" $ }}
     </div>
-    {{ if and ($.User | hasAuth) .Vault }}
-        <div id="pledge-modal" data-async-layout="{{`{{ template "vault/pledge-modal" (withContext $ .Data) }}`}}">
-            {{ template "vault/pledge-modal" (withContext $ .) }}
-        </div>
-    {{ end }}
     {{ if and ($.User | hasAuth) (or .Movie .Series) }}
         <div id="rate-modal" data-async-layout="{{`{{ template "user_video_status/rate-modal" (withContext $ .Data) }}`}}">
             {{ template "user_video_status/rate-modal" (withContext $ .) }}

@@ -243,27 +243,6 @@ test('the piece bar hatches what nobody has, over the pulse, in both modes', () 
     assert.equal(cells[121].classList.contains('a'), false, 'the hatch, not the pulse');
 });
 
-// Where the pieces nobody has are the story, the hint ends with the way to
-// have them fetched anyway: the page's own Vault link, shown only then.
-test('the hint offers Vault only where pieces are missing', () => {
-    const { block, refs } = page();
-    const link = block.querySelector('[data-tx-vault]');
-    assert.ok(link, 'the page has the link (Vault configured)');
-    render(refs, byDesign.active);
-    assert.equal(link.hidden, true);
-    render(refs, byDesign.missing_idle);
-    assert.equal(link.hidden, false);
-    assert.equal(block.querySelector('[data-tx-htext]').textContent, byDesign.missing_idle.status.view.hint);
-    assert.equal(link.parentElement, refs.hint, 'in the hint, after its words');
-    render(refs, byDesign.vault_missing);
-    assert.equal(link.hidden, true, 'Vault already has it');
-    render(refs, byDesign.missing);
-    assert.equal(link.hidden, false);
-    render(refs, byDesign.cached);
-    assert.equal(link.hidden, true);
-    assert.equal(refs.hint.hidden, true);
-});
-
 test('a message that repeats the picture writes nothing', async () => {
     const { block, refs } = page();
     render(refs, byDesign.tier_dl);

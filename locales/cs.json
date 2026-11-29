@@ -29,6 +29,7 @@
     "home.dropzoneHint": "nebo klikni pro výběr",
     "home.noSizeLimit": "Bez limitu velikosti",
     "home.tryDemo": "Vyzkoušej demo",
+    "home.openInput": "Magnetický odkaz nebo soubor torrent",
     "home.gotIt": "rozumím!",
     "home.ok": "ok",
     "ext.download.failed": "Rozšíření soubor nepředalo — aktualizuj ho, nebo nahraj soubor .torrent ručně.",

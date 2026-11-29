@@ -29,6 +29,7 @@
     "home.dropzoneHint": "ou cliquez pour parcourir",
     "home.noSizeLimit": "Aucune limite de taille",
     "home.tryDemo": "Essayer la démo",
+    "home.openInput": "Lien magnet ou fichier torrent",
     "home.gotIt": "compris !",
     "home.ok": "ok",
     "ext.download.failed": "L'extension n'a pas transmis le fichier. Mettez-la à jour ou envoyez vous-même le fichier .torrent.",

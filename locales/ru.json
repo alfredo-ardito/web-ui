@@ -29,6 +29,7 @@
     "home.dropzoneHint": "или нажмите для выбора",
     "home.noSizeLimit": "Без ограничений",
     "home.tryDemo": "Попробовать демо",
+    "home.openInput": "Magnet-ссылка или торрент-файл",
     "home.gotIt": "понятно!",
     "home.ok": "ок",
     "ext.download.failed": "Расширение не передало файл — обновите расширение или загрузите .torrent-файл вручную.",

@@ -29,6 +29,7 @@
     "home.dropzoneHint": "of klik om te bladeren",
     "home.noSizeLimit": "Geen groottelimiet",
     "home.tryDemo": "Probeer de demo",
+    "home.openInput": "Magnetlink of torrentbestand",
     "home.gotIt": "begrepen!",
     "home.ok": "ok",
     "ext.download.failed": "De extensie heeft het bestand niet doorgegeven — werk de extensie bij of upload het .torrent-bestand zelf.",

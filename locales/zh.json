@@ -29,6 +29,7 @@
     "home.dropzoneHint": "或点击选择文件",
     "home.noSizeLimit": "无大小限制",
     "home.tryDemo": "试用演示",
+    "home.openInput": "磁力链接或种子文件",
     "home.gotIt": "知道了",
     "home.ok": "确定",
     "ext.download.failed": "扩展未能传递文件，请更新扩展，或手动上传 .torrent 文件。",

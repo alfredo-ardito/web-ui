@@ -29,6 +29,7 @@
     "home.dropzoneHint": "veya seçmek için tıkla",
     "home.noSizeLimit": "Boyut sınırı yok",
     "home.tryDemo": "Demoyu dene",
+    "home.openInput": "Magnet bağlantısı veya torrent dosyası",
     "home.gotIt": "anladım!",
     "home.ok": "tamam",
     "ext.download.failed": "Eklenti dosyayı aktarmadı — eklentiyi güncelleyin ya da .torrent dosyasını kendiniz yükleyin.",

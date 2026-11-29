@@ -30,6 +30,7 @@
     "home.dropzoneHint": "or click to browse",
     "home.noSizeLimit": "No size limit",
     "home.tryDemo": "Try the demo",
+    "home.openInput": "Magnet link or torrent file",
     "home.gotIt": "got it!",
     "home.ok": "ok",
     "ext.download.failed": "The extension didn't pass the file on — update the extension or upload the .torrent file yourself.",

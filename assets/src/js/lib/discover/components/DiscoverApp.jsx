@@ -10,7 +10,7 @@ import { StreamModal } from './StreamModal';
 import { dedupeStreamsByHash, interleaveBySource } from '../stream';
 import { withCached } from '../availabilityClient';
 import { AddonWizard } from './AddonWizard';
-import { loadPrefs, savePrefs, getViewMode } from '../prefs';
+import { loadPrefs, savePrefs, getViewMode, rememberCatalog, rememberedCatalog } from '../prefs';
 import { useDiscoverUrl } from './useDiscoverUrl';
 import { restoreModalFromUrl, loadManifests, fetchUserStatuses, toggleWatched, rateVideo, unrateVideo, catalogChipClass, watchlistChipClass, viewModeChipClass, reviewsTab } from './discoverUtils';
 import { fetchWatchlistIds, fetchWatchlist, addToWatchlist, removeFromWatchlist } from '../watchlistClient';
@@ -222,9 +222,8 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                     const match = getCatalogsForType(catalogs, selectedType)
                         .find(c => client.namesAddon(urlCatalogBase, c.baseUrl) && c.id === urlCatalogId);
                     if (match) selectedCatalog = match;
-                } else if (prefs.catalogBase && prefs.catalogId) {
-                    const match = getCatalogsForType(catalogs, selectedType)
-                        .find(c => c.baseUrl === prefs.catalogBase && c.id === prefs.catalogId);
+                } else {
+                    const match = rememberedCatalog(selectedType, getCatalogsForType(catalogs, selectedType));
                     if (match) selectedCatalog = match;
                 }
 
@@ -307,25 +306,25 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         abortCatalog();
         savePrefs({ type });
         const catalogs = getCatalogsForType(state.catalogs, type);
-        const catalog = catalogs[0] || null;
+        const catalog = rememberedCatalog(type, catalogs) || catalogs[0] || null;
         url.push({
             type, 'catalog-base': client.addonKey(catalog?.baseUrl), 'catalog-id': catalog?.id, genre: null, ...clearedExtraParams(), page: null,
             id: null, season: null, episode: null, search: null, 'search-type': null,
         });
-        dispatch({ type: 'SELECT_TYPE', selectedType: type });
+        dispatch({ type: 'SELECT_TYPE', selectedType: type, catalog });
         forgetFilters(catalog);
     }, [state.catalogs, forgetFilters]);
 
     const selectCatalog = useCallback((catalog) => {
         abortCatalog();
-        savePrefs({ catalogBase: catalog.baseUrl, catalogId: catalog.id });
+        rememberCatalog(state.selectedType, catalog);
         url.push({
             'catalog-base': client.addonKey(catalog.baseUrl), 'catalog-id': catalog.id, genre: null, ...clearedExtraParams(), page: null,
             id: null, season: null, episode: null,
         });
         dispatch({ type: 'SELECT_CATALOG', catalog });
         forgetFilters(catalog);
-    }, [forgetFilters]);
+    }, [state.selectedType, forgetFilters]);
 
     // genre is the select's value, null for "All genres". The reducer
     // validates it against the catalog's options (genres.js genreFor).
@@ -894,7 +893,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                 const match = getCatalogsForType(base.catalogs, type || base.selectedType)
                     .find(c => client.namesAddon(catalogBase, c.baseUrl) && c.id === catalogId);
                 if (match) {
-                    savePrefs({ catalogBase: match.baseUrl, catalogId: match.id });
+                    rememberCatalog(type || base.selectedType, match);
                     dispatch({ type: 'SELECT_CATALOG', catalog: match });
                 }
             }

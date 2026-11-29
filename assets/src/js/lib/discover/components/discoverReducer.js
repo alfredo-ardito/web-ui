@@ -182,7 +182,8 @@ export function discoverReducer(state, action) {
         case 'SET_PHASE':
             return { ...state, phase: action.phase, errorMessage: action.message || '' };
         case 'SELECT_TYPE': {
-            const selectedCatalog = getCatalogsForType(state.catalogs, action.selectedType)[0] || null;
+            // action.catalog: the one remembered for this type, else the first.
+            const selectedCatalog = action.catalog || getCatalogsForType(state.catalogs, action.selectedType)[0] || null;
             return { ...state, selectedType: action.selectedType, selectedCatalog, selectedGenre: genreFor(selectedCatalog), selectedExtras: {}, items: [], skip: 0, hasMore: true, page: 0 };
         }
         case 'SELECT_CATALOG':

@@ -108,13 +108,43 @@ export function catalogFilter(cat) {
 // selects Discover shows beside the genre one. `genre`, `search` and `skip`
 // are handled on their own; a required extra has no default to pick, so it is
 // left out as the genre filter does.
+//
+// An extra with a single option is a switch: checked is that option, unchecked
+// is no value. `enabledWhen` ({ extra: [values] }, '' for "not set") is the
+// addon's word for when the extra means anything; outside it the control is
+// grayed out and its value is not sent (activeExtras) -- but kept, so it comes
+// back when the other select does.
 export function catalogExtraFilters(cat) {
     if (!Array.isArray(cat.extra)) return [];
     const out = [];
     for (const e of cat.extra) {
         if (!e || typeof e.name !== 'string' || ['genre', 'search', 'skip'].includes(e.name) || e.isRequired) continue;
         const options = [...new Set(names(e.options))];
-        if (options.length) out.push({ name: e.name, options });
+        if (!options.length) continue;
+        const f = { name: e.name, options };
+        if (options.length === 1) f.switch = true;
+        const when = e.enabledWhen;
+        if (when && typeof when === 'object' && !Array.isArray(when)) {
+            const clean = {};
+            for (const [k, v] of Object.entries(when)) if (Array.isArray(v)) clean[k] = v.filter(x => typeof x === 'string');
+            if (Object.keys(clean).length) f.enabledWhen = clean;
+        }
+        out.push(f);
+    }
+    return out;
+}
+
+// extraEnabled: whether the extra means anything with the other selects as
+// they are (always, without an enabledWhen).
+export function extraEnabled(filter, values) {
+    return Object.entries(filter.enabledWhen || {}).every(([name, allowed]) => allowed.includes(values?.[name] || ''));
+}
+
+// activeExtras: the values worth sending -- those of the extras that are on.
+export function activeExtras(catalog, values) {
+    const out = {};
+    for (const f of catalog?.extraFilters || []) {
+        if (values?.[f.name] != null && extraEnabled(f, values)) out[f.name] = values[f.name];
     }
     return out;
 }

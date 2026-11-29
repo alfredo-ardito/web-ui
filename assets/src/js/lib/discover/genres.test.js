@@ -92,3 +92,27 @@ test('filterOptions: genres by label in the page language, years in manifest ord
     assert.deepEqual(opts.map((o) => o.label), ['Боевик', 'Драма', 'Мультфильм']);
     assert.deepEqual(filterOptions(catalogFilter(year), tKey, 'en').map((o) => o.value), ['2026', '2025', '1920']);
 });
+
+test('an extra with one option is a switch; enabledWhen says when it means anything', async () => {
+    const { catalogExtraFilters, extraEnabled, activeExtras } = await import('./genres.js');
+    const cat = { extra: [
+        { name: 'sort', options: ['Newest added', 'Top rated'] },
+        { name: 'top_rated', options: ['Top rated'], enabledWhen: { sort: ['', 'Newest added'] } },
+        { name: 'plain', options: ['Only'], enabledWhen: 'nonsense' },
+    ] };
+    const [sort, top, plain] = catalogExtraFilters(cat);
+    assert.equal(sort.switch, undefined);
+    assert.equal(top.switch, true);
+    assert.deepEqual(top.enabledWhen, { sort: ['', 'Newest added'] });
+    assert.equal(plain.switch, true);
+    assert.equal(plain.enabledWhen, undefined, 'a malformed condition is no condition');
+
+    assert.equal(extraEnabled(top, {}), true, 'Sort not set');
+    assert.equal(extraEnabled(top, { sort: 'Newest added' }), true);
+    assert.equal(extraEnabled(top, { sort: 'Top rated' }), false);
+    assert.equal(extraEnabled(plain, { sort: 'Top rated' }), true);
+
+    const catalog = { extraFilters: [sort, top, plain] };
+    assert.deepEqual(activeExtras(catalog, { sort: 'Top rated', top_rated: 'Top rated', plain: 'Only' }), { sort: 'Top rated', plain: 'Only' }, 'kept but not sent while grayed out');
+    assert.deepEqual(activeExtras(catalog, { top_rated: 'Top rated' }), { top_rated: 'Top rated' });
+});

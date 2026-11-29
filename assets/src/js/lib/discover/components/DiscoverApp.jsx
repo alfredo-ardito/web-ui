@@ -28,7 +28,7 @@ import { AddonHealthChip } from './AddonHealthChip';
 import { t, langPath } from '../i18n';
 import { startProbe, decodedTokens, declaredTokens, takesPart } from '../../player/decode-declaration';
 import { usePlaybackContext } from '../usePlaybackContext';
-import { genreFor } from '../genres';
+import { genreFor, activeExtras } from '../genres';
 
 // The page URL carries a catalog's extra selects as f-<name>=<value>.
 const EXTRA_PREFIX = 'f-';
@@ -157,7 +157,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         const { signal } = abortRef.current;
 
         try {
-            const data = await client.fetchCatalog(catalog.baseUrl, catalog.type, catalog.id, skip, { signal, genre, extras });
+            const data = await client.fetchCatalog(catalog.baseUrl, catalog.type, catalog.id, skip, { signal, genre, extras: activeExtras(catalog, extras) });
             let metas = data.metas || [];
             if (skip > 0) {
                 const existingIds = new Set(currentItems.map(i => i.id));

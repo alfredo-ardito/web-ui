@@ -3,7 +3,7 @@ import { getSearchResultsForType } from './discoverReducer';
 import { chipClass } from './discoverUtils';
 import { t, tf } from '../i18n';
 import { getLang } from '../../i18n';
-import { filterOptions } from '../genres';
+import { filterOptions, extraEnabled } from '../genres';
 
 function typeLabel(type) {
     const key = `discover.type.${type.toLowerCase()}`;
@@ -155,7 +155,21 @@ export function ExtraSelectors({ filters, values, onSelect }) {
     if (!filters?.length) return null;
     return (
         <>
-            {filters.map(f => (
+            {filters.map(f => f.switch ? (
+                <label
+                    key={f.name}
+                    class={`flex items-center gap-2 h-8 px-3 rounded-lg border border-w-line bg-w-surface text-sm select-none ${extraEnabled(f, values) ? 'cursor-pointer text-w-text' : 'cursor-not-allowed opacity-50 text-w-muted'}`}
+                >
+                    <input
+                        type="checkbox"
+                        class="checkbox checkbox-sm"
+                        checked={values?.[f.name] === f.options[0]}
+                        disabled={!extraEnabled(f, values)}
+                        onChange={(e) => onSelect(f.name, e.target.checked ? f.options[0] : null)}
+                    />
+                    <span>{f.options[0]}</span>
+                </label>
+            ) : (
                 <div key={f.name}>
                     <select
                         class="select select-sm bg-w-surface border-w-line text-w-text w-full sm:w-auto"

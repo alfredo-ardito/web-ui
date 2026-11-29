@@ -120,6 +120,15 @@ A select after the catalog select filters the catalog by its `genre` extra. It w
 - **Analytics.** `discover-genre-selected` fires on a user's change in the select (see «Analytics»).
 - **What it can offer.** Only the addon's own options. Cinemeta has no option for kids, soap, politics or tv_movie, which come only from TMDB.
 
+## Other selects, switches and what is remembered
+
+A catalog's other optional extras with a fixed list of options (`catalogExtraFilters` in `genres.js`) show beside the genre select, in the manifest's order, as `f-<name>=<value>` in the URL.
+
+- **One option → a switch.** A checkbox: checked sends that option, unchecked sends nothing. YTS's "Top rated" and "Exclude documentaries" are two. "Top rated" means the newest release years first with the best rated first inside each year.
+- **`enabledWhen`.** A switch may carry `enabledWhen: { <extra>: [values] }` in the manifest (`''` means "not set"); other clients ignore it. Outside the condition the checkbox is grayed out and its value is not sent (`activeExtras`), but it stays saved and comes back with the other select. YTS's "Top rated" works only where Sort is Newest added, Newest release or not set.
+- **Remembered per catalog.** The genre and every select or switch are kept in `discover-prefs` (`catalogFilters.js`) and a catalog always opens with them: on load, on a type or catalog switch, after search. A link with filters of its own wins. A value the catalog no longer offers is dropped.
+- **The profile's language.** A `language` select with no value is filled with the profile's preferred language (`window._streamPrefs`, profile → Stremio settings) when the catalog offers it by that name ("English"). A select the viewer cleared on purpose (`unset` in the saved record) is not filled again.
+
 ## Localized Metadata
 
 Stremio addons (Cinemeta included) return English titles/descriptions regardless of `Accept-Language`. For non-English locales the grid and stream modal overlay translations served by the **server enrichment pipeline** — the same `LocalizableMapper` chain (today: TMDB) and `tmdb.localized` cache used by the resource page, library and AI recommendations.

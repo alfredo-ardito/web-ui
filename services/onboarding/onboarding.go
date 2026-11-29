@@ -138,13 +138,15 @@ func build(p *models.OnboardingProgress, paid bool, now time.Time) *Checklist {
 			UmamiEvent: "onboarding-library",
 		},
 		{
-			Key:        StepDiscover,
-			Done:       p.HasWatchlist,
-			TitleKey:   "onboarding.discover.title",
-			DescKey:    "onboarding.discover.desc",
-			CTAKey:     "onboarding.discover.cta",
-			Path:       "/discover",
-			Async:      true,
+			Key:      StepDiscover,
+			Done:     p.HasWatchlist,
+			TitleKey: "onboarding.discover.title",
+			DescKey:  "onboarding.discover.desc",
+			CTAKey:   "onboarding.discover.cta",
+			Path:     "/",
+			Fragment: "#discover",
+			// Fragment-bearing, so no async navigation.
+			Async:      false,
 			UmamiEvent: "onboarding-discover",
 		},
 	}

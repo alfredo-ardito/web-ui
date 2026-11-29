@@ -4,7 +4,6 @@ import (
 	"context"
 	"github.com/webtor-io/web-ui/services/cache_index"
 	"net/http"
-	"net/url"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -15,9 +14,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
-	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/transcodercaps"
-	"github.com/webtor-io/web-ui/services/web"
 )
 
 // addonView is the per-addon shape we serialize into the page bootstrap
@@ -39,7 +36,10 @@ type addonView struct {
 	FetchedAt  *time.Time `json:"fetchedAt,omitempty"`
 }
 
-type indexData struct {
+// Page is what the home page needs to start the Discover app: the account's
+// addons and stream settings and the transcoder's HEVC answer. The home page
+// writes it into window._addons, window._streamPrefs and window._passthrough.
+type Page struct {
 	Addons []addonView
 	// Prefs are the account's stream settings. The page needs them to say
 	// "nothing here matches what you asked for" — Discover shows every
@@ -87,19 +87,17 @@ type enricher interface {
 }
 
 type Handler struct {
-	tb template.Builder[*web.Context]
 	pg *cs.PG
 	en *enrich.Enricher
 	// ci answers which streams are already cached -- see availability.go.
 	ci availabilityLookup
 	// caps answers whether the transcoder passes HEVC through; see
-	// indexData.Passthrough.
+	// Page.Passthrough.
 	caps capabilityReader
 }
 
-func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.PG, en *enrich.Enricher, index *cache_index.CacheIndex, caps *transcodercaps.Service) {
+func RegisterHandler(r *gin.Engine, pg *cs.PG, en *enrich.Enricher, index *cache_index.CacheIndex, caps *transcodercaps.Service) {
 	h := &Handler{
-		tb: tm.MustRegisterViews("discover/*").WithLayout("main"),
 		pg: pg,
 		en: en,
 	}
@@ -109,7 +107,7 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.P
 	if caps != nil {
 		h.caps = caps
 	}
-	r.GET("/discover", h.index)
+	r.GET("/discover", toHome)
 	r.POST("/discover/localize", auth.HasAuth, h.localize)
 	r.POST("/discover/reviews", auth.HasAuth, h.reviews)
 	r.POST("/discover/credits", auth.HasAuth, h.credits)
@@ -117,36 +115,12 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.P
 	r.POST("/discover/poster", auth.HasAuth, h.savePoster)
 }
 
-func (h *Handler) index(c *gin.Context) {
-	u := auth.GetUserFromContext(c)
-	if !u.HasAuth() {
-		// Preserve the deep-link query (?id=ttXXXX&type=movie) and lang prefix
-		// so a guest landing on /ru/discover?id=… ends up back on the same
-		// title in the same language after signing in. The login page renders
-		// a contextual info card driven by from=discover.
-		lang := i18n.GetLang(c)
-		returnURL := i18n.LangPath(lang, "/discover")
-		if rq := c.Request.URL.RawQuery; rq != "" {
-			returnURL += "?" + rq
-		}
-		v := url.Values{
-			"from":       []string{"discover"},
-			"return-url": []string{returnURL},
-		}
-		c.Redirect(http.StatusFound, i18n.LangPath(lang, "/login")+"?"+v.Encode())
-		return
-	}
-
-	db := h.pg.Get()
-	if db == nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, errors.New("no db"))
-		return
-	}
-
-	addons, err := models.GetUserStremioAddonUrls(c.Request.Context(), db, u.ID)
+// LoadPage reads the Discover bootstrap for a signed-in account. caps may be
+// nil: the passthrough answer is then "unknown".
+func LoadPage(ctx context.Context, db *pg.DB, u *auth.User, caps capabilityReader) (*Page, error) {
+	addons, err := models.GetUserStremioAddonUrls(ctx, db, u.ID)
 	if err != nil {
-		_ = c.AbortWithError(http.StatusInternalServerError, errors.Wrap(err, "failed to get addon urls"))
-		return
+		return nil, errors.Wrap(err, "failed to get addon urls")
 	}
 
 	views := make([]addonView, len(addons))
@@ -164,11 +138,22 @@ func (h *Handler) index(c *gin.Context) {
 		}
 	}
 
-	h.tb.Build("discover/index").HTML(http.StatusOK, web.NewContext(c).WithData(&indexData{
+	return &Page{
 		Addons:      views,
-		Prefs:       streamPrefs(c.Request.Context(), db, u),
-		Passthrough: passthroughFor(h.caps),
-	}))
+		Prefs:       streamPrefs(ctx, db, u),
+		Passthrough: passthroughFor(caps),
+	}, nil
+}
+
+// toHome sends an old /discover link (a bookmark, a shared title link, the
+// ?setup-addons=1 deep link) to the home page, which now holds Discover, with
+// its query and language prefix kept.
+func toHome(c *gin.Context) {
+	to := i18n.LangPath(i18n.GetLang(c), "/")
+	if rq := c.Request.URL.RawQuery; rq != "" {
+		to += "?" + rq
+	}
+	c.Redirect(http.StatusFound, to)
 }
 
 // streamPrefs reads the account's stream settings for the page. A failure

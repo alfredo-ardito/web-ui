@@ -55,17 +55,6 @@ func loginCardFor(from string) *LoginCard {
 				"library.signInCard.feature4",
 			},
 		}
-	case "discover":
-		return &LoginCard{
-			NoteKey:  "auth.login.discoverNote",
-			IntroKey: "discover.signInCard.intro",
-			FeatureKeys: []string{
-				"discover.signInCard.feature1",
-				"discover.signInCard.feature2",
-				"discover.signInCard.feature3",
-				"discover.signInCard.feature4",
-			},
-		}
 	}
 	return nil
 }

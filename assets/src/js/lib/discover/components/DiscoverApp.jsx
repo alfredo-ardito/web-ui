@@ -124,7 +124,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
     const performSearchRef = useRef(null); // latest performSearch for popstate handler
     const pendingStreamRef = useRef(null); // stream to reload after wizard
 
-    const url = useDiscoverUrl('/discover');
+    const url = useDiscoverUrl('/');
 
     // What the stream modal's video switches go by (lib/discover/playback.js),
     // gathered from the page's first render, so the browser's probe has
@@ -1212,7 +1212,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         setShowWizard(true);
     }, [state.modal, state.selectedType, closeModal]);
 
-    // Deep link from the profile page ("Add from list"): /discover?setup-addons=1
+    // Deep link from the profile page ("Add from list"): /?setup-addons=1
     // reopens the addon picker for users who already have addons. The param is
     // consumed once so a reload or back navigation does not reopen it.
     // The param is read once at mount: Discover's own URL sync rewrites the

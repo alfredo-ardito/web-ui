@@ -18,7 +18,7 @@ const ADDON = 'https://addon.test';
 const FILM = 'tt0000001';
 
 const dom = new JSDOM('<!doctype html><html lang="en"><body><div id="root"></div></body></html>', {
-    url: `https://webtor.io/discover?type=movie&id=${FILM}`,
+    url: `https://webtor.io/?type=movie&id=${FILM}`,
     pretendToBeVisual: true,
 });
 const w = dom.window;

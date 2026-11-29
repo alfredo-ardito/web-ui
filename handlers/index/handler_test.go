@@ -47,7 +47,7 @@ func newHomeRouter(t *testing.T) *gin.Engine {
 	re := multitemplate.NewRenderer()
 	r.HTMLRender = re
 	tm := template.NewManager[*web.Context](re)
-	RegisterHandler(r, tm, nil)
+	RegisterHandler(r, tm, nil, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)
 	}

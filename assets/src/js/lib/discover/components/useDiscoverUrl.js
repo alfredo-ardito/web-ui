@@ -21,7 +21,7 @@ function buildUrlClean(params) {
     return window.location.pathname + search;
 }
 
-export function useDiscoverUrl(pathPrefix) {
+export function useDiscoverUrl(path) {
     const isPopstate = useRef(false);
     const handlerRef = useRef(null);
 
@@ -57,11 +57,13 @@ export function useDiscoverUrl(pathPrefix) {
     }, []);
 
     useEffect(() => {
-        // pathPrefix is the canonical (lang-less) path like '/discover'. The
-        // browser's pathname carries a /{lang} prefix on non-English locales,
-        // so strip it before comparing — otherwise popstate on /ru/discover
-        // never matches and the filter swallows the event.
-        const matches = () => stripLangPrefix(window.location.pathname).startsWith(pathPrefix);
+        // path is the canonical (lang-less) path of the page the app lives on,
+        // '/' for the home page. The browser's pathname carries a /{lang}
+        // prefix on non-English locales, so strip it before comparing —
+        // otherwise popstate on /ru never matches and the filter swallows the
+        // event. An exact match: every path starts with '/', and the filter
+        // must not swallow the back button's trip to another page.
+        const matches = () => stripLangPrefix(window.location.pathname) === path;
         const removeFilter = addPopstateFilter(matches);
         const listener = () => {
             if (!matches()) return;
@@ -74,7 +76,7 @@ export function useDiscoverUrl(pathPrefix) {
             removeFilter();
             window.removeEventListener('popstate', listener);
         };
-    }, [pathPrefix]);
+    }, [path]);
 
     return { push, replace, replaceAll, isPopstate, withPopstate, onPopstate };
 }

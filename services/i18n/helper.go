@@ -98,7 +98,7 @@ func NewHelper(svc *Service) *Helper {
 // T translates a message by key for the given language.
 // A locale missing the key degrades to the default-language (English) text,
 // not to the raw key — see resolve.
-// Template usage: {{ t $.Lang "nav.discover" }}
+// Template usage: {{ t $.Lang "nav.library" }}
 func (h *Helper) T(lang string, key string) string {
 	loc := h.svc.Localizer(lang)
 	msg, err := loc.Localize(&i18n.LocalizeConfig{MessageID: key})

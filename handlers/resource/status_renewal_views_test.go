@@ -73,7 +73,7 @@ func TestStatusRenewalOnAnotherView(t *testing.T) {
 			"asset":    func(string) template.HTML { return "" },
 			// Parsed, never run by the status slot.
 			"canonicalURL": stub, "demoMagnet": stub, "domain": stub, "has": stub,
-			"isPaid": stub, "promoOffer": stub, "seoFriendly": stub, "withContext": stub,
+			"isPaid": stub, "json": stub, "promoOffer": stub, "seoFriendly": stub, "withContext": stub,
 		})
 	tm.MustRegisterViews("*")
 	tm.MustRegisterViews("resource/*")

@@ -20,7 +20,7 @@ const CINEMETA_ROW = '6f1c2b0e-0000-4000-8000-000000000002';
 const CINEMETA = 'https://v3-cinemeta.strem.io';
 
 const dom = new JSDOM('<!doctype html><html lang="en"><body><div id="root"></div></body></html>', {
-    url: 'https://webtor.io/discover',
+    url: 'https://webtor.io/',
     pretendToBeVisual: true,
 });
 const w = dom.window;
@@ -89,13 +89,13 @@ const until = async (cond, what, ms = 3000) => {
 const param = () => new URLSearchParams(w.location.search).get('catalog-base');
 const leaked = () => written.filter((u) => decodeURIComponent(u).includes('addon.test'));
 
-// Opens /discover?<query> as the app's bootstrap would: Cinemeta first,
+// Opens /?<query> as the app's bootstrap would: Cinemeta first,
 // with no row, then the user's addon with its row id. seeds overrides the
 // bootstrap seeds (an addon the wizard just installed has none).
 // A test that reopens the page as a returning visitor keeps what the page stored.
 let keepStorage = false;
 function open(query, seeds = [{ id: '', url: CINEMETA }, { id: ADDON_ID, url: `${ADDON}/manifest.json` }], addonUrls = [CINEMETA, ADDON]) {
-    w.history.replaceState(null, '', `/discover?${query}`);
+    w.history.replaceState(null, '', `/?${query}`);
     if (!keepStorage) w.localStorage.clear();
     fetched = [];
     written = [];

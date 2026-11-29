@@ -1,8 +1,8 @@
 # Discover
 
-The Discover page (`/discover`) lets users browse and search movies and series from Cinemeta and their configured Stremio addons. It also hosts the AI-powered recommendation section at the top — see [ai_recommendations.md](./ai_recommendations.md) for the full spec of that feature (Claude-backed chips + free-form query + per-card reasons, opt-in via `AI_RECOMMENDATIONS_ENABLED`).
+Discover lives on the home page (`/`), under Continue Watching: it lets users browse and search movies and series from Cinemeta and their configured Stremio addons. There is no separate Discover page. `GET /discover` only redirects to `/` with its query and language prefix kept, so old bookmarks, shared title links (`/?id=tt…&type=movie`) and the profile's "Add from list" link (`/?setup-addons=1`) still work.
 
-Auth model: `/discover` requires auth. Anonymous visitors are redirected to `/login?from=discover&return-url=/discover?<RawQuery>` (both lang-prefixed via `i18n.LangPath`) — the handler preserves the original query string so a deep link like `/ru/discover?id=tt12042730&type=movie` round-trips intact through sign-in. The login page renders a contextual info card built from `discover.signInCard.intro` + `discover.signInCard.feature1..4` keys; library and vault use the same pattern. The card descriptor is selected server-side in `handlers/auth/handler.go::loginCardFor`. Client-side, popstate inside the Discover SPA also strips the lang prefix (see `assets/src/js/lib/discover/components/useDiscoverUrl.js`) so back/forward navigation works on /ru/discover.
+Auth model: the section is rendered for signed-in visitors only (`handlers/index` fills `Data.Discover` through `discover.LoadPage`); a guest sees the home page without it, and the `POST /discover/*` endpoints stay behind `auth.HasAuth`. Client-side, the Discover app syncs its state to the home page's own query string (`type`, `id`, `catalog`, …) and handles popstate only while the path is `/` (`useDiscoverUrl('/')`, an exact match after stripping the lang prefix, so back/forward to another page is not swallowed).
 
 ## Architecture
 
@@ -16,9 +16,8 @@ The UI is built with **Preact** (lightweight React alternative) using hooks (`us
 
 ### Files
 
-- `templates/views/discover/index.html` — page template with static header and `#discover-mount` div
-- `templates/partials/discover.html` — homepage ribbon with poster cards linking to `/discover`
-- `handlers/discover/handler.go` — serves the page, passes `AddonUrls` from user profile
+- `templates/views/index.html` — the home page; its Discover block writes `window._addons`, `_streamPrefs`, `_passthrough` and holds the `#discover-mount` div
+- `handlers/discover/handler.go` — `LoadPage` (the bootstrap data the home page embeds), the redirect from `/discover`, and the `POST /discover/*` endpoints
 - `handlers/stremio/stremio_addon_url/handler.go` — addon URL management including batch-add endpoint
 - `assets/src/js/app/discover.js` — entry point (mounts Preact app)
 - `assets/src/js/lib/discover/client.js` — `StremioClient` (API calls, LRU caching, AbortController support)
@@ -81,12 +80,6 @@ The UI is built with **Preact** (lightweight React alternative) using hooks (`us
 - **Preact** with `@babel/preset-react` using automatic JSX runtime (`importSource: "preact"`)
 - Webpack processes `.jsx?` files, resolves `.jsx` extensions
 - Tailwind purge includes `.jsx` files
-
-## Homepage Ribbon
-
-The discover ribbon (`templates/partials/discover.html`) shows a row of static movie poster cards on the homepage. Clicking the ribbon or "See more" navigates to `/discover` via `data-async-target="main"`.
-
-Controlled by `{{ if not .Tool }}` — hidden when the page is loaded as a tool/embed.
 
 ## Cinemeta (Default Catalogs)
 
@@ -227,7 +220,7 @@ Directors, creators (series) and the top-billed cast under the description — i
 Whether content-transcoder hands HEVC to the player as it is (HEVC
 passthrough) decides what Discover may promise about 4K HEVC. The page gets
 the transcoder's own answer as `window._passthrough = {"hevc": "on"|"off"|"unknown"}`
-(`handlers/discover` `indexData.Passthrough`). The stream modal's 4K switch
+(`handlers/discover` `Page.Passthrough`). The stream modal's 4K switch
 reads it ("Video switches" below).
 
 - **Where it comes from.** `services/transcodercaps` asks
@@ -473,8 +466,6 @@ Events tracked:
 - `discover-streams-loaded` — streams fetched for item (`type`, `id`, `count`)
 - `discover-wizard-opened` — addon wizard opened
 - `discover-wizard-installed` — addons installed via wizard (`count`)
-- `discover-ribbon-click` — homepage ribbon clicked
-- `discover-see-more-click` — "See more" link clicked on homepage
 - `watchlist-mode-changed` — Catalog | Watchlist switcher flipped (`mode`: `'catalog'`|`'watchlist'`)
 - `watchlist-added` — heart icon clicked on a card not yet in the list (`id`, `source`)
 - `watchlist-removed` — heart icon clicked on a card already in the list (`id`, `source`)

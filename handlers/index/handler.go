@@ -7,12 +7,15 @@ import (
 	"time"
 
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/web-ui/handlers/discover"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/transcodercaps"
 	"github.com/webtor-io/web-ui/services/web"
 
 	"github.com/gin-gonic/gin"
+	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/web-ui/services/template"
 )
 
@@ -20,17 +23,24 @@ type Data struct {
 	Instruction      string
 	ContinueWatching []*models.WatchHistory
 	Onboarding       *models.OnboardingChecklist
+	// Discover starts the Discover app under Continue Watching. Nil (a guest,
+	// or a page that is not GET /) hides the section.
+	Discover *discover.Page
 }
 
 type Handler struct {
-	tb template.Builder[*web.Context]
-	pg *cs.PG
+	tb   template.Builder[*web.Context]
+	pg   *cs.PG
+	caps *transcodercaps.Service
 }
 
-func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.PG) {
+// RegisterHandler registers GET /. caps answers whether the transcoder passes
+// HEVC through, which the Discover app on this page needs; nil reads as unknown.
+func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.PG, caps *transcodercaps.Service) {
 	h := &Handler{
-		tb: tm.MustRegisterViews("*").WithLayout("main"),
-		pg: pg,
+		tb:   tm.MustRegisterViews("*").WithLayout("main"),
+		pg:   pg,
+		caps: caps,
 	}
 	indexable := r.Group("", web.IndexFollow())
 	indexable.GET("/", h.index)
@@ -54,16 +64,27 @@ func (s *Handler) index(c *gin.Context) {
 		errArgs = web.ErrArgsFromQuery(c.Request.URL.Query())
 	}
 
-	Render(c, s.tb, s.pg, http.StatusOK, &Data{
-		Instruction: instruction,
-	}, errKey, errArgs)
+	data := &Data{Instruction: instruction}
+	if user := auth.GetUserFromContext(c); user.HasAuth() {
+		if db := s.pg.Get(); db != nil {
+			page, err := discover.LoadPage(c.Request.Context(), db, user, s.caps)
+			if err != nil {
+				// The rest of the home page still works without Discover.
+				log.WithError(err).Error("failed to load discover page data")
+			} else {
+				data.Discover = page
+			}
+		}
+	}
+
+	Render(c, s.tb, s.pg, http.StatusOK, data, errKey, errArgs)
 }
 
 // continueWatchingLimit is how many titles the Continue Watching ribbon holds.
 // Older ones drop off the end as new ones are watched.
 const continueWatchingLimit = 64
 
-// Render answers with the home page 
+// Render answers with the home page
 // under the given status, errKey (when set) shown above the form with the
 // numbers in errArgs (nil for a message that quotes none). GET / is its
 // 200; a resource URL that names nothing is its 404 (handlers/resource), which

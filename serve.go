@@ -361,7 +361,13 @@ func serve(c *cli.Context) error {
 	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, en)
 
 	// Setting IndexHandler
-	wi.RegisterHandler(r, tm, pg)
+	// The Discover app on the home page. The transcoder's HEVC passthrough answer is read in
+	// the background (services/transcodercaps); a page never waits for it.
+	caps := transcodercaps.New(c)
+	caps.Start()
+	defer caps.Close()
+
+	wi.RegisterHandler(r, tm, pg, caps)
 
 	// Setting UserVideoStatus service
 	uvs := uvss.New(pg.Get())
@@ -398,12 +404,8 @@ func serve(c *cli.Context) error {
 
 	sb := stremios.NewBuilder(c, pg, stremioAddonCl, sapi, requestURLMapper)
 
-	// Setting Discover. The transcoder's HEVC passthrough answer is read in
-	// the background (services/transcodercaps); a page never waits for it.
-	caps := transcodercaps.New(c)
-	caps.Start()
-	defer caps.Close()
-	discover.RegisterHandler(r, tm, pg, en, cacheIndex, caps)
+	// Setting Discover
+	discover.RegisterHandler(r, pg, en, cacheIndex, caps)
 
 	// Setting Discover Watchlist
 	discover_watchlist.RegisterHandler(r, pg, en)

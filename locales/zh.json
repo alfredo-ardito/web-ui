@@ -253,6 +253,7 @@
     "resource.close": "关闭",
     "resource.linkCopied": "链接已复制！",
     "resource.copyMagnet": "复制磁力链接",
+    "resource.backToList": "返回列表",
     "resource.magnetCopied": "磁力链接已复制！",
     "resource.content": "内容",
     "resource.download": "下载",

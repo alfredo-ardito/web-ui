@@ -7,6 +7,7 @@ import { initStreamToggle } from '../../lib/streamToggle';
 import '../../lib/share/share';
 import { takesPart, whenDeclared, setPendingFallback } from '../../lib/player/decode-declaration';
 import { hasJob } from '../../lib/actionBusy';
+import { homeReturnFor, armHomeReturn } from '../../lib/homeReturn';
 // Plot clamp: when the 3-line clamped paragraph overflows, cut the text
 // at the longest fitting prefix (shared findTextCut from lib/textClamp)
 // and append a clickable inline "\u2026" that expands the full plot; an
@@ -47,8 +48,38 @@ function initPlotClamp() {
     }
     renderCollapsed();
 }
+// "Back to the list": the link is in the page for everyone and shown only to
+// a viewer who came here from the home page's list, pointed at that list as
+// it was (lib/homeReturn.js).
+// The navbar's logo goes the same way while the way back is on offer. Returns
+// what undoes it.
+function initHomeReturn(root) {
+    const links = Array.from(root.querySelectorAll('[data-home-return]'));
+    const point = links.length ? homeReturnFor(links[0].dataset.resourceId) : null;
+    if (!point) return null;
+    for (const link of links) {
+        link.setAttribute('href', point.url);
+        link.hidden = false;
+        // Capture phase, before the async navigation takes the click.
+        link.addEventListener('click', armHomeReturn, true);
+    }
+    // On the document, not on the logo: the navbar is drawn again from every
+    // swap of the page (data-async-update-nav -- a file picked, the player
+    // started), and a listener on the old logo would go with it.
+    const onLogo = (e) => {
+        if (!e.target.closest || !e.target.closest('.navbar-start a')) return;
+        // A new tab or window keeps the logo's own address.
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        links[0].click();
+    };
+    document.addEventListener('click', onLogo, true);
+    return () => document.removeEventListener('click', onLogo, true);
+}
 av( async function() {
     initPlotClamp();
+    this._homeReturnStop = initHomeReturn(document);
     // Watch / Listen pressed while its player plays pauses it (once per
     // page: lib/streamToggle.js guards a second wiring).
     initStreamToggle(document);
@@ -181,5 +212,9 @@ av( async function() {
     if (this._landscapeFocusStop) {
         this._landscapeFocusStop();
         this._landscapeFocusStop = null;
+    }
+    if (this._homeReturnStop) {
+        this._homeReturnStop();
+        this._homeReturnStop = null;
     }
 });

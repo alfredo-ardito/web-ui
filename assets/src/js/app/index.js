@@ -1,4 +1,5 @@
 import av from '../lib/av';
+import { saveHomeReturn, resourceIdOf } from '../lib/homeReturn';
 
 // The hero section is re-rendered on every async nav into "main", so the
 // pointer listeners have to be torn down with it — hence the destroy hook.
@@ -15,6 +16,13 @@ function initContinueWatching(root) {
             // so the arrows are how a long row is reached.
             const track = arrow.closest('#continue-watching-ribbon')?.querySelector('[data-cw-track]');
             if (track) track.scrollBy({ left: Number(arrow.dataset.cwScroll) * track.clientWidth * 0.8, behavior: 'smooth' });
+            return;
+        }
+        // Opening a title: remember where on the home page it was, for the
+        // player page's way back.
+        const link = e.target.closest('[data-cw-card] a');
+        if (link) {
+            saveHomeReturn(resourceIdOf(link.getAttribute('href')));
             return;
         }
         const btn = e.target.closest('[data-cw-dismiss]');

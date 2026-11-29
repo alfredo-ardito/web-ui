@@ -11,6 +11,7 @@ import { dedupeStreamsByHash, interleaveBySource } from '../stream';
 import { withCached } from '../availabilityClient';
 import { AddonWizard } from './AddonWizard';
 import { loadPrefs, savePrefs, getViewMode, rememberCatalog, rememberedCatalog } from '../prefs';
+import { saveHomeReturn, takeHomeScroll } from '../../homeReturn';
 import { useDiscoverUrl } from './useDiscoverUrl';
 import { restoreModalFromUrl, loadManifests, fetchUserStatuses, toggleWatched, rateVideo, unrateVideo, catalogChipClass, watchlistChipClass, viewModeChipClass, reviewsTab } from './discoverUtils';
 import { fetchWatchlistIds, fetchWatchlist, addToWatchlist, removeFromWatchlist } from '../watchlistClient';
@@ -710,6 +711,10 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         const currentBackToEpisodes = state.modal?.backToEpisodes;
         const currentIdentity = modalIdentity(state.modal);
 
+        // Where the list was when this release was picked, for the player
+        // page's "Back to the list".
+        saveHomeReturn(infoHash);
+
         dispatch({ type: 'SHOW_MODAL', modal: {
             view: 'progress', title: currentTitle, poster: currentPoster, ...currentIdentity, logUrl: null, fileIdx: fileIdx != null ? fileIdx : null,
         }});
@@ -978,6 +983,20 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         modalItemIdRef.current = null;
         restoreModalFromUrl(id, url, openModalById, modalEpisodeRef);
     }, [state.phase, state.isSearchMode, state.searchLoading, state.searchResults.length, openModalById]);
+
+    // Back from a player page by its "Back to the list": once the list the URL
+    // names is on screen (its restored pages, the search results, the
+    // watchlist), put the page where the title was picked.
+    useEffect(() => {
+        if (state.phase !== 'ready' || restoreInProgressRef.current) return;
+        const listed = state.isSearchMode ? !state.searchLoading && state.searchResults.length > 0
+            : state.watchlistFilterEnabled ? state.watchlistItemsLoaded
+            : !state.catalogLoading && state.items.length > 0;
+        if (!listed) return;
+        const top = takeHomeScroll();
+        if (top != null) window.scrollTo({ top, behavior: 'instant' });
+    }, [state.phase, state.isSearchMode, state.searchLoading, state.searchResults.length, state.watchlistFilterEnabled,
+        state.watchlistItemsLoaded, state.catalogLoading, state.items.length]);
 
     // Sync state to URL
     useEffect(() => {

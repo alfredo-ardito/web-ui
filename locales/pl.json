@@ -253,6 +253,7 @@
     "resource.close": "Zamknij",
     "resource.linkCopied": "Link skopiowany!",
     "resource.copyMagnet": "Kopiuj link magnet",
+    "resource.backToList": "Wróć do listy",
     "resource.magnetCopied": "Link magnet skopiowany!",
     "resource.content": "Zawartość",
     "resource.download": "Pobierz",

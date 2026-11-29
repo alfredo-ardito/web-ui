@@ -297,6 +297,7 @@
     "resource.close": "Close",
     "resource.linkCopied": "Link copied!",
     "resource.copyMagnet": "Copy magnet link",
+    "resource.backToList": "Back to the list",
     "resource.magnetCopied": "Magnet link copied!",
     "resource.content": "Content",
     "resource.download": "Download",

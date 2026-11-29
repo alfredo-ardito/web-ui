@@ -176,6 +176,18 @@
 </script>
 {{ end }}{{ end }}
 {{ end }}
+{{/* The way back to the home page's list, where this title was picked: hidden
+     until app/resource/get.js shows it, and only when the viewer came from
+     there (lib/homeReturn.js). On the page twice (top and bottom), outside
+     the async targets so a file pick leaves it as it is. Called with
+     (withContext $ .Data). */}}
+{{ define "resource/back_to_list" }}
+<a href="{{ langPath .Ctx.Lang "/" }}" data-async-target="main" data-home-return data-resource-id="{{ .Data.Resource.ID }}" hidden
+   class="btn btn-sm btn-ghost border border-w-line text-w-sub gap-1.5 mb-4 hover:border-w-pink hover:text-base-content">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+    {{ t .Ctx.Lang "resource.backToList" }}
+</a>
+{{ end }}
 {{ define "main" }}
 {{/* Outside the cards on purpose: a page-level fixed bar nested inside the
      header card sat under its `overflow-hidden` (and one `transform` away
@@ -185,6 +197,7 @@
 <section class="min-h-screen pt-24 sm:pt-[120px] pb-20 px-3 sm:px-6">
   <div class="max-w-[900px] mx-auto">
     {{ with .Data }}
+    {{ template "resource/back_to_list" (withContext $ .) }}
     <div class="hidden sm:inline-flex badge badge-lg bg-w-pink/10 border-w-pink/30 text-w-pinkL gap-2 px-4 py-3 mb-5 text-xs font-semibold tracking-widest uppercase">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
@@ -413,6 +426,7 @@
             {{ template "user_video_status/rate-modal" (withContext $ .) }}
         </div>
     {{ end }}
+    <div class="mt-6">{{ template "resource/back_to_list" (withContext $ .) }}</div>
     {{ end }}
 
   </div>

@@ -12,6 +12,8 @@ import { withCached } from '../availabilityClient';
 import { AddonWizard } from './AddonWizard';
 import { loadPrefs, savePrefs, getViewMode, rememberCatalog, rememberedCatalog } from '../prefs';
 import { saveHomeReturn, takeHomeScroll } from '../../homeReturn';
+import { rememberFilters, startingFilters } from '../catalogFilters';
+import { getStreamPrefs } from '../streamPrefs';
 import { useDiscoverUrl } from './useDiscoverUrl';
 import { restoreModalFromUrl, loadManifests, fetchUserStatuses, toggleWatched, rateVideo, unrateVideo, catalogChipClass, watchlistChipClass, viewModeChipClass, reviewsTab } from './discoverUtils';
 import { fetchWatchlistIds, fetchWatchlist, addToWatchlist, removeFromWatchlist } from '../watchlistClient';
@@ -35,24 +37,20 @@ function extrasFromParams(params) {
     for (const [k, v] of params.entries()) if (k.startsWith(EXTRA_PREFIX) && k.length > EXTRA_PREFIX.length) out[k.slice(EXTRA_PREFIX.length)] = v;
     return out;
 }
-// The genre and extra selects are remembered per catalog in localStorage, so a
-// reload or a later visit opens the catalog as it was left. A link with its
-// own filters wins over them.
-const filterKey = (catalog) => catalog ? `${catalog.baseUrl}::${catalog.id}` : null;
-function savedFilters(catalog) {
-    const key = filterKey(catalog);
-    const f = key ? loadPrefs().filters?.[key] : null;
-    return f && typeof f === 'object' ? { genre: f.genre || null, extras: f.extras && typeof f.extras === 'object' ? f.extras : {} } : null;
-}
-function saveFilters(catalog, genre, extras) {
-    const key = filterKey(catalog);
-    if (!key) return;
-    savePrefs({ filters: { ...(loadPrefs().filters || {}), [key]: { genre: genre || null, extras: extras || {} } } });
-}
+// What a catalog is opened with (catalogFilters.js): the filters left on it,
+// and the profile's language in a language select nobody chose a value for.
+const startFor = (catalog) => startingFilters(catalog, getStreamPrefs().languageName);
 // Everything in the current URL's f-* params set to null, for url.push.
 function clearedExtraParams() {
     const out = {};
     for (const k of new URLSearchParams(window.location.search).keys()) if (k.startsWith(EXTRA_PREFIX)) out[k] = null;
+    return out;
+}
+// The url.push params for a catalog opened with `start` (startFor): its genre
+// and selects, every other f-* gone.
+function filterParams(catalog, start) {
+    const out = { genre: start.genre === genreFor(catalog) ? null : start.genre, ...clearedExtraParams() };
+    for (const [name, value] of Object.entries(start.extras)) out[EXTRA_PREFIX + name] = value;
     return out;
 }
 
@@ -228,8 +226,9 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                     if (match) selectedCatalog = match;
                 }
 
-                const saved = !urlGenre && !Object.keys(urlExtras).length ? savedFilters(selectedCatalog) : null;
-                dispatch({ type: 'INIT_SUCCESS', manifests, catalogs, selectedType, selectedCatalog, selectedGenre: urlGenre ?? saved?.genre ?? null, selectedExtras: saved ? saved.extras : urlExtras, addons, viewMode: getViewMode() });
+                // A link's own filters win; without any, the catalog opens as it was left.
+                const start = !urlGenre && !Object.keys(urlExtras).length ? startFor(selectedCatalog) : null;
+                dispatch({ type: 'INIT_SUCCESS', manifests, catalogs, selectedType, selectedCatalog, selectedGenre: urlGenre ?? start?.genre ?? null, selectedExtras: start ? start.extras : urlExtras, addons, viewMode: getViewMode() });
 
                 // Store page/modal restore targets
                 if (urlPage > 0) restoredPageRef.current = urlPage;
@@ -294,38 +293,34 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         });
     }, [state.items, state.searchResults, state.watchlistItems, state.isSearchMode, state.watchlistFilterEnabled, state.selectedType]);
 
-    // Choosing another catalog starts it with no filters (the reducer resets
-    // them), so what was remembered for it goes too: a later reload then opens
-    // what is on screen, not a stale choice.
-    const forgetFilters = useCallback((catalog) => saveFilters(catalog, null, {}), []);
-
     // --- Type/Catalog selection ---
-    // Each push writes the URL the state→URL sync is about to write (genre
-    // and page as the reducer resets them), so a switch writes one URL and
-    // Umami counts one pageview.
+    // Each push writes the URL the state→URL sync is about to write (the
+    // catalog's filters as they open, the page as the reducer resets it), so a
+    // switch writes one URL and Umami counts one pageview. A catalog opens
+    // with the filters left on it (catalogFilters.js), never reset.
     const selectType = useCallback((type) => {
         abortCatalog();
         savePrefs({ type });
         const catalogs = getCatalogsForType(state.catalogs, type);
         const catalog = rememberedCatalog(type, catalogs) || catalogs[0] || null;
+        const start = startFor(catalog);
         url.push({
-            type, 'catalog-base': client.addonKey(catalog?.baseUrl), 'catalog-id': catalog?.id, genre: null, ...clearedExtraParams(), page: null,
+            type, 'catalog-base': client.addonKey(catalog?.baseUrl), 'catalog-id': catalog?.id, ...filterParams(catalog, start), page: null,
             id: null, season: null, episode: null, search: null, 'search-type': null,
         });
-        dispatch({ type: 'SELECT_TYPE', selectedType: type, catalog });
-        forgetFilters(catalog);
-    }, [state.catalogs, forgetFilters]);
+        dispatch({ type: 'SELECT_TYPE', selectedType: type, catalog, genre: start.genre, extras: start.extras });
+    }, [state.catalogs]);
 
     const selectCatalog = useCallback((catalog) => {
         abortCatalog();
         rememberCatalog(state.selectedType, catalog);
+        const start = startFor(catalog);
         url.push({
-            'catalog-base': client.addonKey(catalog.baseUrl), 'catalog-id': catalog.id, genre: null, ...clearedExtraParams(), page: null,
+            'catalog-base': client.addonKey(catalog.baseUrl), 'catalog-id': catalog.id, ...filterParams(catalog, start), page: null,
             id: null, season: null, episode: null,
         });
-        dispatch({ type: 'SELECT_CATALOG', catalog });
-        forgetFilters(catalog);
-    }, [state.selectedType, forgetFilters]);
+        dispatch({ type: 'SELECT_CATALOG', catalog, genre: start.genre, extras: start.extras });
+    }, [state.selectedType]);
 
     // genre is the select's value, null for "All genres". The reducer
     // validates it against the catalog's options (genres.js genreFor).
@@ -334,7 +329,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         abortCatalog();
         url.push({ genre: genre === genreFor(catalog) ? null : genre, page: null, id: null, season: null, episode: null });
         dispatch({ type: 'SELECT_GENRE', genre });
-        saveFilters(catalog, genre, state.selectedExtras);
+        rememberFilters(catalog, { genre, extras: state.selectedExtras });
         window.umami?.track('discover-genre-selected', { type: catalog?.type, catalog: catalog?.id, genre: genre || 'all' });
     }, [state.selectedCatalog, state.selectedExtras]);
 
@@ -347,7 +342,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         abortCatalog();
         url.push({ [EXTRA_PREFIX + name]: value || null, page: null, id: null, season: null, episode: null });
         dispatch({ type: 'SET_EXTRAS', extras });
-        saveFilters(catalog, state.selectedGenre, extras);
+        rememberFilters(catalog, { genre: state.selectedGenre, extras, cleared: value ? null : name });
         window.umami?.track('discover-filter-selected', { type: catalog?.type, catalog: catalog?.id, filter: name });
     }, [state.selectedCatalog, state.selectedGenre, state.selectedExtras]);
 
@@ -364,11 +359,13 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
             const type = types[0] || null;
             const catalog = type ? getCatalogsForType(state.catalogs, type)[0] : null;
             url.push({
-                type, 'catalog-base': client.addonKey(catalog?.baseUrl), 'catalog-id': catalog?.id,
+                type, 'catalog-base': client.addonKey(catalog?.baseUrl), 'catalog-id': catalog?.id, ...filterParams(catalog, startFor(catalog)),
                 search: null, 'search-type': null, id: null, season: null, episode: null,
             });
         }
-        dispatch({ type: 'EXIT_SEARCH' });
+        const first = getCatalogsForType(state.catalogs, getTypes(state.catalogs)[0])[0] || null;
+        const start = startFor(first);
+        dispatch({ type: 'EXIT_SEARCH', genre: start.genre, extras: start.extras });
     }, [state.catalogs]);
 
     const performSearch = useCallback(async (query) => {

@@ -245,7 +245,7 @@ test('back and forward restore the genre', async () => {
     assert.equal(urlParam('genre'), 'Action');
 });
 
-test('another catalog drops the genre: a year catalog\'s newest year, none where the extra is not a year list', async () => {
+test('another catalog has its own genre: a year catalog\'s newest year, none where the extra is not a year list; coming back finds the genre left there', async () => {
     const root = openMeta({ type: 'movie' });
     await until(() => genreSelect(root) && shows(root, 'Top 0'), 'Popular');
     choose(genreSelect(root), 'Action');
@@ -264,9 +264,10 @@ test('another catalog drops the genre: a year catalog\'s newest year, none where
     assert.equal(genreSelect(root), null, 'no select for a required genre that is not a year');
     assert.equal(urlParam('genre'), null);
 
+    // Popular is opened with the genre it was left with, not reset.
     choose(root.querySelector('select'), `${META}::top`);
-    await until(() => genreSelect(root)?.value === '' && shows(root, 'Top 0'), 'Popular, all genres');
-    assert.equal(urlParam('genre'), null);
+    await until(() => genreSelect(root)?.value === 'Action' && shows(root, 'Act 0'), 'Popular, Action as left');
+    assert.equal(urlParam('genre'), 'Action');
 });
 
 test('the genre is remembered: opening Discover with no link restores it, a link overrides it', async () => {
@@ -408,14 +409,21 @@ test('each switch writes one URL', async () => {
     await step('the default year', () => choose(genreSelect(root), '2026'), () => shows(root, 'New 0'));
     assert.equal(urlParam('genre'), null);
     await step('a year', () => choose(genreSelect(root), '2025'), () => shows(root, 'Old 0'));
-    await step('a year to another catalog', () => choose(root.querySelector('select'), `${META}::top`), () => shows(root, 'Top 0'));
-    await actionPage2();
+    // A catalog opens with the genre left on it (Action), and the page is dropped.
+    const morePage = async () => {
+        await step('Load more', () => loadMore(root).click(), () => shows(root, 'More 0'), 1);
+        assert.equal(urlParam('page'), '1');
+    };
+    await step('a year to another catalog', () => choose(root.querySelector('select'), `${META}::top`), () => shows(root, 'Act 0'));
+    assert.equal(urlParam('genre'), 'Action');
+    assert.equal(urlParam('page'), null);
+    await morePage();
     await step('another type', () => typeTab(root, 'Series').click(), () => shows(root, 'Ser 0'));
-    await step('the first type', () => typeTab(root, 'Movie').click(), () => shows(root, 'Top 0'));
-    await actionPage2();
+    await step('the first type', () => typeTab(root, 'Movie').click(), () => shows(root, 'Act 0'));
+    await morePage();
     await step('search', () => typeSearch(root, 'matrix'), () => noResults(root));
-    await step('out of search', () => searchInput(root).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), () => shows(root, 'Top 0'));
-    await step('a genre', () => choose(genreSelect(root), 'Action'), () => shows(root, 'Act 0'));
+    await step('out of search', () => searchInput(root).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), () => shows(root, 'Act 0'));
+    await step('a genre', () => choose(genreSelect(root), 'Drama'), () => shows(root, 'Dra 0'));
     await step('the watchlist', () => root.querySelector('button[aria-label="discover.watchlist.label"]').click(), () => genreSelect(root) === null);
 });
 

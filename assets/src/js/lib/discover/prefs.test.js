@@ -44,3 +44,22 @@ test('SELECT_TYPE opens the given catalog, the first one otherwise', () => {
     assert.equal(discoverReducer(ready, { type: 'SELECT_TYPE', selectedType: 'movie', catalog: yts }).selectedCatalog, yts);
     assert.equal(discoverReducer(ready, { type: 'SELECT_TYPE', selectedType: 'movie' }).selectedCatalog, cinemetaMovies);
 });
+
+test('a catalog opens with the filters it is given, not reset', () => {
+    const withFilters = buildCatalogs([{ baseUrl: 'https://yts.test', status: 'ok', manifest: { name: 'yts', catalogs: [
+        { type: 'movie', id: 'yts', extra: [
+            { name: 'genre', options: ['Action', 'Drama'] },
+            { name: 'language', options: ['English', 'Italian'] },
+        ] },
+    ] } }]);
+    const cat = withFilters[0];
+    const ready = discoverReducer(initialState, { type: 'INIT_SUCCESS', catalogs: withFilters, selectedType: 'movie', selectedCatalog: cat, addons: [] });
+    for (const action of [{ type: 'SELECT_CATALOG', catalog: cat }, { type: 'SELECT_TYPE', selectedType: 'movie' }, { type: 'EXIT_SEARCH' }]) {
+        const plain = discoverReducer(ready, action);
+        assert.equal(plain.selectedGenre, null, `${action.type}: no filters given`);
+        assert.deepEqual(plain.selectedExtras, {});
+        const kept = discoverReducer(ready, { ...action, genre: 'Drama', extras: { language: 'Italian', bogus: 'x' } });
+        assert.equal(kept.selectedGenre, 'Drama', action.type);
+        assert.deepEqual(kept.selectedExtras, { language: 'Italian' }, `${action.type}: only what the catalog offers`);
+    }
+});

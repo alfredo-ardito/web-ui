@@ -184,10 +184,12 @@ export function discoverReducer(state, action) {
         case 'SELECT_TYPE': {
             // action.catalog: the one remembered for this type, else the first.
             const selectedCatalog = action.catalog || getCatalogsForType(state.catalogs, action.selectedType)[0] || null;
-            return { ...state, selectedType: action.selectedType, selectedCatalog, selectedGenre: genreFor(selectedCatalog), selectedExtras: {}, items: [], skip: 0, hasMore: true, page: 0 };
+            return { ...state, selectedType: action.selectedType, selectedCatalog, selectedGenre: genreFor(selectedCatalog, action.genre), selectedExtras: cleanExtras(selectedCatalog, action.extras), items: [], skip: 0, hasMore: true, page: 0 };
         }
         case 'SELECT_CATALOG':
-            return { ...state, selectedCatalog: action.catalog, selectedGenre: genreFor(action.catalog), selectedExtras: {}, items: [], skip: 0, hasMore: true, page: 0 };
+            // action.genre / action.extras: what the catalog is opened with (the
+            // ones left on it); none, the catalog's own defaults.
+            return { ...state, selectedCatalog: action.catalog, selectedGenre: genreFor(action.catalog, action.genre), selectedExtras: cleanExtras(action.catalog, action.extras), items: [], skip: 0, hasMore: true, page: 0 };
         case 'SELECT_GENRE': {
             // A value the catalog doesn't offer lands on its default, and
             // the same value again is no change — popstate dispatches this
@@ -229,7 +231,7 @@ export function discoverReducer(state, action) {
             return {
                 ...state,
                 isSearchMode: false, searchQuery: '', searchResults: [], searchType: 'all', searchLoading: false,
-                selectedType, selectedCatalog, selectedGenre: genreFor(selectedCatalog), selectedExtras: {}, items: [], skip: 0, hasMore: true, page: 0,
+                selectedType, selectedCatalog, selectedGenre: genreFor(selectedCatalog, action.genre), selectedExtras: cleanExtras(selectedCatalog, action.extras), items: [], skip: 0, hasMore: true, page: 0,
             };
         }
         case 'SHOW_MODAL':

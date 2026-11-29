@@ -157,7 +157,7 @@
     "profile.settings.discoverOnlyDesc": "Quando ativado, seus addons e indexadores configurados são usados apenas na página Discover para navegar e adicionar conteúdo à biblioteca. O app Stremio mostrará streams só da sua biblioteca — torrents que você já adicionou.",
     "profile.settings.discoverOnlyHint": "Útil quando você navega e coleciona conteúdo pelo Discover no web, depois assiste na TV pelo Stremio sem poluir a lista com resultados extras de addons.",
     "profile.settings.preferredLanguage": "Idioma preferido",
-    "profile.settings.preferredLanguageDesc": "Oculta streams de addons do Stremio cujo título não indica este idioma. Itens já na sua Biblioteca são sempre exibidos.",
+    "profile.settings.preferredLanguageDesc": "Oculta streams de addons do Stremio cujo título não indica este idioma. Itens já na sua Biblioteca são sempre exibidos. Também pré-seleciona o filtro Idioma no Discover (por exemplo junto ao YTS) enquanto ele não tiver valor.",
     "profile.settings.preferredLanguageAny": "Qualquer idioma",
     "profile.settings.save": "Salvar",
     "discover.badge": "Discover",

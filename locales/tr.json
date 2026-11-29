@@ -157,7 +157,7 @@
     "profile.settings.discoverOnlyDesc": "Etkinleştirildiğinde, yapılandırılmış addonların ve indeksleyicilerin yalnızca Discover sayfasında içeriği gözden geçirmek ve kütüphaneye eklemek için kullanılır. Stremio uygulaması yalnızca kütüphanenden — daha önce eklediğin torrentlerden — streamler gösterir.",
     "profile.settings.discoverOnlyHint": "İçeriğe webde Discover'dan göz atıp topladığında ve sonra Stremio üzerinden TV'de izlerken listeyi karıştıran ek addon sonuçları olmadan kullanışlı.",
     "profile.settings.preferredLanguage": "Tercih edilen dil",
-    "profile.settings.preferredLanguageDesc": "Başlığında bu dil belirtilmeyen Stremio addon streamlerini gizler. Kütüphanendeki içerikler her zaman gösterilir.",
+    "profile.settings.preferredLanguageDesc": "Başlığında bu dil belirtilmeyen Stremio addon streamlerini gizler. Kütüphanendeki içerikler her zaman gösterilir. Ayrıca Discover'daki Dil filtresi (örneğin YTS yanında) boşken onu önceden seçer.",
     "profile.settings.preferredLanguageAny": "Herhangi bir dil",
     "profile.settings.save": "Kaydet",
     "discover.badge": "Discover",

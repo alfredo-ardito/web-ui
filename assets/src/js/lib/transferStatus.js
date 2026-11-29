@@ -76,13 +76,13 @@ export { safeHref };
 //                   its first real stall ends this, and the stream box
 //                   comes as at any capped stall (owner, 2026-09-26)
 // It returns the refined state key (docs/transfer_status.html: tier ->
-// tier_dl / stream_ok / stream_stall / stream_over; cached_tier and
-// vaulted_tier keep theirs for a download), the analytics context, the hint
+// tier_dl / stream_ok / stream_stall / stream_over; cached_tier keeps
+// its own for a download), the analytics context, the hint
 // or the box, and the viewer segment's tone when it is not the server's.
 // Another offer on screen is not present()'s to weigh: keepBox's (one offer
 // at a time, below).
 export function present(view, env = {}) {
-    const out = { key: view.key, ctx: '', hint: view.hint || '', hintTone: '', viewerTone: '', vault: !!view.vault };
+    const out = { key: view.key, ctx: '', hint: view.hint || '', hintTone: '', viewerTone: '' };
     const plan = view.plan;
     if (!plan) return out;
     const player = env.player || 'none';
@@ -203,8 +203,6 @@ export function bindBlock(block) {
         cells: [],
         hint: one('[data-tx-hint]'),
         hintText: one('[data-tx-htext]'),
-        // Only where Vault is configured (the server leaves it out).
-        vault: one('[data-tx-vault]'),
         details: one('[data-tx-details]'),
         rows: all('[data-tx-row]').map((el) => ({
             el,
@@ -261,12 +259,9 @@ export function applyView(refs, view, pres, location) {
         text(r.speed, s.speed || '');
         text(r.note, s.note ? `· ${s.note}` : '');
     });
-    // The words in their own span: the Vault link after them is the same
-    // element for the life of the page.
     text(refs.hintText || refs.hint, pres.hint || '');
     hide(refs.hint, !pres.hint);
     attr(refs.hint, 'data-tone', pres.hintTone || '');
-    hide(refs.vault, !pres.vault);
     const rows = (view.details && view.details.rows) || [];
     rows.forEach((row, i) => {
         const r = refs.rows[i];

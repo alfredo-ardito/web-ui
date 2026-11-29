@@ -10,7 +10,7 @@ import (
 // smooth the speed, but its expiry must only stop the swarm's arrow.
 func TestBuild_SwarmStaysUntilSourceComplete(t *testing.T) {
 	for _, source := range []struct{ filling, complete string }{
-		{"caching", "cached"}, {"vaulting", "vaulted"},
+		{"caching", "cached"},
 	} {
 		for _, streaming := range []bool{false, true} {
 			name := source.filling + "/download"
@@ -79,14 +79,14 @@ func TestBuild_SwarmStaysUntilSourceComplete(t *testing.T) {
 }
 
 func TestBuild_PageViewerPhasesIgnoreTransferNoise(t *testing.T) {
-	for _, source := range []string{"caching", "vaulting", "cached", "vaulted"} {
+	for _, source := range []string{"caching", "cached"} {
 		for _, reading := range []Viewer{zero, flowing(12), {Known: true, Present: true, Limited: true, PlanBox: true, Mbps: 5, CapMbps: 5}} {
 			v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: Torrent{State: source, Progress: 43}, Viewer: reading, LastViewer: flowing(12)})
 			alt := v.Resting
 			if alt == nil {
 				t.Fatal("missing resting view")
 			}
-			if alt.Mode != ModeChain || !alt.Nodes[2].Show || alt.Nodes[0].Show != (source == "caching" || source == "vaulting") {
+			if alt.Mode != ModeChain || !alt.Nodes[2].Show || alt.Nodes[0].Show != (source == "caching") {
 				t.Errorf("%s: route %+v", source, alt.Nodes)
 			}
 			if alt.Plan != nil || alt.Segs[1].On || alt.Segs[1].Note != "" || alt.Details.Rows[2].Sub != "" || alt.Details.Rows[2].Tag != "" {

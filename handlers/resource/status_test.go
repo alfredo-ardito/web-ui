@@ -182,7 +182,7 @@ func TestJudgeSwarm(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
-	if judgeSwarm("vaulting", time.Minute, time.Minute, false, true, 0, 0) != verdictCaching || judgeSwarm("idle", time.Minute, time.Minute, false, true, 0, 0) != verdictCaching {
+	if judgeSwarm("cached", time.Minute, time.Minute, false, true, 0, 0) != verdictCaching || judgeSwarm("idle", time.Minute, time.Minute, false, true, 0, 0) != verdictCaching {
 		t.Error("only caching is judged")
 	}
 	// Cold replies: the seeder did not join the swarm, so an empty swarm

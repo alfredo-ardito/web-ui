@@ -266,8 +266,6 @@
     "resource.status.idle": "Bezczynny",
     "resource.status.caching": "Cachowanie",
     "resource.status.cached": "W cache",
-    "resource.status.vaulting": "Zapisywanie",
-    "resource.status.vaulted": "W Vault",
     "resource.status.peers": {
         "one": "{{.Count}} peer",
         "few": "{{.Count}} peery",
@@ -290,9 +288,6 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "Cache",
     "resource.status.chain.cacheCaption": "cache",
-    "resource.status.chain.saved": "zapisano",
-    "resource.status.chain.vaultWaiting": "czeka na seedy",
-    "resource.status.chain.vaultRetrying": "ponawiamy",
     "resource.status.chain.noTransfer": "brak transferu",
     "resource.status.chain.paused": "pauza",
     "resource.status.chain.cap": "limit",
@@ -312,10 +307,8 @@
         "other": "Nie ma teraz seeda z całym torrentem — fragmenty przychodzą od {{.Count}} połączonego peera, a to rój ogranicza prędkość."
     },
     "resource.status.hint.stalled": "Czekamy, aż seedy wyślą potrzebny fragment pliku.",
-    "resource.status.hint.vaulting": "Torrent zapisuje się w Vault — potem będzie dostępny nawet bez seedów.",
     "resource.status.chain.noPieces": "brak potrzebnych fragmentów",
     "resource.status.missing": "Brak potrzebnych fragmentów",
-    "resource.status.vault_missing": "Czekamy na brakujące fragmenty",
     "resource.status.hint.missing": {
         "one": "{{.Count}} peer jest połączony, ale nie ma potrzebnych fragmentów — jego kopia jest niepełna. W roju jest {{.Pct}}% torrenta; reszta przyjdzie dopiero od seeda z całym torrentem.",
         "few": "{{.Count}} peery są połączone, ale żaden nie ma potrzebnych fragmentów — wszystkie kopie są niepełne. W roju jest {{.Pct}}% torrenta; reszta przyjdzie dopiero od seeda z całym torrentem.",
@@ -327,12 +320,6 @@
         "few": "{{.Count}} peery są połączone, ale wszystkie kopie są niepełne: w roju jest {{.Pct}}% torrenta, a reszta przyjdzie dopiero od seeda z całym torrentem.",
         "many": "{{.Count}} peerów jest połączonych, ale wszystkie kopie są niepełne: w roju jest {{.Pct}}% torrenta, a reszta przyjdzie dopiero od seeda z całym torrentem.",
         "other": "Połączonych peerów: {{.Count}}, ale wszystkie kopie są niepełne: w roju jest {{.Pct}}% torrenta, a reszta przyjdzie dopiero od seeda z całym torrentem."
-    },
-    "resource.status.hint.vaultMissing": {
-        "one": "Vault czeka na brakujące fragmenty: {{.Count}} połączony peer ma tylko {{.Pct}}% torrenta. Sprawdza dalej i zwróci Twoje punkty, jeśli się nie pojawią.",
-        "few": "Vault czeka na brakujące fragmenty: {{.Count}} połączone peery mają razem tylko {{.Pct}}% torrenta. Sprawdza dalej i zwróci Twoje punkty, jeśli się nie pojawią.",
-        "many": "Vault czeka na brakujące fragmenty: {{.Count}} połączonych peerów ma razem tylko {{.Pct}}% torrenta. Sprawdza dalej i zwróci Twoje punkty, jeśli się nie pojawią.",
-        "other": "Vault czeka na brakujące fragmenty: połączone peery ({{.Count}}) mają razem tylko {{.Pct}}% torrenta. Sprawdza dalej i zwróci Twoje punkty, jeśli się nie pojawią."
     },
     "resource.status.capFree": "Bez subskrypcji — do {{.Rate}} Mbps",
     "resource.status.capPaid": "Twoja subskrypcja — do {{.Rate}} Mbps",
@@ -347,9 +334,6 @@
         "other": "{{.Count}} seeda udostępnia ten torrent"
     },
     "resource.status.details.webtorSub": "co już u nas pobrano",
-    "resource.status.details.vaultSub": "zapisana kopia — seedy niepotrzebne",
-    "resource.status.details.vaultPendingSub": "jeszcze nie zapisano",
-    "resource.status.details.vaultSavingSub": "co Vault już zapisał",
     "resource.status.details.you": "Do ciebie",
     "resource.status.details.youSub": "≈ {{.N}} MB/s — tyle pokaże menedżer pobierania przeglądarki",
     "resource.status.details.capFree": "Bez subskrypcji",
@@ -361,10 +345,6 @@
     "resource.status.noSeeders": "Brak seedów",
     "resource.status.noSeedersHint": "Nikt teraz nie udostępnia tego torrenta; buforowanie ruszy, gdy pojawi się seed.",
     "resource.status.checking": "Sprawdzamy aktywność…",
-    "resource.status.vault_failed": "Transfer nie powiódł się, próbujemy ponownie",
-    "resource.status.vault_failedHint": "Ostatnia próba zapisania tego torrenta w Vault nie przeszła. Vault próbuje dalej; nic nie przepadło.",
-    "resource.status.vault_waiting": "Czekamy na seedów",
-    "resource.status.vault_waitingHint": "Vault nie ma jeszcze skąd pobierać — żaden seed nie jest online. Sprawdza dalej i zwróci Twoje punkty, jeśli żaden się nie pojawi.",
     "resource.status.pieces": {
         "one": "{{.Done}} z {{.Total}} części na serwerze",
         "few": "{{.Done}} z {{.Total}} części na serwerze",

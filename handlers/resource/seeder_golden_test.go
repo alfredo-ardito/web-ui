@@ -62,7 +62,7 @@ func goldenStream(t *testing.T, stats, sess []statFrame) <-chan map[string]any {
 }
 
 func isMissingKey(k any) bool {
-	return k == statusview.KeyMissing || k == statusview.KeyMissingIdle || k == statusview.KeyVaultMissing
+	return k == statusview.KeyMissing || k == statusview.KeyMissingIdle
 }
 
 // The golden torrent: 9 pieces, one cell each; pieces 4-8 on nobody's side.

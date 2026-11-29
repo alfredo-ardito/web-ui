@@ -156,21 +156,16 @@ test('pulse and extra come and go; nothing to draw is no change', () => {
 });
 
 // Every tone and icon a badge can arrive with -- the server's for every state
-// of the resource page and of the Vault dashboard, and the Vault page's own
-// pills -- has its colour in style.css and its glyph in the sprite: a tone
-// without a rule is a badge with no colour at all.
+// of the resource page -- has its colour in style.css and its glyph in the
+// sprite: a tone without a rule is a badge with no colour at all.
 test('every tone has its colour, every icon its glyph', () => {
     const css = readFileSync(new URL('../../styles/style.css', import.meta.url), 'utf8');
     const PAGE_STATES = JSON.parse(readFileSync(new URL('./__fixtures__/transfer-status-states.json', import.meta.url), 'utf8'));
-    document.body.innerHTML = VAULT;
-    const badges = [
-        ...STATES.map((s) => s.status.badge),
-        ...PAGE_STATES.map((s) => s.status.view.badge),
-        ...Array.from(document.querySelectorAll('[data-tx-badge]')).map((el) => ({ tone: el.dataset.tone, icon: el.dataset.icon })),
-    ];
+    document.body.innerHTML = RESOURCE;
+    const badges = PAGE_STATES.map((s) => s.status.view.badge);
     const tones = new Set(badges.map((b) => b.tone));
     const icons = new Set(badges.map((b) => b.icon));
-    assert.ok(tones.has('pink') && tones.has('vault') && tones.has('muted'), [...tones].join());
+    assert.ok(tones.has('muted') && tones.has('cyan') && tones.has('ok'), [...tones].join());
     for (const tone of tones) assert.ok(css.includes(`.tx-badge[data-tone="${tone}"]`), `no colour for tone ${tone}`);
     for (const icon of icons) assert.ok(document.getElementById(`tx-b-${icon}`), `no glyph for icon ${icon}`);
 });

@@ -84,9 +84,6 @@ func txStates(t *testing.T) []txState {
 	atCap := statusview.Viewer{Known: true, Present: true, Mbps: 5, Limited: true, PlanBox: true, CapMbps: 5}
 	capFact := statusview.Viewer{Known: true, Present: true, Mbps: 5, Limited: true, CapMbps: 5}
 	stalled := statusview.Viewer{Known: true, Present: true, Stalled: true, CapMbps: 5}
-	vaulting := func(rate float64) statusview.Torrent {
-		return statusview.Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: txMbps(rate), Pieces: true}
-	}
 	rows := []row{
 		{design: "active", torrent: caching(43.4, 14, 38), viewer: flowing(12)},
 		{design: "tier_dl", torrent: caching(61, 31, 38), viewer: atCap},
@@ -112,16 +109,6 @@ func txStates(t *testing.T) []txState {
 		{design: "cached", torrent: statusview.Torrent{State: "cached", Progress: 100}, viewer: zero},
 		{design: "status_unknown", torrent: statusview.Torrent{State: "unknown"}, viewer: zero},
 		{design: "caching_idle", torrent: caching(43, 14, 0), viewer: zero},
-		{design: "vaulting", torrent: vaulting(22), viewer: flowing(12)},
-		{design: "vaulting_only", torrent: vaulting(22), viewer: zero},
-		{design: "vaulted", torrent: statusview.Torrent{State: "vaulted"}, viewer: flowing(24)},
-		{design: "vaulted_tier", torrent: statusview.Torrent{State: "vaulted"}, viewer: atCap},
-		{design: "vaulted_idle", torrent: statusview.Torrent{State: "vaulted"}, viewer: zero},
-		// The cache's pieces under Vault's wait, in its purple (approved).
-		{design: "vault_waiting", torrent: statusview.Torrent{State: "vault_waiting", SwarmKnown: true, Pieces: true}, viewer: zero},
-		{design: "vault_missing", torrent: holes("vaulting", 58, 0), viewer: zero},
-		{design: "vault_failed", torrent: statusview.Torrent{State: "vault_failed", Progress: 37, Seeders: 3, SwarmKnown: true, Pieces: true}, viewer: zero},
-		{design: "vaulting_idle", torrent: vaulting(0), viewer: zero},
 		// Not a row of the design: the cap's first seconds, before
 		// the box is due (statusview.PlanBoxAfter) -- the pink link and the
 		// key that says the cap, and no box or line under the bar yet.
@@ -135,9 +122,7 @@ func txStates(t *testing.T) []txState {
 		// Long gaps after the swarm's hold expires: the incomplete source
 		// keeps the route, both for downloads and the player's HLS gaps.
 		{design: "caching_gap", torrent: caching(43.4, 14, 0), viewer: flowing(12)},
-		{design: "vaulting_gap", torrent: vaulting(0), viewer: flowing(12)},
 		{design: "caching_hls_gap", torrent: caching(43.4, 14, 0), viewer: zero, last: flowing(12)},
-		{design: "vaulting_hls_gap", torrent: vaulting(0), viewer: zero, last: flowing(12)},
 	}
 	out := make([]txState, 0, len(rows))
 	for _, r := range rows {
@@ -183,7 +168,7 @@ func txTemplates(t *testing.T) *template.Template {
 }
 
 // txPage is a resource page as the handler leaves it before the stream: the
-// Vault database's word (idle) read as "checking", the viewer not drawn.
+// idle status read as "checking", the viewer not drawn.
 func txPage() *w.Context {
 	st := &TorrentStatus{State: "idle"}
 	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free"}
@@ -196,8 +181,6 @@ func txPage() *w.Context {
 		TorrentStatus: st,
 		StatusView:    env.build(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, true, 0),
 	}
-	// Vault configured, an anonymous viewer: the hint's Vault link leads
-	// to the login first, the way the page's own Vault button does.
 	return &w.Context{Lang: "ru", Data: gd, User: &auth.User{}, CSRF: "csrf-token", Path: "/" + intentHash}
 }
 
@@ -341,8 +324,8 @@ func TestTransferStatusCoversTheDesign(t *testing.T) {
 		have[st.Design] = true
 	}
 	keys := regexp.MustCompile(`class="ts-key">([a-z_]+)<`).FindAllStringSubmatch(string(b), -1)
-	if len(keys) < 27 {
-		t.Fatalf("%d state keys in the design, expected all 27", len(keys))
+	if len(keys) < 19 {
+		t.Fatalf("%d state keys in the design, expected all 19", len(keys))
 	}
 	for _, m := range keys {
 		if !have[m[1]] {

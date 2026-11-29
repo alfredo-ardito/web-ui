@@ -65,7 +65,7 @@ function render(refs, st, env = {}) {
 
 test('every state: the page block updated in place ends exactly where a fresh server render would', () => {
     const ssrStates = STATES.filter((s) => s.ssr);
-    assert.ok(ssrStates.length >= 25, `${ssrStates.length} states with a server render`);
+    assert.ok(ssrStates.length >= 19, `${ssrStates.length} states with a server render`);
     assert.ok(ssrStates.some((s) => s.status.view.mode === 'badge') && ssrStates.some((s) => s.status.view.mode === 'chain'), 'both modes');
     for (const st of ssrStates) {
         const { block, refs } = page();
@@ -140,8 +140,6 @@ test('chain and badge share the row: the mode switches, no element comes or goes
     render(refs, byDesign.checking);
     assert.equal(badge.getAttribute('data-icon'), 'dots');
     assert.equal(badge.hasAttribute('data-pulse'), false);
-    render(refs, byDesign.vault_waiting);
-    assert.equal(badge.hasAttribute('data-pulse'), true, 'Vault waiting pulses');
     render(refs, byDesign.cached_flow);
     assert.equal(block.getAttribute('data-mode'), 'chain', 'back at once');
     assert.equal(block.querySelectorAll('[data-tx-node]')[0].hidden, true, 'from the cache: no swarm');
@@ -267,8 +265,6 @@ test('the piece bar: cells made once, filled and pulsing from the message; the d
     assert.equal(cells[96].classList.contains('a'), true);
     assert.equal(cells[95].classList.contains('a'), false);
     assert.equal(refs.cellsHost.getAttribute('aria-label'), '40 из 1024 кусков на сервере');
-    render(refs, byDesign.vaulting);
-    assert.equal(refs.bar.getAttribute('data-tone'), 'vault');
     render(refs, byDesign.cached);
     assert.equal(refs.bar.getAttribute('data-mode'), 'divider');
     assert.equal(refs.cellsHost.children.length, 256, 'hidden, not thrown away');

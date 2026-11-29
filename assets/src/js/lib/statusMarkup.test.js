@@ -64,7 +64,7 @@ test('a badge\'s swarm, "(14 seeders)", reads at 4.5:1 in its tone on every grou
     assert.ok(span, 'the swarm\'s span');
     assert.doesNotMatch(span[1], /opacity/, 'the swarm\'s dimming is style.css .tx-bx');
     const dim = opacity('.tx-bx');
-    for (const name of ['muted', 'cyan', 'vault', 'pink']) {
+    for (const name of ['muted', 'cyan', 'pink']) {
         const { fg, bg } = tone(name);
         for (const [where, ground] of [['the card', CARD], ['the sticky bar', STICKY], ['the Vault table', VAULT_TABLE]]) {
             const g = over(ground, bg.rgb, bg.a);
@@ -73,7 +73,7 @@ test('a badge\'s swarm, "(14 seeders)", reads at 4.5:1 in its tone on every grou
     }
 });
 
-test('a dimmed node ("?", Vault waiting) dims its icon and outline, never its words', () => {
+test('a dimmed node ("?") dims its icon and outline, never its words', () => {
     // The node's opacity is the group's: words and pill both over the card.
     const a = opacity('.tx-node[data-dim]') * opacity('.tx-node[data-dim] .tx-pill');
     const pill = hex(rule('.tx-pill').background);
@@ -81,7 +81,6 @@ test('a dimmed node ("?", Vault waiting) dims its icon and outline, never its wo
         const bg = over(ground, pill, a);
         readable(`"?" on ${where}`, over(ground, hex(rule('.tx-node').color), a), bg);
         readable(`the name on ${where}`, over(ground, hex(rule('.tx-nm').color), a), bg);
-        readable(`Vault's value on ${where}`, over(ground, hex(rule('.tx-node[data-tone="vault"] .tx-pill').color), a), bg);
         readable(`the phone's caption on ${where}`, over(ground, hex(rule('.tx-node', ['@container']).color), a), ground);
     }
 });

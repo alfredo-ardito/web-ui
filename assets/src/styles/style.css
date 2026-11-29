@@ -65,8 +65,8 @@ html {
 
    Colour means cause and rides on data-tone: flow (cyan, data flowing),
    plan (pink, the plan's cap -- the only place a CTA appears), swarm and
-   pause (amber), vault (purple), off (grey, dashed); on nodes cached (green),
-   vault, err (no seeders), warn (Vault retrying).
+   pause (amber), off (grey, dashed); on nodes cached (green), err (no
+   seeders), warn.
 
    The block is its own size container: the chain needs ~670px laid out in a
    row in its longest language, so below that -- a phone, the card's column on a tablet, the sticky
@@ -182,13 +182,6 @@ html {
   border-color: rgba(74, 222, 128, 0.4);
   color: #4ade80;
 }
-.tx-node[data-tone="vault"] .tx-pill {
-  border-color: rgba(162, 155, 254, 0.45);
-  color: #a29bfe;
-}
-.tx-node[data-tone="vault"] .tx-nm {
-  color: #c4bfff;
-}
 .tx-node[data-tone="err"] .tx-pill {
   border-color: rgba(248, 113, 113, 0.45);
   color: #f87171;
@@ -197,9 +190,8 @@ html {
   border-color: rgba(251, 191, 36, 0.45);
   color: #fbbf24;
 }
-/* Dimmed ("?", Vault not started): the icon and the outline, not the
-   words -- at half opacity "?" read at 3.9:1 on the card. The outline in the
-   node's own colour, so a dimmed Vault node stays purple. */
+/* Dimmed ("?"): the icon and the outline, not the words -- at half opacity
+   "?" read at 3.9:1 on the card. The outline in the node's own colour. */
 .tx-node[data-dim] .tx-ic {
   opacity: 0.5;
 }
@@ -209,7 +201,7 @@ html {
 
 /* The badge: the one the page had before the chain (git 5d55b26e), one
    element; its colours are the old badge's utility classes, per tone
-   ("checking" now cyan, "In Vault" purple, the muted tone lighter and
+   ("checking" now cyan, the muted tone lighter and
    outlined: the approved design). Its size is the approved pill's too,
    2 + 18 + 2 px and the border: 24px, as tall as a chain node -- DaisyUI's
    badge-sm pinned it to 20px. */
@@ -285,9 +277,6 @@ html {
 .tx-badge[data-tone="ok"] {
   @apply bg-green-500/10 border-green-500/30 text-green-400;
 }
-.tx-badge[data-tone="vault"] {
-  @apply bg-w-purple/10 border-w-purple/30 text-w-purpleL;
-}
 /* Not a transfer state: the Vault page's own "Expiring" (a pledge that lost
    its backing), drawn with the same element in the pink it always had -- the
    dashboard's Expiring count is pink too. statusview never sends it. */
@@ -312,10 +301,6 @@ html {
 .tx-seg[data-tone="pause"] {
   --c: 251, 191, 36;
   color: #fbbf24;
-}
-.tx-seg[data-tone="vault"] {
-  --c: 162, 155, 254;
-  color: #a29bfe;
 }
 .tx-seg[data-tone="off"] {
   --c: 100, 116, 139;
@@ -511,9 +496,6 @@ html {
   height: 6px;
   color: #00cec9;
 }
-.tx-bar[data-tone="vault"] {
-  color: #a29bfe;
-}
 .tx-pbar {
   display: none;
   grid-auto-flow: column;
@@ -582,8 +564,7 @@ html {
 }
 
 /* The line under the bar. Pinkish when it is the plan's cap said without a
-   button (nothing faster on sale, or another offer already on screen). The
-   Vault link follows the words where pieces nobody has are the story. */
+   button (nothing faster on sale, or another offer already on screen). */
 .tx-hint {
   display: flex;
   flex-wrap: wrap;
@@ -597,27 +578,6 @@ html {
 .tx-hint[data-tone="plan"] {
   color: #fbcfe8;
 }
-/* The link wraps: "Save to Vault — it finishes the download on its own" is
-   340px in English, wider than the block on most phones (viewport - 58px),
-   where nowrap had the card's edge cut it mid-word. */
-.tx-vlink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: #a29bfe;
-  font-weight: 600;
-  text-decoration: none;
-}
-.tx-vlink:hover {
-  color: #c4bfff;
-}
-.tx-vlink svg {
-  flex: none;
-  width: 15px;
-  height: 15px;
-}
-
 /* Plan box: bolt, title and ETA on the left; the button with the trial note
    under it on the right (action/download_file.html's pattern). */
 /* Right padding: room for the × in the corner (.tx-px), so the button beside
@@ -778,7 +738,7 @@ html {
     line-height: 14px;
     color: #94a3b8;
   }
-  /* As tall with a number as with the icon alone ("in cache", Vault): the
+  /* As tall with a number as with the icon alone ("in cache"): the
      row's height is the chain's in either mode, whatever node it has. */
   .tx-pill {
     gap: 4px;

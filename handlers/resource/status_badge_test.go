@@ -70,9 +70,9 @@ func TestStatusBadgeTitleIsItsWholeText(t *testing.T) {
 	}
 }
 
-// The dev preview (debugStatus) is inert under GIN_MODE=release: /vault
-// forwards debug_status and the rest from any page URL to every live row's
-// stream (lib/statusDebug.js, no client-side gate), so the server's check
+// The dev preview (debugStatus) is inert under GIN_MODE=release: the page
+// forwards debug_status and the rest from its URL to its stream
+// (lib/statusDebug.js, no client-side gate), so the server's check
 // is all that keeps a production stream from saying what its URL asks. The
 // same request in test mode is the preview -- the query is not what fails.
 func TestStatusStream_DebugPreviewIsInertInRelease(t *testing.T) {
@@ -87,9 +87,9 @@ func TestStatusStream_DebugPreviewIsInertInRelease(t *testing.T) {
 		msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&"+q)
 		return until(t, msgs, 5*time.Second, "the first status", func(map[string]any) bool { return true })
 	}
-	const q = "debug_status=vaulted"
+	const q = "debug_status=caching&progress=40"
 	gin.SetMode(gin.TestMode)
-	if m := first(q); m["state"] != "vaulted" {
+	if m := first(q); m["state"] != "caching" {
 		t.Fatalf("test mode: the preview not taken: %v", m)
 	}
 	gin.SetMode(gin.ReleaseMode)

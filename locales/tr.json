@@ -266,8 +266,6 @@
     "resource.status.idle": "Boşta",
     "resource.status.caching": "Önbelleğe alınıyor",
     "resource.status.cached": "Önbelleğe alındı",
-    "resource.status.vaulting": "Kaydediliyor",
-    "resource.status.vaulted": "Vault'ta",
     "resource.status.peers": {
         "one": "{{.Count}} eş",
         "other": "{{.Count}} eş"
@@ -286,9 +284,6 @@
     "resource.status.chain.pct": "%{{.Pct}}",
     "resource.status.chain.cache": "Önbellek",
     "resource.status.chain.cacheCaption": "önbellek",
-    "resource.status.chain.saved": "kaydedildi",
-    "resource.status.chain.vaultWaiting": "seeder bekleniyor",
-    "resource.status.chain.vaultRetrying": "yeniden deneniyor",
     "resource.status.chain.noTransfer": "aktarım yok",
     "resource.status.chain.paused": "duraklatıldı",
     "resource.status.chain.cap": "sınır",
@@ -304,10 +299,8 @@
         "other": "Şu anda torrentin tamamına sahip bir seeder yok — parçalar bağlı {{.Count}} eşten geliyor ve hızı sürü sınırlıyor."
     },
     "resource.status.hint.stalled": "Seeder'ların dosyanın gereken parçasını göndermesi bekleniyor.",
-    "resource.status.hint.vaulting": "Bu torrent Vault'a kaydediliyor — sonra seeder olmadan da erişilebilir olacak.",
     "resource.status.chain.noPieces": "gereken parçalar yok",
     "resource.status.missing": "Gereken parçalar yok",
-    "resource.status.vault_missing": "Eksik parçalar bekleniyor",
     "resource.status.hint.missing": {
         "one": "{{.Count}} eş bağlı, ancak gereken parçalar onda yok — kopyası eksik. Sürüde torrentin %{{.Pct}} kadarı var; gerisi ancak torrentin tamamına sahip bir seeder'dan gelir.",
         "other": "{{.Count}} eş bağlı, ancak hiçbirinde gereken parçalar yok — tüm kopyalar eksik. Sürüde torrentin %{{.Pct}} kadarı var; gerisi ancak torrentin tamamına sahip bir seeder'dan gelir."
@@ -315,10 +308,6 @@
     "resource.status.hint.missingIdle": {
         "one": "{{.Count}} eş bağlı, ancak kopyası eksik: sürüde torrentin %{{.Pct}} kadarı var, gerisi ancak torrentin tamamına sahip bir seeder'dan gelir.",
         "other": "{{.Count}} eş bağlı, ancak tüm kopyalar eksik: sürüde torrentin %{{.Pct}} kadarı var, gerisi ancak torrentin tamamına sahip bir seeder'dan gelir."
-    },
-    "resource.status.hint.vaultMissing": {
-        "one": "Vault eksik parçaları bekliyor: bağlı {{.Count}} eşte torrentin yalnızca %{{.Pct}} kadarı var. Kontrol etmeye devam eder ve parçalar çıkmazsa puanlarınızı geri verir.",
-        "other": "Vault eksik parçaları bekliyor: bağlı {{.Count}} eşte toplam torrentin yalnızca %{{.Pct}} kadarı var. Kontrol etmeye devam eder ve parçalar çıkmazsa puanlarınızı geri verir."
     },
     "resource.status.capFree": "Abonelik olmadan — {{.Rate}} Mbps'ye kadar",
     "resource.status.capPaid": "Aboneliğiniz — {{.Rate}} Mbps'ye kadar",
@@ -331,9 +320,6 @@
         "other": "{{.Count}} seeder bu torrenti paylaşıyor"
     },
     "resource.status.details.webtorSub": "şimdiye kadar indirdiğimiz kısım",
-    "resource.status.details.vaultSub": "saklanan bir kopya — seeder gerekmez",
-    "resource.status.details.vaultPendingSub": "henüz saklanmadı",
-    "resource.status.details.vaultSavingSub": "Vault'un şimdiye kadar sakladığı kısım",
     "resource.status.details.you": "Size",
     "resource.status.details.youSub": "≈ {{.N}} MB/s — tarayıcının indirme yöneticisi de bunu gösterir",
     "resource.status.details.capFree": "Abonelik olmadan",
@@ -345,10 +331,6 @@
     "resource.status.noSeeders": "Seeder yok",
     "resource.status.noSeedersHint": "Şu anda bu torrenti kimse paylaşmıyor; bir seeder çıkar çıkmaz önbellekleme devam eder.",
     "resource.status.checking": "Etkinlik kontrol ediliyor…",
-    "resource.status.vault_failed": "Aktarım başarısız, yeniden deneniyor",
-    "resource.status.vault_failedHint": "Bu torrenti Vault'a kaydetme denemesi son kez başarısız oldu. Vault denemeye devam ediyor; hiçbir şey kaybolmadı.",
-    "resource.status.vault_waiting": "Seeder bekleniyor",
-    "resource.status.vault_waitingHint": "Vault'un henüz indirebileceği bir kaynak yok — çevrimiçi seeder yok. Kontrol etmeye devam eder ve hiç seeder çıkmazsa puanlarınızı geri verir.",
     "resource.status.pieces": {
         "one": "Sunucuda {{.Total}} parçadan {{.Done}}",
         "other": "Sunucuda {{.Total}} parçadan {{.Done}}"

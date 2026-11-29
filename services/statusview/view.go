@@ -28,7 +28,7 @@ import (
 
 // State keys: the rows of docs/transfer_status.html. The page refines KeyTier
 // into tier_dl / stream_ok / stream_stall by what its player is doing, and
-// applies the same refinement to KeyCachedTier and KeyVaultedTier.
+// applies the same refinement to KeyCachedTier.
 //
 // A key is the cause; whether it is drawn as the chain or the badge is the
 // View's Mode (something moves or not). A swarm held through a gap between
@@ -46,26 +46,15 @@ const (
 	// while the verdict is neither a pause nor an empty swarm (a stream
 	// reconnecting mid-download, pieces asked for and not arriving): the
 	// old "Caching N%" badge. Added to the living design after the approval.
-	KeyCachingIdle  = "caching_idle"
-	KeyCachedFlow   = "cached_flow"
-	KeyCachedTier   = "cached_tier"
-	KeyCached       = "cached"
-	KeyPaused       = "paused"
-	KeyNoSeed       = "noseed"
-	KeyMissingIdle  = "missing_idle"
-	KeyIdleTorrent  = "idle_torrent"
-	KeyUnknown      = "status_unknown"
-	KeyVaulting     = "vaulting"
-	KeyVaultingOnly = "vaulting_only"
-	// KeyVaultingIdle: Vault's transfer, and nothing moves (queued, between
-	// attempts): the old "Saving N%" badge. Added after the approval.
-	KeyVaultingIdle = "vaulting_idle"
-	KeyVaulted      = "vaulted"
-	KeyVaultedTier  = "vaulted_tier"
-	KeyVaultedIdle  = "vaulted_idle"
-	KeyVaultWait    = "vault_waiting"
-	KeyVaultMissing = "vault_missing"
-	KeyVaultFailed  = "vault_failed"
+	KeyCachingIdle = "caching_idle"
+	KeyCachedFlow  = "cached_flow"
+	KeyCachedTier  = "cached_tier"
+	KeyCached      = "cached"
+	KeyPaused      = "paused"
+	KeyNoSeed      = "noseed"
+	KeyMissingIdle = "missing_idle"
+	KeyIdleTorrent = "idle_torrent"
+	KeyUnknown     = "status_unknown"
 )
 
 // Modes: how a view is drawn.
@@ -79,12 +68,6 @@ const (
 	// with the piece bar and the state's hint under it.
 	ModeBadge = "badge"
 )
-
-// nameVault is a brand name, the same in every language (docs/i18n.md: not
-// translated). The cache is a word, and translated
-// (resource.status.chain.cache): the chain's middle node is the cache, not
-// the brand (owner, 2026-09-25).
-const nameVault = "Vault"
 
 // fewSeeders: at most this many seeders and a swarm slower than the cap, the
 // swarm is what the transfer is waiting for — a plan would not speed it up.
@@ -108,7 +91,7 @@ type View struct {
 	Auth string `json:"auth"` // anon | user
 	Tier string `json:"tier"` // free | bronze | …
 	// Nodes are the chain's three slots, left to right: the swarm, the
-	// source (the cache, or Vault), the viewer. Segs are the two links
+	// source (the cache), the viewer. Segs are the two links
 	// between them. The slots never change, only what is in them: Show
 	// false keeps a slot's element in place and hidden. Show is whether it
 	// takes part: the swarm while it sends, or while the viewer uses a
@@ -123,13 +106,7 @@ type View struct {
 	// Hint is the line under the bar; empty for none. Never set together
 	// with Plan: in a plan-limited state the plan's variant is the line.
 	Hint string `json:"hint,omitempty"`
-	// Vault: the hint ends with the offer to save the torrent to Vault,
-	// which fetches the missing pieces on its own once someone has them.
-	// The link is the page's (it knows the viewer and whether Vault is
-	// configured at all); this says only that the state calls for it.
-	Vault bool `json:"vault,omitempty"`
-	// Plan is set in a plan-limited state (KeyTier, KeyCachedTier,
-	// KeyVaultedTier): the only place anything is sold, and only once the
+	// Plan is set in a plan-limited state (KeyTier, KeyCachedTier): the only place anything is sold, and only once the
 	// box is due (Plan).
 	Plan    *Plan   `json:"plan,omitempty"`
 	Details Details `json:"details"`
@@ -157,20 +134,17 @@ type View struct {
 
 // Badge is the badge of the page before the chain (git 5d55b26e
 // partials/resource/status.html), one element whose colour, icon and words
-// change in place -- now partials/status/badge.html, the Vault dashboard's
-// rows too (handlers/resource sends it alone on their stream). Two differ
-// from the old ones, as the approved design draws them: "checking" is cyan,
-// "In Vault" Vault's purple with its layers.
+// change in place (partials/status/badge.html). It differs from the old one
+// as the approved design draws it: "checking" is cyan.
 type Badge struct {
-	// Tone is its colour: muted | cyan | warn | err | ok | vault (style.css
-	// .tx-badge, the old badge's utility colours). The element has one more,
-	// pink, for the Vault page's own "Expiring"; Build never uses it.
+	// Tone is its colour: muted | cyan | warn | err | ok (style.css
+	// .tx-badge, the old badge's utility colours).
 	Tone string `json:"tone"`
 	// Icon: idle | dots | noseed | pause | down | check | up | clock | warn
-	// | unknown | vault (#tx-b-*, status/badge_symbols; dots are DaisyUI's
+	// | unknown (#tx-b-*, status/badge_symbols; dots are DaisyUI's
 	// loading dots).
 	Icon string `json:"icon"`
-	// Pulse: the icon pulses (a transfer in progress, Vault waiting).
+	// Pulse: the icon pulses (a transfer in progress).
 	Pulse bool   `json:"pulse,omitempty"`
 	Label string `json:"label"`
 	// Extra is the swarm after the label, in brackets: "(14 seeders)".
@@ -195,17 +169,17 @@ func (b Badge) El(descID string) BadgeEl { return BadgeEl{Badge: b, DescID: desc
 // Node is one stop on the chain.
 type Node struct {
 	Show bool   `json:"show"`
-	Kind string `json:"kind"` // swarm | cache | vault | you
+	Kind string `json:"kind"` // swarm | cache | you
 	// Icon names the glyph: swarm | cloud | check (the whole torrent in
-	// the cache) | vault (the navbar's three layers) | user.
+	// the cache) | user.
 	Icon string `json:"icon"`
-	Name string `json:"name"` // "Swarm", "Cache", "Vault", "You"
+	Name string `json:"name"` // "Swarm", "Cache", "You"
 	// Caption is the phone label under the icon ("swarm", "cache", "you");
 	// Short the number in the phone pill ("31", "61%", "?").
 	Caption string `json:"caption"`
-	Value   string `json:"value,omitempty"` // "31 seeders", "61%", "saved", "?"
+	Value   string `json:"value,omitempty"` // "31 seeders", "61%", "?"
 	Short   string `json:"short,omitempty"`
-	Tone    string `json:"tone,omitempty"` // "" | cached | vault | err | warn
+	Tone    string `json:"tone,omitempty"` // "" | cached | err | warn
 	Dim     bool   `json:"dim,omitempty"`
 }
 
@@ -213,7 +187,7 @@ type Node struct {
 type Seg struct {
 	Show bool `json:"show"`
 	// Tone is the colour, which says the cause: flow (cyan, data flowing),
-	// plan (pink, the plan's cap), swarm (amber, the swarm), vault (purple),
+	// plan (pink, the plan's cap), swarm (amber, the swarm),
 	// pause (amber, dashed), off (grey, dashed).
 	Tone string `json:"tone"`
 	// On: bytes are moving — the one sweep under the label runs.
@@ -228,7 +202,7 @@ type Seg struct {
 // (pieces/active); this says whether to draw them and in which colour.
 type Bar struct {
 	Mode string `json:"mode"`           // pieces | divider
-	Tone string `json:"tone,omitempty"` // flow | vault
+	Tone string `json:"tone,omitempty"` // flow
 }
 
 // Plan is the plan cap's line in its three contexts. Download and Stream
@@ -279,8 +253,7 @@ type Row struct {
 
 // Torrent is the torrent side of the status (handlers/resource TorrentStatus).
 type Torrent struct {
-	// State: idle, caching, cached, vaulting, vaulted, vault_waiting,
-	// vault_failed, unknown.
+	// State: idle, caching, cached, unknown.
 	State string
 	// Pending: the page is rendering and nothing has been asked of the
 	// seeder yet — an idle status then means "not known yet", not "idle".
@@ -317,10 +290,6 @@ type Torrent struct {
 	// that was downloading read "needed pieces missing" for the seconds
 	// before its first measured piece).
 	Settling bool
-	// CacheProgress is how much of the torrent is in Webtor's cache,
-	// 0..100, for the states whose own Progress is Vault's (vault_waiting,
-	// vault_failed); 0 when not known.
-	CacheProgress float64
 }
 
 // Input is everything Build needs.
@@ -412,8 +381,8 @@ func build(in Input) *View {
 	return b.build()
 }
 
-// SwarmMoving: the swarm sends the torrent to the cache -- caching it, or
-// through it into Vault -- at a rate its label shows. The status loop gives
+// SwarmMoving: the swarm sends the torrent to the cache -- caching it -- at a
+// rate its label shows. The status loop gives
 // the view a rate only while the swarm's bytes arrive (Completed grew just
 // now), and zeroes the rate of a paused, empty or unverdicted swarm and of
 // one below half a kilobyte a second.
@@ -421,15 +390,15 @@ func SwarmMoving(t Torrent) bool {
 	return sendsSwarm(t.State) && Quantize(BytesToMbps(t.RateBps)) > 0
 }
 
-// sendsSwarm: the states in which the swarm sends anything at all -- to the
-// cache, or through it into Vault.
-func sendsSwarm(state string) bool { return state == "caching" || state == "vaulting" }
+// sendsSwarm: the states in which the swarm sends anything at all, to the
+// cache.
+func sendsSwarm(state string) bool { return state == "caching" }
 
 // participants are who the chain draws besides the source. The swarm, where
-// it sends anything at all (caching, or into Vault): while it moves or is
+// it sends anything at all (caching): while it moves or is
 // held through a gap, and while the viewer is present. A gap between pieces
 // changes the link's motion, not the route of an incomplete source. Once
-// cached or vaulted, the source needs no swarm. Before anything is cached,
+// cached, the source needs no swarm. Before anything is cached,
 // the swarm is drawn only as the reason the viewer waits -- on its first
 // piece, or on pieces nobody has. The viewer: while a request of theirs is
 // open (Viewer.Present) -- bytes going to them, the plan's cap, a wait for
@@ -467,8 +436,7 @@ func (b *builder) tn(key string, n int) string {
 func (b *builder) speed(v float64) string { return speedLabel(b.in.Loc, b.in.Lang, v) }
 
 // key is the state: the cause, drawn as the chain or the badge by what
-// moves (Mode). Vault's facts come first (they outrank what the seeder
-// says), then the torrent's, then the viewer's; within caching the order is
+// moves (Mode). The torrent's facts come first, then the viewer's; within caching the order is
 // the order of blame -- a swarm that is not there, the plan, pieces nobody
 // has, a pause, a stall. swarmMoves: the swarm moves now, or is held
 // through a gap (Build draws it as it last moved). present: the viewer is on
@@ -480,28 +448,6 @@ func key(t Torrent, v Viewer, capMbps float64, swarmMoves bool) string {
 	limited := present && capped(v)
 	waiting := present && v.Stalled
 	switch t.State {
-	case "vaulted":
-		switch {
-		case limited:
-			return KeyVaultedTier
-		case present:
-			return KeyVaulted
-		}
-		return KeyVaultedIdle
-	case "vaulting":
-		switch {
-		case present:
-			return KeyVaulting
-		case swarmMoves:
-			return KeyVaultingOnly
-		case missingHere(t) && !t.Settling:
-			return KeyVaultMissing
-		}
-		return KeyVaultingIdle
-	case "vault_waiting":
-		return KeyVaultWait
-	case "vault_failed":
-		return KeyVaultFailed
 	case "unknown":
 		return KeyUnknown
 	case "cached":
@@ -620,7 +566,7 @@ func swarmBound(t Torrent, capMbps float64) bool {
 }
 
 func isTierKey(k string) bool {
-	return k == KeyTier || k == KeyCachedTier || k == KeyVaultedTier
+	return k == KeyTier || k == KeyCachedTier
 }
 
 func (b *builder) build() *View {
@@ -644,7 +590,6 @@ func (b *builder) build() *View {
 	} else {
 		v.Hint = b.hint()
 	}
-	v.Vault = b.key == KeyMissing || b.key == KeyMissingIdle
 	v.Details = b.details(v)
 	v.Sticky = v.Mode == ModeChain
 	return v
@@ -652,12 +597,7 @@ func (b *builder) build() *View {
 
 // isMissing: a state whose story is the pieces nobody connected has.
 func isMissing(k string) bool {
-	return k == KeyMissing || k == KeyMissingIdle || k == KeyVaultMissing
-}
-
-// isVaultTransfer: the swarm into Vault, moving or not.
-func isVaultTransfer(k string) bool {
-	return k == KeyVaulting || k == KeyVaultingOnly || k == KeyVaultingIdle || k == KeyVaultMissing
+	return k == KeyMissing || k == KeyMissingIdle
 }
 
 func (b *builder) swarmNode() Node {
@@ -674,14 +614,14 @@ func (b *builder) swarmNode() Node {
 		n.Short = strconv.Itoa(t.Peers)
 		return n
 	}
-	if t.SwarmKnown || t.NoSeeders || b.key == KeyVaultWait {
+	if t.SwarmKnown || t.NoSeeders {
 		if t.Seeders > 0 || t.Peers == 0 {
 			n.Value, n.Short = b.tn("resource.status.seeders", t.Seeders), strconv.Itoa(t.Seeders)
 		} else {
 			n.Value, n.Short = b.tn("resource.status.peers", t.Peers), strconv.Itoa(t.Peers)
 		}
 	}
-	if b.key == KeyNoSeed || b.key == KeyVaultWait {
+	if b.key == KeyNoSeed {
 		n.Tone = "err"
 	}
 	return n
@@ -711,12 +651,10 @@ func availPct(a float64) int {
 
 // sourceNode is the chain's middle node: the cache (owner, 2026-09-25: "Рой
 // ▸ Кэш ▸ Вы", not the brand) with its share of the torrent, the check once
-// the whole torrent is there; or Vault, with its share while the torrent is
-// saved to it, "saved" once it is.
+// the whole torrent is there.
 func (b *builder) sourceNode() Node {
 	t := b.in.Torrent
 	cache := Node{Show: true, Kind: "cache", Icon: "cloud", Name: b.t("resource.status.chain.cache"), Caption: b.t("resource.status.chain.cacheCaption")}
-	vault := Node{Show: true, Kind: "vault", Icon: "vault", Name: nameVault, Caption: nameVault, Tone: "vault"}
 	share := func(n Node, p int) Node {
 		n.Value = b.td("resource.status.chain.pct", map[string]any{"Pct": p})
 		n.Short = n.Value
@@ -731,34 +669,6 @@ func (b *builder) sourceNode() Node {
 	switch {
 	case b.key == KeyCached || b.key == KeyCachedFlow || b.key == KeyCachedTier:
 		return whole()
-	case isVaultTransfer(b.key):
-		// The swarm into Vault, whether or not the viewer downloads too:
-		// Vault's node and its share.
-		return share(vault, pct(t.Progress))
-	case (b.key == KeyVaultWait || b.key == KeyVaultFailed) && b.you:
-		// Vault has stored nothing it could send: the viewer's bytes come
-		// from the cache, which the chain names; what Vault is doing is the
-		// hint's to say. Without the seeder's numbers there is no share of
-		// the cache to quote.
-		switch c := pct(t.CacheProgress); {
-		case !t.SwarmKnown:
-			return cache
-		case c >= 100:
-			return whole()
-		default:
-			return share(cache, c)
-		}
-	case b.key == KeyVaultWait:
-		vault.Dim = true
-		vault.Value = b.t("resource.status.chain.vaultWaiting")
-		return vault
-	case b.key == KeyVaultFailed:
-		vault.Tone = "warn"
-		vault.Value = b.t("resource.status.chain.vaultRetrying")
-		return vault
-	case b.key == KeyVaulted || b.key == KeyVaultedTier || b.key == KeyVaultedIdle:
-		vault.Value = b.t("resource.status.chain.saved")
-		return vault
 	case b.key == KeyUnknown:
 		cache.Value, cache.Short, cache.Dim = "?", "?", true
 		return cache
@@ -796,10 +706,8 @@ func (b *builder) swarmSeg() Seg {
 	case isMissing(b.key):
 		// Amber and still: the swarm is why, and nothing comes.
 		s.Tone, s.Speed, s.Note = "swarm", b.speed(0), b.t("resource.status.chain.noPieces")
-	case b.key == KeyNoSeed || b.key == KeyIdleTorrent || b.key == KeyUnknown || b.key == KeyVaultWait || b.key == KeyVaultFailed:
+	case b.key == KeyNoSeed || b.key == KeyIdleTorrent || b.key == KeyUnknown:
 		s.Speed = dashLabel(b.in.Loc)
-	case isVaultTransfer(b.key):
-		flow("vault")
 	case b.key == KeySwarm:
 		flow("swarm")
 		s.Note = b.t("resource.status.chain.fewSeeders")
@@ -827,10 +735,10 @@ func (b *builder) viewerSeg() (Seg, Node) {
 		s.Speed, s.Note = b.speed(Quantize(b.cap)), b.t("resource.status.chain.cap")
 	case v.Stalled:
 		// Amber blames the swarm, which is right only while the content
-		// comes from it: whole on our side (the cache, Vault), a request
+		// comes from it: whole on our side (the cache), a request
 		// waiting is something else, and the link is drawn neutral.
 		s.Tone = "swarm"
-		if st := b.in.Torrent.State; st == "cached" || st == "vaulted" {
+		if b.in.Torrent.State == "cached" {
 			s.Tone = "off"
 		}
 		s.Speed, s.Note = b.speed(0), b.t("resource.status.chain.waitingData")
@@ -866,24 +774,6 @@ func (b *builder) badge() Badge {
 		return Badge{Tone: "ok", Icon: "check", Label: b.t("resource.status.cached")}
 	case b.key == KeyUnknown:
 		return Badge{Tone: "muted", Icon: "unknown", Label: b.t("resource.status.unknown")}
-	case b.key == KeyVaultMissing:
-		return Badge{Tone: "vault", Icon: "clock", Pulse: true, Label: b.t("resource.status.vault_missing") + " · " + ps}
-	case isVaultTransfer(b.key):
-		return Badge{Tone: "vault", Icon: "up", Pulse: true, Label: b.t("resource.status.vaulting") + " " + ps, Extra: swarm}
-	case b.key == KeyVaultWait:
-		return Badge{Tone: "vault", Icon: "clock", Pulse: true, Label: b.t("resource.status.vault_waiting")}
-	case b.key == KeyVaultFailed:
-		l := b.t("resource.status.vault_failed")
-		if pct(t.Progress) > 0 {
-			l += " " + ps
-		}
-		// No swarm in brackets: the approved badge has none (owner,
-		// 2026-09-25 -- the badge as the mockup draws it).
-		return Badge{Tone: "warn", Icon: "warn", Label: l}
-	case b.key == KeyVaulted || b.key == KeyVaultedTier || b.key == KeyVaultedIdle:
-		// Vault's purple and its layers, as approved (2026-09-25); the old
-		// one was the green shield.
-		return Badge{Tone: "vault", Icon: "vault", Label: b.t("resource.status.vaulted")}
 	}
 	// Caching, whatever moves: the old "Caching N%".
 	return Badge{Tone: "cyan", Icon: "down", Pulse: true, Label: b.t("resource.status.caching") + " " + ps, Extra: swarm}
@@ -907,12 +797,10 @@ func (b *builder) swarmSuffix() string {
 	return "(" + s + ")"
 }
 
-// bar draws the pieces where the torrent is on its way to Webtor or Vault
+// bar draws the pieces where the torrent is on its way to Webtor
 // (handlers/resource present sends the bar's data only where this says
-// pieces) -- Vault's wait
-// for seeders too, over what the cache already holds, as approved -- and
-// before anything is cached only where there are pieces nobody has to
-// hatch; everything else is the hairline divider.
+// pieces) and, before anything is cached, only where there are pieces nobody
+// has to hatch; everything else is the hairline divider.
 func (b *builder) bar() Bar {
 	t := b.in.Torrent
 	if !t.Pieces {
@@ -925,8 +813,6 @@ func (b *builder) bar() Bar {
 		if t.Missing {
 			return Bar{Mode: "pieces", Tone: "flow"}
 		}
-	case "vaulting", "vault_failed", "vault_waiting":
-		return Bar{Mode: "pieces", Tone: "vault"}
 	}
 	return Bar{Mode: "divider"}
 }
@@ -954,14 +840,6 @@ func (b *builder) hint() string {
 		return b.t("resource.status.noSeedersHint")
 	case b.key == KeyUnknown:
 		return b.t("resource.status.unknownHint")
-	case b.key == KeyVaultMissing:
-		return i18n.TranslateWithLocalizerPlural(b.in.Loc, "resource.status.hint.vaultMissing", t.Peers, missing)
-	case isVaultTransfer(b.key):
-		return b.t("resource.status.hint.vaulting")
-	case b.key == KeyVaultWait:
-		return b.t("resource.status.vault_waitingHint")
-	case b.key == KeyVaultFailed:
-		return b.t("resource.status.vault_failedHint")
 	}
 	return ""
 }
@@ -1081,20 +959,6 @@ func (b *builder) details(v *View) Details {
 	if n := v.Nodes[1]; n.Kind == "cache" && n.Icon == "check" {
 		// The chain's check, in words the row can hold: all of it.
 		source.Value = b.td("resource.status.chain.pct", map[string]any{"Pct": 100})
-	}
-	switch {
-	case v.Nodes[1].Kind != "vault":
-	case b.key == KeyVaultWait || b.key == KeyVaultFailed:
-		// Nothing is stored yet: "a stored copy, no seeders needed" would
-		// contradict the hint right under it.
-		source.Sub = b.t("resource.status.details.vaultPendingSub")
-	case isVaultTransfer(b.key):
-		// Part of it is stored, the rest still comes from the swarm: "no
-		// seeders needed" would contradict the swarm's row above it and
-		// the hint under it ("…later available without seeders").
-		source.Sub = b.t("resource.status.details.vaultSavingSub")
-	default:
-		source.Sub = b.t("resource.status.details.vaultSub")
 	}
 	you := Row{Show: v.Nodes[2].Show, Key: "you", Label: b.t("resource.status.details.you"), Value: v.Segs[1].Speed}
 	if you.Show {

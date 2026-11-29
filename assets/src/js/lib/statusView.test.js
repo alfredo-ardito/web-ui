@@ -151,7 +151,6 @@ test('long swarm gaps keep all three actors in the card and sticky chain while d
     });
     for (const [moving, gap, hls, completed] of [
         [S.active, S.caching_gap, S.caching_hls_gap, S.cached_flow],
-        [S.vaulting, S.vaulting_gap, S.vaulting_hls_gap, S.vaulted],
     ]) {
         setVideo({ paused: true });
         fire('pause');
@@ -182,11 +181,11 @@ test('long swarm gaps keep all three actors in the card and sticky chain while d
 
 const GRACE_KEYS = ['statusOverCap', 'statusStallSub', 'graceDurationSec', 'runOffset', 'graceCtaShown', 'graceCtaAnswered'];
 
-test('"vaulted" no longer ends the stream: the viewer\'s link keeps changing', () => {
+test('a cached torrent does not end the stream: the viewer\'s link keeps changing', () => {
     freshVideo();
-    source.message(S.vaulted);
+    source.message(S.cached_flow);
     assert.equal(source.closed, false);
-    assert.equal(card().getAttribute('data-key'), 'vaulted');
+    assert.equal(card().getAttribute('data-key'), 'cached_flow');
     assert.equal(card().querySelectorAll('[data-tx-seg]')[1].querySelector('.tx-spd').textContent, '24 Мбит/с');
 });
 
@@ -547,12 +546,12 @@ test('a tab hidden for a minute lets the stream go; back, the stream again, rene
     assert.equal(streamParam('token'), 'status-token-3');
 });
 
-// The server's last word (a vaulted torrent whose viewer's link cannot be
+// The server's last word (a torrent whose viewer's link cannot be
 // followed): closed for good, no reconnect to the same answer.
 test('a final message closes the stream for good', () => {
-    source.message({ ...S.vaulted, final: true });
+    source.message({ ...S.cached_flow, final: true });
     assert.equal(source.closed, true);
-    assert.equal(card().getAttribute('data-key'), 'vaulted', 'drawn first');
+    assert.equal(card().getAttribute('data-key'), 'cached_flow', 'drawn first');
     const n = sources.length;
     document.getElementById('file').dataset.statusFile = '/Sintel/Sintel.mkv';
     window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('content') } }));

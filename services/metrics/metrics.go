@@ -290,9 +290,7 @@ var (
 		statusview.KeyActive, statusview.KeyChecking, statusview.KeyTier, statusview.KeySwarm, statusview.KeyStalled,
 		statusview.KeyMissing, statusview.KeyCachingOnly, statusview.KeyCachingIdle, statusview.KeyCachedFlow,
 		statusview.KeyCachedTier, statusview.KeyCached, statusview.KeyPaused, statusview.KeyNoSeed,
-		statusview.KeyMissingIdle, statusview.KeyIdleTorrent, statusview.KeyUnknown, statusview.KeyVaulting,
-		statusview.KeyVaultingOnly, statusview.KeyVaultingIdle, statusview.KeyVaulted, statusview.KeyVaultedTier,
-		statusview.KeyVaultedIdle, statusview.KeyVaultWait, statusview.KeyVaultMissing, statusview.KeyVaultFailed,
+		statusview.KeyMissingIdle, statusview.KeyIdleTorrent, statusview.KeyUnknown,
 		"other",
 	}
 	statusModes = []string{statusview.ModeChain, statusview.ModeBadge, "other"}

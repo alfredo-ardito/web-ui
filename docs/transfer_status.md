@@ -2,49 +2,24 @@
 
 The resource page's transfer status — the chain "Swarm ▸ Cache ▸ You" while
 something moves, the old badge while nothing does, the piece bar, the hint,
-the plan box and the details popover — and the Vault states it draws.
-Moved out of `docs/vault.md` on 2026-10-03; Vault's own side (pledges, the
-dashboard and its live rows, which draw the same badge) stays there. The
-design: `docs/transfer_status.approved.html` (as approved, frozen) and
-`docs/transfer_status.html` (every state drawn by the real classes).
-
-`handlers/resource/status.go` used to collapse queued / storing / failed into
-one "Vaulting N%" badge. Two states are now their own. The resource page
-draws them as the old badge while nothing moves and in the transfer chain
-while something does (the Vault node, the hint under the piece bar, the
-details popover — "Chain or badge" and "Your speed and the plan limit"
-below); the Vault dashboard's rows show the state's label:
-
-| State | When | Resource page |
-|---|---|---|
-| `vault_waiting` | funded, nothing stored yet, and the page's status stream has had live replies (the seeder in the swarm) for at least 30 s (`noSeedersAfter`; a page open or a stats reconnect starts the window over, as for the caching badge) and they show zero seeders and zero peers — not from a cold reply (nobody streams the torrent and Vault has not started on it, e.g. the pledge still queued: `vaulting`, "Saving 0%"), not in the first 30 s of live replies (a torrent just loaded has an empty swarm while the seeder reaches trackers and the DHT), not for content whole in the cache (Vault takes it from there: `vaulting`, "Saving 0%") | Badge "Waiting for seeders" (purple, clock), the purple piece bar of what the cache holds (as approved, 2026-09-25); hint: Vault keeps checking and returns the points if none appear. With the viewer on the chain it is "Cache ▸ You" — the cache (its share of the torrent, "43%", or the check once all of it is there) is where their bytes come from, Vault has stored nothing; details "what we have downloaded so far". Nothing moving: the Vault node, details "not stored yet" |
-| `vault_missing` (view key) | Vault's transfer, nothing moving, peers there but no seeder, and pieces nobody connected has (the seeder's availability, below) | Badge "Waiting for missing pieces · 58%" (purple, clock), the holes hatched in the bar; hint: the peers on hand have only N% of the torrent, Vault keeps checking and returns the points if the pieces do not appear |
-| `vault_failed` | Vault API `status=3` | Badge "Transfer failed, retrying N%" (amber); hint: the last attempt did not go through, nothing is lost. With the viewer on the chain it is "Cache ▸ You" (the cache serves them, as for `vault_waiting`); nothing moving: the Vault node amber, "retrying", details "not stored yet". The API's `Error` text is **not** passed on: it is the Vault worker's raw error, which quotes the URL it fetched (token and api-key included), and nothing shows it |
-
-Everything else is unchanged: queued/processing render as `vaulting` (drawn
-`vaulting` with the viewer on the chain, `vaulting_only` — "Swarm ▸ Vault" —
-without, the old "Saving N%" badge as `vaulting_idle` while nothing moves),
-the 7-day transfer timeout (`VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD`) still ends
-in the reaper's letter. Review with `?debug_status=vault_waiting` /
-`?debug_status=vault_failed` on any resource page (dev-only).
+the plan box and the details popover. The design:
+`docs/transfer_status.approved.html` (as approved, frozen; its Vault rows
+were removed with Vault) and `docs/transfer_status.html` (every state drawn
+by the real classes).
 
 ## Chain or badge (2026-09-25)
 
 The chain is drawn only while something moves — the swarm sends to the
-cache (caching, or into Vault) at a rate its label shows, or a request of
+cache (caching) at a rate its label shows, or a request of
 the viewer's is open (bytes going to them, a stall, a piece nobody has, or
 no number yet). It draws only who takes part: only caching — "Swarm ▸
-Cache"; from the cache or Vault — "Cache ▸ You" / "Vault ▸ You"; both — the
+Cache"; from the cache — "Cache ▸ You"; both — the
 whole chain; the source node is always on it, and a viewer thp says nothing
 about is never drawn. The middle node is **the cache**, not the brand
 (owner, 2026-09-25; the approved design still reads "Webtor"): its share of
 the torrent while caching ("Cache 43%"), the green check once all of it is
-there (no word next to it; the details' row says "100%"), and while the
-torrent goes into Vault it is Vault's node with Vault's share ("Vault 64%",
-the layers icon) — with the viewer downloading too, not "Webtor → Vault";
-its row in the details says "what Vault has stored so far"
-(`details.vaultSavingSub`), never "a stored copy — no seeders needed" while
-the swarm still sends the rest (that one is for `vaulted` only). Nothing
+there (no word next to it; the details' row says "100%").
+Nothing
 cached yet (`idle_torrent`) with a request of the viewer's open: "Cache ▸
 You" with no word next to the cache — "waiting" there read as nobody being
 around, right next to "You", and a "0%" is not backed once the seeder's
@@ -55,8 +30,7 @@ nothing cached could keep the viewer waiting, so it is `stalled` —
 (`TestBuild_IdleWaitIsTheSwarms`).
 Phone caption "cache"; `Node.Kind` `cache`. When nothing moves the page shows the badge it had before the chain
 (git 5d55b26e: "Caching paused 43% (14 seeders)", "No seeders · 43%", "In
-cache"…; two as the approved design draws them: "checking" cyan, "In Vault"
-purple with Vault's layers), with the piece bar and the state's hint under
+cache"…; two as the approved design draws them: "checking" cyan), with the piece bar and the state's hint under
 it. The sticky bar and the details popover exist only with the chain; the
 plan box only with the chain at the cap. A press on the chain is Umami's
 `status-details` (2026-10-03; no props): whether anyone opens the details,
@@ -67,13 +41,13 @@ the rarer press that closes it counts too.
 separate from it: the approved rows are `active`, `tier` (→ `tier_dl` /
 `stream_ok` / `stream_stall` on the page; `stream_over` added 2026-09-26),
 `swarm`, `stalled`, `missing`,
-`caching_only`, `cached_flow`, `cached_tier`, `vaulting`, `vaulting_only`,
-`vaulted`, `vaulted_tier` (chain) and `checking`, `paused`, `noseed`,
-`missing_idle`, `idle_torrent`, `cached`, `status_unknown`, `vaulted_idle`,
-`vault_waiting`, `vault_missing`, `vault_failed` (badge); `caching_idle` and
-`vaulting_idle` (caching or saving, nothing measurable moving, no verdict —
-a reconnecting stats stream, pieces asked for and not arriving) were added
-after the approval.
+`caching_only`, `cached_flow`, `cached_tier` (chain) and `checking`, `paused`, `noseed`,
+`missing_idle`, `idle_torrent`, `cached`, `status_unknown` (badge);
+`caching_idle` (caching, nothing measurable moving, no verdict — a
+reconnecting stats stream, pieces asked for and not arriving) was added
+after the approval. The nine states of Vault's transfer (`vaulting`,
+`vaulted`, `vault_waiting`, `vault_failed` and their variants) went with
+Vault.
 
 **Transitions.** The two participants leave differently. **The swarm** is
 held: `statusview.Hold` — one per status stream (`viewEnv.hold`) — keeps it
@@ -272,8 +246,7 @@ read as a row of blocks. Three states say why: the viewer waiting on such a
 piece (`reader_missing > 0`) with peers but no seeder — `missing`, on the
 chain ("0 Mbps · needed pieces missing" on the swarm's segment); nothing
 moving, pieces wanted or missing, peers but no seeder — the `missing_idle`
-badge "Needed pieces missing · 43% (12 peers, 0 seeders)"; the same for
-Vault's transfer — `vault_missing`. The first two also before a single piece
+badge "Needed pieces missing · 43% (12 peers, 0 seeders)". The first two also before a single piece
 is cached (`idle` carries the swarm and its availability: the head of a file
 nobody has keeps a torrent at 0% for good), and none of the three in the
 first seconds of a status stream before the swarm has had the time to show
@@ -282,11 +255,7 @@ percent and the holes are the whole torrent's — every file, not only the
 page's: the stream is asked for the torrent's stat, and so the hints say
 "of the torrent" ("в рое есть 73% раздачи"), never "of the file" (owner,
 2026-09-25). They say the cause only ("12 peers are connected, but every
-copy is incomplete: the swarm has 73% of the torrent…") and, for the first
-two and only where Vault is
-configured, end with the page's own Vault link — the pledge form for a
-signed-in viewer, the login first otherwise (`data-umami-event`
-`vault-clicked` / `vault-clicked-anonymous`, `location=status`).
+copy is incomplete: the swarm has 73% of the torrent…").
 
 The first frame of a stream lists every piece: ~405 KB at 8k pieces, ~3.2 MB
 at 64k. `api.Stats` reads lines up to 16 MB (`statsMaxLine`) — at the old
@@ -310,8 +279,7 @@ fetching. Data comes bucketed from the seeder's per-piece stats on the same
 status SSE (`handlers/resource/status.go` `bucketPieces`, ~350 bytes per
 update); no extra seeder wake-ups — the status SSE already opens the stats
 connection. It is deliberately the whole torrent, not per file, and only on
-the resource page, and only while something moves (`caching`, `vaulting`,
-`vault_failed` with stored pieces). Complete content (cached, vaulted), idle,
+the resource page, and only while something moves (`caching`). Complete content (cached), idle,
 unknown and waiting states show a hairline divider in the same 6px slot, so
 the header never jumps when a transfer starts or the seeder's stats channel
 closes. Review: `?debug_status=caching&debug_pieces=stream` (also
@@ -329,7 +297,7 @@ demand, so nothing moving means nobody is streaming it), whoever is or is
 not around. Only a swarm that stayed empty (no seeders, no peers) for the
 whole of `noSeedersAfter` (30 s) of the stats stream's live frames turns it
 red: "No seeders · N%" (`noseed`). A stats reconnect starts that window over
-(`TorrentStatsData.LiveFor`, as for `vault_waiting`): the pod it lands on
+(`TorrentStatsData.LiveFor`): the pod it lands on
 after a seeder restart has an empty swarm at first like any other, and
 counting from the first stream's first frame called it "no seeders" six
 seconds after the reconnect, taking the plan's card with it. The long window exists because a freshly started seeder pod sees
@@ -405,8 +373,8 @@ under the piece bar.
   export's own token dropped). web-ui calls it server-side (`api.SessionStats`)
   and folds it into the existing `/status` SSE as `view` — the browser never
   talks to thp for this. Only a stream that asks with `session=1` opens one:
-  the resource page does, the Vault dashboard's rows (`vault/progress.js`) do
-  not — theirs carries the view's `badge` alone, built with no viewer. It is
+  the resource page does, a stream without it does
+  not — that one carries the view's `badge` alone, built with no viewer. It is
   opened once the stats connection's result is in (the export names the
   node). The stream's first message waits for the seeder's first frame, or
   for a final answer about the stats stream (cached, failed), up to 3 s
@@ -539,7 +507,7 @@ under the piece bar.
   event (`TestStatusStream_PlanFactThenBox`: fact 2.0 s, box 8.0 s, gone
   10.0 s after the last event at the cap;
   `TestStatusStream_PlanBurstShowsTheFactOnly`).
-- **The plan box** (`tier`, `cached_tier`, `vaulted_tier`; only once due,
+- **The plan box** (`tier`, `cached_tier`; only once due,
   above) follows the cap modal's targets and only points to a faster plan: a free viewer gets the
   promo plan when it is faster than their cap — its trial via
   `/trial?from=status-bar`, else its checkout, else `/donate`; a paying one
@@ -680,7 +648,7 @@ under the piece bar.
   holes, not only wanted ones: the seeder wants the reader's 20 MiB ahead,
   so a hole further on in the same file is not wanted yet; a pack with holes
   only in another file goes without the box too), a stall,
-  a Vault failure, or while another offer is on screen
+  or while another offer is on screen
   (`data-upsell-surface`: the grace popup, the cap modal, the download
   nudge) or on its way — the grace popup from the moment the player's
   element leaves the window by movie time until the player puts it up and
@@ -690,7 +658,7 @@ under the piece bar.
   into a line; and once the viewer has answered the popup, for a file over
   the cap, until their first real stall (above) — the server's held box
   included: its hold keeps it through a dip under the cap, never over a
-  stall, few seeders, a Vault failure or a viewer who left
+  stall, few seeders or a viewer who left
   (`statusview.capped`). That is when a box comes up; one already up on the
   page stays (next). Umami: docs/offers.md.
 - **The plan box stays** (owner, 2026-09-27: "the rest of the page keeps
@@ -710,8 +678,8 @@ under the piece bar.
   in place (ETA, download or stream variant) — and the plan's fact and cap
   lines are not drawn over it, nor the pause's and the data gap's hints
   (`BOX_QUIET_HINTS`: they flipped with each burst of the player's buffer
-  and moved the page by a line). It goes only with no seeders (`noseed`) or a
-  Vault failure (`vault_failed`), where the offer would be false, and at the
+  and moved the page by a line). It goes only with no seeders (`noseed`),
+  where the offer would be false, and at the
   viewer's ×: gone from the card and the sticky bar, none for 24 h in this
   browser on any torrent — also after the status gave up ("unavailable",
   `status.js dead`: the × is the one listener it keeps) —
@@ -729,28 +697,12 @@ under the piece bar.
   docs/transfer_status.html "The box stays".
 - **Colour is cause.** A stalled viewer link (open requests, no bytes) is
   amber — the swarm — only while the content comes from the swarm; on cached
-  or vaulted content it is drawn neutral with the same "waiting for data".
-- **Vault.** `vaulted` no longer ends the resource page's stream (it still
-  ends the dashboard's): vaulted content is served through thp too, so
-  `vaulted`/`vaulted_tier` show live speed ("Vault ▸ You"), and nobody
-  downloading is the "In Vault" badge (`vaulted_idle`). Once the viewer's link cannot come
-  (the export named no thp, a final answer, the retries spent:
-  `sessionWatch.dead`) the server sends one last message with `final: true`
-  and ends the stream; the page closes its EventSource on it rather than let
-  it reconnect to the same answer. While the stream stays open on a vaulted
-  torrent, the Vault database is asked every 30 s instead of every 2 s.
-  Every 2 s is kept for a transfer under way (funded, not vaulted) and for a
-  signed-in viewer — a pledge is a click away, and the page does not reopen
-  its stream after one, so "Saving" appears on the stream's next read; an
-  anonymous viewer of a torrent nobody pledged gets a read every 15 s
-  (`vaultPollTicks`; tabs stay open for hours, p99 4.3 h, and the 2 s reads
-  were most of the status's load on the database's pool of five). Each read
-  is bounded at 2 s (`vaultReadTimeout`), the database row and the Vault API
-  together: the loop waits on it, and an unbounded read stopped the stream's
-  first message and every tick while the pool was exhausted. A read that
-  fails keeps what the last one said, the row and the transfer's progress: a
-  database that spends the whole 2 s leaves the API's call an expired
-  context, and a transfer under way read "Saving 0%" for as long.
+  content it is drawn neutral with the same "waiting for data".
+- **A final message.** The stream stays open while the viewer's link can
+  still change. Once it cannot come (the export named no thp, a final
+  answer, the retries spent: `sessionWatch.dead`) the server sends one last
+  message with `final: true` and ends the stream; the page closes its
+  EventSource on it rather than let it reconnect to the same answer.
 - **Pod shutdown.** `http.Server.Shutdown` waits for every request up to
   `WEB_SHUTDOWN_TIMEOUT` (20 s) without cancelling it, so the status streams
   held every web-ui pod stop for the whole of it and were cut then anyway

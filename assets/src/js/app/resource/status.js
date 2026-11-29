@@ -34,7 +34,7 @@ const GAP_HOLD_MS = 8000;
 // have held ANNOUNCE_MS (the badge's words then), and the plan box coming
 // up. Not the speeds of every second: the block itself is not live for that
 // reason (views/resource/get.html), and nothing told of the rest.
-const ANNOUNCED = new Set(['noseed', 'cached', 'vaulted', 'vault_failed']);
+const ANNOUNCED = new Set(['noseed', 'cached']);
 const ANNOUNCE_MS = 3000;
 
 // A plan box's wording depends on time as well as on messages (the minute
@@ -69,17 +69,6 @@ av(async function() {
     const blocks = [{ refs: bindBlock(card), location: 'card' }];
     const mirrorHost = document.querySelector(`[data-status-mirror-for="${resourceId}"]`);
     if (mirrorHost) blocks.push({ refs: bindBlock(mirrorBlock(card, mirrorHost)), location: 'sticky' });
-    // The copy's Vault link was never bound by the page's async links (it
-    // did not exist then): a press on it is a press on the card's, which
-    // opens the pledge form (or the login) in place -- not a page load
-    // under a playing video.
-    const cardVault = blocks[0].refs.vault;
-    const stickyVault = blocks[1] && blocks[1].refs.vault;
-    const onStickyVault = (e) => {
-        e.preventDefault();
-        cardVault.click();
-    };
-    if (cardVault && stickyVault) stickyVault.addEventListener('click', onStickyVault);
     const detailsStops = blocks.map((b) => initDetails(b.refs, window, { topInset: NAVBAR_H }));
 
     // The last status message, the last one that was not a gap and when the
@@ -257,7 +246,6 @@ av(async function() {
     const teardown = () => {
         if (stream) stream.stop();
         if (onSwap) window.removeEventListener('async', onSwap);
-        if (stickyVault) stickyVault.removeEventListener('click', onStickyVault);
         detailsStops.forEach((stop) => stop());
         activity.stop();
         document.removeEventListener('click', onDownload, true);
@@ -292,8 +280,8 @@ av(async function() {
     // open the same endpoint without it).
     const url = () => `${langPrefix}/${resourceId}/status?_csrf=${encodeURIComponent(csrfToken)}&session=1${extra}` +
         (file ? `&file=${encodeURIComponent(file)}` : '');
-    // A final message (the server has nothing left to say: a vaulted
-    // torrent whose viewer's link cannot be followed) closes the stream for
+    // A final message (the server has nothing left to say: a torrent
+    // whose viewer's link cannot be followed) closes the stream for
     // good -- left to itself EventSource would reconnect to the same answer
     // every few seconds.
     let finished = false;
@@ -330,9 +318,8 @@ av(async function() {
         // Keep-alive every 5 s: a chance to redraw for what changed without
         // a message (the player, another offer on screen).
         source.addEventListener('ping', render);
-        // "vaulted" does not end this stream (it ends the Vault dashboard's):
-        // vaulted content is served through the proxy too, and the viewer's
-        // own link keeps changing -- until the server says it is final.
+        // The viewer's own link keeps changing, so the stream stays open
+        // until the server says it is final.
         source.onmessage = (e) => {
             let status;
             try {

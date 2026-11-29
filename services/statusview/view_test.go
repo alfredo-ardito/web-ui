@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -152,7 +151,6 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 	}
 	missing := holes("caching", 43)
 	missing.ReaderMissing = 3
-	vaultMissing := holes("vaulting", 58)
 	paused := Torrent{State: "caching", Progress: 43, Seeders: 14, SwarmKnown: true, Paused: true, Pieces: true}
 	cases := []struct {
 		design string // the row's key in docs/transfer_status.html
@@ -162,7 +160,6 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 		badge  string // the badge, for a badge row
 		bar    Bar
 		hint   string
-		vault  bool // the hint offers Vault
 		check  func(t *testing.T, v *View)
 	}{
 		{design: "active", in: anonFree(caching(43.4, 14, 38), flowing(12)), key: KeyActive,
@@ -199,8 +196,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 		{design: "missing", in: anonFree(missing, stalled), key: KeyMissing,
 			chain: "Рой 12 пиров · 0 сидов [swarm 0 Мбит/с · нет нужных кусков] Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
-			hint:  "12 пиров на связи, но нужных кусков нет ни у кого — у всех неполные копии. В рое есть 73% раздачи, остальное появится только с полным сидом.",
-			vault: true},
+			hint:  "12 пиров на связи, но нужных кусков нет ни у кого — у всех неполные копии. В рое есть 73% раздачи, остальное появится только с полным сидом."},
 		{design: "caching_only", in: anonFree(caching(43, 14, 38), zero), key: KeyCachingOnly,
 			chain: "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43%",
 			bar:   Bar{Mode: "pieces", Tone: "flow"}},
@@ -224,8 +220,7 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 		{design: "missing_idle", in: anonFree(holes("caching", 43), zero), key: KeyMissingIdle,
 			badge: "warn warn Нет нужных кусков · 43% (12 пиров, 0 сидов)",
 			bar:   Bar{Mode: "pieces", Tone: "flow"},
-			hint:  "12 пиров на связи, но у всех неполные копии: в рое есть 73% раздачи, остальное появится только с полным сидом.",
-			vault: true},
+			hint:  "12 пиров на связи, но у всех неполные копии: в рое есть 73% раздачи, остальное появится только с полным сидом."},
 		{design: "idle_torrent", in: anonFree(Torrent{State: "idle", Seeders: 14, SwarmKnown: true}, zero), key: KeyIdleTorrent,
 			badge: "muted idle Ожидает (14 сидов)",
 			bar:   Bar{Mode: "divider"}},
@@ -239,40 +234,6 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 		{design: "caching_idle", in: anonFree(caching(43, 14, 0), zero), key: KeyCachingIdle,
 			badge: "cyan down+ Кэширование 43% (14 сидов)",
 			bar:   Bar{Mode: "pieces", Tone: "flow"}},
-		{design: "vaulting", in: anonFree(Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: mbpsBytes(22), Pieces: true}, flowing(12)), key: KeyVaulting,
-			chain: "Рой 9 сидов [vault+ 22 Мбит/с] Vault 64% (vault) [flow+ 12 Мбит/с] Вы",
-			bar:   Bar{Mode: "pieces", Tone: "vault"},
-			hint:  "Раздача сохраняется в Vault — потом будет доступна и без сидов."},
-		{design: "vaulting_only", in: anonFree(Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: mbpsBytes(22), Pieces: true}, zero), key: KeyVaultingOnly,
-			chain: "Рой 9 сидов [vault+ 22 Мбит/с] Vault 64% (vault)",
-			bar:   Bar{Mode: "pieces", Tone: "vault"},
-			hint:  "Раздача сохраняется в Vault — потом будет доступна и без сидов."},
-		{design: "vaulted", in: anonFree(Torrent{State: "vaulted"}, flowing(24)), key: KeyVaulted,
-			chain: "Vault сохранено (vault) [flow+ 24 Мбит/с] Вы",
-			bar:   Bar{Mode: "divider"}},
-		{design: "vaulted_tier", in: anonFree(Torrent{State: "vaulted"}, atCap), key: KeyVaultedTier,
-			chain: "Vault сохранено (vault) [plan+ 5 Мбит/с · потолок] Вы",
-			bar:   Bar{Mode: "divider"}},
-		{design: "vaulted_idle", in: anonFree(Torrent{State: "vaulted"}, zero), key: KeyVaultedIdle,
-			badge: "vault vault В Vault",
-			bar:   Bar{Mode: "divider"}},
-		// The bar is what the cache holds, in Vault's purple (as approved).
-		{design: "vault_waiting", in: anonFree(Torrent{State: "vault_waiting", SwarmKnown: true, Pieces: true}, zero), key: KeyVaultWait,
-			badge: "vault clock+ Ждём сидов",
-			bar:   Bar{Mode: "pieces", Tone: "vault"},
-			hint:  "Vault пока нечего скачивать — сидов онлайн нет. Он продолжает проверять и вернёт очки, если сиды не появятся."},
-		{design: "vault_missing", in: anonFree(vaultMissing, zero), key: KeyVaultMissing,
-			badge: "vault clock+ Ждём недостающие куски · 58%",
-			bar:   Bar{Mode: "pieces", Tone: "vault"},
-			hint:  "Vault ждёт недостающие куски: у 12 пиров на связи есть только 73% раздачи. Он продолжает проверять и вернёт очки, если куски не появятся."},
-		{design: "vault_failed", in: anonFree(Torrent{State: "vault_failed", Progress: 37, Seeders: 3, SwarmKnown: true, Pieces: true}, zero), key: KeyVaultFailed,
-			badge: "warn warn Перенос не удался, повторяем 37%",
-			bar:   Bar{Mode: "pieces", Tone: "vault"},
-			hint:  "Последняя попытка сохранить раздачу в Vault не прошла. Vault продолжает пробовать; ничего не потеряно."},
-		{design: "vaulting_idle", in: anonFree(Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, Pieces: true}, zero), key: KeyVaultingIdle,
-			badge: "vault up+ Сохраняется 64% (9 сидов)",
-			bar:   Bar{Mode: "pieces", Tone: "vault"},
-			hint:  "Раздача сохраняется в Vault — потом будет доступна и без сидов."},
 	}
 	seen := map[string]bool{}
 	for _, c := range cases {
@@ -306,9 +267,6 @@ func TestBuild_EveryStateOfTheDesign(t *testing.T) {
 			}
 			if nb(v.Hint) != c.hint {
 				t.Errorf("hint %q, want %q", nb(v.Hint), c.hint)
-			}
-			if v.Vault != c.vault {
-				t.Errorf("vault %v, want %v", v.Vault, c.vault)
 			}
 			if isTierKey(c.key) != (v.Plan != nil) {
 				t.Errorf("plan %+v for key %s", v.Plan, c.key)
@@ -346,8 +304,6 @@ func TestDesignHasEveryState(t *testing.T) {
 	}
 	for _, k := range []string{KeyActive, KeyChecking, KeySwarm, KeyStalled, KeyMissing, KeyCachingOnly, KeyCachingIdle,
 		KeyCachedFlow, KeyCachedTier, KeyCached, KeyPaused, KeyNoSeed, KeyMissingIdle, KeyIdleTorrent, KeyUnknown,
-		KeyVaulting, KeyVaultingOnly, KeyVaultingIdle, KeyVaulted, KeyVaultedTier, KeyVaultedIdle, KeyVaultWait,
-		KeyVaultMissing, KeyVaultFailed,
 		// KeyTier is never shown as it is: the page refines it.
 		"tier_dl", "stream_ok", "stream_stall", "stream_over"} {
 		if !have[k] {
@@ -366,8 +322,9 @@ func TestDesignKeepsTheApprovedStates(t *testing.T) {
 	for _, k := range designKeys(t, "../../docs/transfer_status.html") {
 		living[k] = true
 	}
-	if len(approved) != 25 {
-		t.Errorf("%d states in the approved design, it has 25", len(approved))
+	// 25 when it was approved; the Vault states went with Vault.
+	if len(approved) != 17 {
+		t.Errorf("%d states in the approved design, it has 17", len(approved))
 	}
 	for _, k := range approved {
 		if !living[k] {
@@ -395,18 +352,10 @@ func TestBuild_OnlyParticipants(t *testing.T) {
 			"Кэш (cached) [flow+ 24 Мбит/с] Вы"},
 		{"a paused swarm, the viewer reads an incomplete cache: the route stays", Torrent{State: "caching", Progress: 43, Paused: true, Seeders: 14, SwarmKnown: true}, flowing(4), KeyActive,
 			"Рой 14 сидов [pause пауза] Кэш 43% [flow+ 4 Мбит/с] Вы"},
-		{"from Vault at the cap: no swarm", Torrent{State: "vaulted", Seeders: 3, SwarmKnown: true}, atCap, KeyVaultedTier,
-			"Vault сохранено (vault) [plan+ 5 Мбит/с · потолок] Вы"},
 		{"the viewer waits on a still swarm: the swarm is on the chain", caching(43, 14, 0), stalled, KeyStalled,
 			"Рой 14 сидов [flow — Мбит/с] Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы"},
 		{"a stall on cached content: nothing to blame on a swarm", Torrent{State: "cached"}, stalled, KeyCachedFlow,
 			"Кэш (cached) [off 0 Мбит/с · ждём данные] Вы"},
-		{"the swarm into Vault, the viewer idle: the Vault node", Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: mbpsBytes(22)}, zero, KeyVaultingOnly,
-			"Рой 9 сидов [vault+ 22 Мбит/с] Vault 64% (vault)"},
-		{"Vault waits, the cache serves the viewer: no Vault as the source", Torrent{State: "vault_waiting", SwarmKnown: true, CacheProgress: 43}, flowing(3), KeyVaultWait,
-			"Кэш 43% [flow+ 3 Мбит/с] Вы"},
-		{"Vault retries, the cache serves the viewer", Torrent{State: "vault_failed", Progress: 30, Seeders: 2, SwarmKnown: true, CacheProgress: 61}, flowing(3), KeyVaultFailed,
-			"Кэш 61% [flow+ 3 Мбит/с] Вы"},
 		{"nothing cached, the viewer waits on pieces nobody has: the swarm is why", func() Torrent { t := holes("idle", 0); t.ReaderMissing = 2; return t }(), stalled, KeyMissing,
 			"Рой 12 пиров · 0 сидов [swarm 0 Мбит/с · нет нужных кусков] Кэш 0% [swarm 0 Мбит/с · ждём данные] Вы"},
 		{"nothing cached, the viewer waits on the first piece: the swarm is why", Torrent{State: "idle", Seeders: 14, SwarmKnown: true}, stalled, KeyStalled,
@@ -447,7 +396,7 @@ func TestBuild_IdleWaitIsTheSwarms(t *testing.T) {
 // not on the chain (the dimmed «you» and "—" of 2026-09-24 are gone).
 func TestBuild_ViewerOnlyWhileBytesGoOrTheyWait(t *testing.T) {
 	for _, v := range []Viewer{{}, zero} {
-		for _, tr := range []Torrent{caching(43, 14, 38), {State: "cached"}, {State: "vaulted"}, {State: "unknown"}} {
+		for _, tr := range []Torrent{caching(43, 14, 38), {State: "cached"}, {State: "unknown"}} {
 			b := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: v, ClaimCapMbps: 5})
 			if b.Nodes[2].Show || b.Segs[1].Show || b.Details.Rows[2].Show {
 				t.Errorf("%s %+v: viewer drawn: %s", tr.State, v, chain(b))
@@ -480,7 +429,6 @@ func TestBuild_ModeFollowsMovement(t *testing.T) {
 		{"the page before its first status", Torrent{State: "idle", Pending: true}, Viewer{}, ModeBadge},
 		{"a swarm below any label (0.04 Mbps)", caching(43, 14, 0.04), zero, ModeBadge},
 		{"a swarm at 0.1 Mbps", caching(43, 14, 0.1), zero, ModeChain},
-		{"vault failed, the viewer receives", Torrent{State: "vault_failed"}, flowing(2), ModeChain},
 		{"no seeders, the viewer waits", Torrent{State: "caching", NoSeeders: true, SwarmKnown: true}, stalled, ModeChain},
 	}
 	for _, c := range cases {
@@ -517,8 +465,6 @@ func TestBuild_HeldSwarmIsDrawnAsItLastMoved(t *testing.T) {
 		{"pieces nobody has, within the hold", holes("caching", 43), zero, 2, KeyCachingOnly, "Рой 12 пиров [flow+ 2 Мбит/с] Кэш 43%", ""},
 		{"no seeders called within the hold", Torrent{State: "caching", Progress: 43, SwarmKnown: true, NoSeeders: true, Pieces: true}, zero, 5, KeyCachingOnly,
 			"Рой 0 сидов [flow+ 5 Мбит/с] Кэш 43%", ""},
-		{"into Vault, within the hold", Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true}, zero, 22, KeyVaultingOnly,
-			"Рой 9 сидов [vault+ 22 Мбит/с] Vault 64% (vault)", "Раздача сохраняется в Vault — потом будет доступна и без сидов."},
 	}
 	for _, c := range cases {
 		v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: c.tr, Viewer: c.v, ClaimCapMbps: 5, HeldBps: mbpsBytes(c.held)})
@@ -533,7 +479,7 @@ func TestBuild_HeldSwarmIsDrawnAsItLastMoved(t *testing.T) {
 	if v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: paused, Viewer: zero}); v.Key != KeyPaused || v.Mode != ModeBadge || v.Hint == "" {
 		t.Errorf("paused, the hold over: %s %s %q", v.Key, v.Mode, v.Hint)
 	}
-	if v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: holes("caching", 43), Viewer: zero}); v.Key != KeyMissingIdle || v.Mode != ModeBadge || !v.Vault {
+	if v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: holes("caching", 43), Viewer: zero}); v.Key != KeyMissingIdle || v.Mode != ModeBadge {
 		t.Errorf("missing, the hold over: %s %s", v.Key, v.Mode)
 	}
 	// Moving now: its own rate, whatever the hold remembers.
@@ -574,13 +520,6 @@ func TestBuild_MissingNeedsAKnownSwarmWithoutASeeder(t *testing.T) {
 		if v.Key != c.key {
 			t.Errorf("%s: %s, want %s", c.name, v.Key, c.key)
 		}
-		if v.Vault != (c.key == KeyMissing || c.key == KeyMissingIdle) {
-			t.Errorf("%s: vault %v", c.name, v.Vault)
-		}
-	}
-	// Vault's transfer: the same condition, its own words.
-	if k := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: func() Torrent { t := holes("vaulting", 58); t.AvailabilityKnown = false; return t }(), Viewer: zero}).Key; k != KeyVaultingIdle {
-		t.Errorf("vault, not known: %s", k)
 	}
 }
 
@@ -592,19 +531,19 @@ func TestBuild_MissingBeforeAnythingIsCached(t *testing.T) {
 	waiting := idle
 	waiting.ReaderMissing = 3
 	v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: waiting, Viewer: stalled, ClaimCapMbps: 5})
-	if v.Key != KeyMissing || v.Mode != ModeChain || !v.Vault || !v.Nodes[0].Show || v.Bar != (Bar{Mode: "pieces", Tone: "flow"}) {
-		t.Errorf("waiting: %s %s %s vault %v bar %+v", v.Key, v.Mode, chain(v), v.Vault, v.Bar)
+	if v.Key != KeyMissing || v.Mode != ModeChain || !v.Nodes[0].Show || v.Bar != (Bar{Mode: "pieces", Tone: "flow"}) {
+		t.Errorf("waiting: %s %s %s bar %+v", v.Key, v.Mode, chain(v), v.Bar)
 	}
 	v = Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: idle, Viewer: zero, ClaimCapMbps: 5})
-	if v.Key != KeyMissingIdle || v.Mode != ModeBadge || !v.Vault || badge(v) != "warn warn Нет нужных кусков · 0% (12 пиров, 0 сидов)" || v.Bar != (Bar{Mode: "pieces", Tone: "flow"}) {
-		t.Errorf("nobody waiting: %s %s %q vault %v bar %+v", v.Key, v.Mode, badge(v), v.Vault, v.Bar)
+	if v.Key != KeyMissingIdle || v.Mode != ModeBadge || badge(v) != "warn warn Нет нужных кусков · 0% (12 пиров, 0 сидов)" || v.Bar != (Bar{Mode: "pieces", Tone: "flow"}) {
+		t.Errorf("nobody waiting: %s %s %q bar %+v", v.Key, v.Mode, badge(v), v.Bar)
 	}
 	// Not known, or a seeder there: the old "Waiting (N)".
 	for _, tr := range []Torrent{
 		func() Torrent { t := idle; t.AvailabilityKnown = false; return t }(),
 		func() Torrent { t := idle; t.Seeders = 1; return t }(),
 	} {
-		if v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: zero}); v.Key != KeyIdleTorrent || v.Vault {
+		if v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: zero}); v.Key != KeyIdleTorrent {
 			t.Errorf("%+v: %s", tr, v.Key)
 		}
 	}
@@ -617,7 +556,7 @@ func TestBuild_MissingBeforeAnythingIsCached(t *testing.T) {
 // The first seconds of a status stream: nothing of the swarm arrived yet,
 // and a swarm that is downloading has not had the time to show it. The
 // pieces nobody has are not blamed then -- that read "needed pieces
-// missing" and offered Vault for the second or two before the first piece
+// missing" for the second or two before the first piece
 // of every such page load.
 func TestBuild_MissingNotBlamedWhileSettling(t *testing.T) {
 	for _, c := range []struct {
@@ -625,13 +564,12 @@ func TestBuild_MissingNotBlamedWhileSettling(t *testing.T) {
 		want string
 	}{
 		{holes("caching", 43), KeyCachingIdle},
-		{holes("vaulting", 58), KeyVaultingIdle},
 		{holes("idle", 0), KeyIdleTorrent},
 	} {
 		c.tr.Settling = true
 		v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: c.tr, Viewer: zero})
-		if v.Key != c.want || v.Vault {
-			t.Errorf("%s settling: %s vault %v, want %s", c.tr.State, v.Key, v.Vault, c.want)
+		if v.Key != c.want {
+			t.Errorf("%s settling: %s, want %s", c.tr.State, v.Key, c.want)
 		}
 		c.tr.Settling = false
 		if v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: c.tr, Viewer: zero}); !isMissing(v.Key) {
@@ -772,103 +710,10 @@ func TestBuild_BadgeSwarm(t *testing.T) {
 			t.Errorf("%+v: %q, want %q", c.tr, got, c.want)
 		}
 	}
-	// Answers carry no swarm: cached and vaulted play whoever is around.
-	for _, st := range []string{"cached", "vaulted", "unknown", "vault_waiting"} {
+	// Answers carry no swarm: cached plays whoever is around.
+	for _, st := range []string{"cached", "unknown"} {
 		if e := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: Torrent{State: st, Seeders: 4, SwarmKnown: true}, Viewer: zero}).Badge.Extra; e != "" {
 			t.Errorf("%s: %q", st, e)
-		}
-	}
-	// A failed transfer with nothing stored says no percent.
-	if l := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: Torrent{State: "vault_failed"}, Viewer: zero}).Badge.Label; l != "Перенос не удался, повторяем" {
-		t.Errorf("vault failed at 0: %q", l)
-	}
-}
-
-// Nothing is stored yet while Vault waits or retries: the source row does
-// not say "a stored copy, no seeders needed" next to a hint that says the
-// opposite -- and while bytes go to the viewer then, the source they come
-// from is Webtor's cache, and so is the row.
-func TestBuild_DetailsVaultNotStoredYet(t *testing.T) {
-	for _, lang := range []string{"ru", "en"} {
-		for _, c := range []struct {
-			st   string
-			v    Viewer
-			want string
-		}{
-			{"vault_waiting", zero, "resource.status.details.vaultPendingSub"},
-			{"vault_failed", zero, "resource.status.details.vaultPendingSub"},
-			{"vault_waiting", flowing(2), "resource.status.details.webtorSub"},
-			{"vault_failed", flowing(2), "resource.status.details.webtorSub"},
-			{"vaulted", flowing(2), "resource.status.details.vaultSub"},
-		} {
-			v := Build(Input{Lang: lang, Loc: loc(lang), Torrent: Torrent{State: c.st, SwarmKnown: true, Seeders: 3}, Viewer: c.v})
-			if got, w := v.Details.Rows[1].Sub, i18n.TranslateWithLocalizer(loc(lang), c.want); got != w || got == "" {
-				t.Errorf("%s %s %+v: source sub %q, want %q", lang, c.st, c.v, got, w)
-			}
-		}
-	}
-}
-
-// A transfer into Vault under way: part of it is stored, the rest still
-// comes from the swarm. The Vault row says what Vault has so far -- never
-// "a stored copy, no seeders needed" next to the swarm's row and a hint
-// that says "later available without seeders".
-func TestBuild_DetailsVaultTransferIsNotAStoredCopy(t *testing.T) {
-	for _, lang := range []string{"ru", "en"} {
-		for _, c := range []struct {
-			tr  Torrent
-			v   Viewer
-			key string
-		}{
-			{Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: mbpsBytes(22)}, flowing(12), KeyVaulting},
-			{Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: mbpsBytes(22)}, zero, KeyVaultingOnly},
-			{Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true}, zero, KeyVaultingIdle},
-			{holes("vaulting", 58), zero, KeyVaultMissing},
-		} {
-			v := Build(Input{Lang: lang, Loc: loc(lang), Torrent: c.tr, Viewer: c.v, ClaimCapMbps: 5})
-			if v.Key != c.key {
-				t.Fatalf("%s: key %s, want %s", lang, v.Key, c.key)
-			}
-			row, want := v.Details.Rows[1], i18n.TranslateWithLocalizer(loc(lang), "resource.status.details.vaultSavingSub")
-			if row.Label != "Vault" || row.Sub != want || want == "" || row.Sub == i18n.TranslateWithLocalizer(loc(lang), "resource.status.details.vaultSub") {
-				t.Errorf("%s %s: source row %+v, want sub %q", lang, c.key, row, want)
-			}
-			if row.Value != strconv.Itoa(pct(c.tr.Progress))+"%" {
-				t.Errorf("%s %s: source value %q", lang, c.key, row.Value)
-			}
-		}
-	}
-}
-
-// Vault waiting for seeders, or retrying, has stored nothing it could send:
-// bytes that reach the viewer then come from Webtor's cache, and the chain
-// names the cache as their source -- never Vault ("Vault ▸ you" read as
-// Vault serving them). What Vault is doing stays the hint's.
-func TestBuild_VaultWaitWithAViewerDrawsTheCache(t *testing.T) {
-	waiting := Torrent{State: "vault_waiting", SwarmKnown: true, CacheProgress: 43.7}
-	failed := Torrent{State: "vault_failed", Progress: 30, Seeders: 2, SwarmKnown: true, CacheProgress: 100}
-	for _, c := range []struct {
-		name  string
-		tr    Torrent
-		v     Viewer
-		key   string
-		chain string
-	}{
-		{"waiting, bytes to the viewer", waiting, flowing(3), KeyVaultWait, "Кэш 43% [flow+ 3 Мбит/с] Вы"},
-		{"waiting, the viewer waits", waiting, stalled, KeyVaultWait, "Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы"},
-		{"waiting, at the cap", waiting, atCap, KeyVaultWait, "Кэш 43% [plan+ 5 Мбит/с · потолок] Вы"},
-		{"retrying, the whole file cached", failed, flowing(3), KeyVaultFailed, "Кэш (cached) [flow+ 3 Мбит/с] Вы"},
-		{"no seeder numbers: nothing to quote", Torrent{State: "vault_waiting"}, flowing(3), KeyVaultWait, "Кэш [flow+ 3 Мбит/с] Вы"},
-	} {
-		v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: c.tr, Viewer: c.v, ClaimCapMbps: 5})
-		if v.Key != c.key || v.Mode != ModeChain || chain(v) != c.chain || v.Nodes[1].Kind != "cache" || v.Hint == "" {
-			t.Errorf("%s:\n got %s %s %s (%s) %q\nwant %s chain %s", c.name, v.Key, v.Mode, chain(v), v.Nodes[1].Kind, v.Hint, c.key, c.chain)
-		}
-	}
-	// Nothing to the viewer: the badge, and Vault's own node behind it.
-	for _, tr := range []Torrent{waiting, failed} {
-		if v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: zero}); v.Mode != ModeBadge || v.Nodes[1].Kind != "vault" {
-			t.Errorf("%s, nothing moving: %s %s", tr.State, v.Mode, v.Nodes[1].Kind)
 		}
 	}
 }
@@ -878,8 +723,8 @@ func TestBuild_VaultWaitWithAViewerDrawsTheCache(t *testing.T) {
 // neutral, with no seeder to blame.
 func TestBuild_StallBlamesTheSwarmOnlyWhenItIsTheSource(t *testing.T) {
 	for st, tone := range map[string]string{
-		"caching": "swarm", "vaulting": "swarm", "vault_failed": "swarm",
-		"cached": "off", "vaulted": "off",
+		"caching": "swarm",
+		"cached":  "off",
 	} {
 		tr := Torrent{State: st, Seeders: 3, SwarmKnown: true}
 		v := Build(Input{Lang: "ru", Loc: loc("ru"), Torrent: tr, Viewer: stalled})
@@ -966,7 +811,7 @@ func TestBuild_Sticky(t *testing.T) {
 	}{
 		{"swarm moving", Input{Torrent: caching(43, 14, 38)}, true},
 		{"viewer receiving from the cache", Input{Torrent: Torrent{State: "cached"}, Viewer: flowing(12)}, true},
-		{"plan-limited", Input{Torrent: Torrent{State: "vaulted"}, Viewer: atCap}, true},
+		{"plan-limited", Input{Torrent: Torrent{State: "cached"}, Viewer: atCap}, true},
 		{"the viewer waits", Input{Torrent: caching(43, 14, 0), Viewer: stalled}, true},
 		{"paused, viewer idle", Input{Torrent: Torrent{State: "caching", Paused: true, Seeders: 3, SwarmKnown: true}, Viewer: zero}, false},
 		{"cached, no reading", Input{Torrent: Torrent{State: "cached"}}, false},
@@ -1024,8 +869,7 @@ func TestBuild_English(t *testing.T) {
 
 // The middle node is the cache (owner, 2026-09-25): "Рой ▸ Кэш ▸ Вы". Its
 // share while caching, the green check once the whole torrent is there (no
-// word next to it), and Vault's own node with its share while the torrent is
-// saved to Vault -- with the viewer downloading too, not "Webtor → Vault".
+// word next to it).
 // The details' row reads the same: "Кэш: 61%".
 func TestBuild_CacheNode(t *testing.T) {
 	build := func(tr Torrent, v Viewer) *View {
@@ -1035,10 +879,6 @@ func TestBuild_CacheNode(t *testing.T) {
 		return Node{Show: true, Kind: "cache", Icon: "cloud", Name: "Кэш", Caption: "кэш", Value: value, Short: value}
 	}
 	whole := Node{Show: true, Kind: "cache", Icon: "check", Name: "Кэш", Caption: "кэш", Tone: "cached"}
-	vault := func(value string) Node {
-		return Node{Show: true, Kind: "vault", Icon: "vault", Name: "Vault", Caption: "Vault", Value: value, Short: value, Tone: "vault"}
-	}
-	vaulting := Torrent{State: "vaulting", Progress: 64, Seeders: 9, SwarmKnown: true, RateBps: mbpsBytes(22), Pieces: true}
 	for _, c := range []struct {
 		name  string
 		v     *View
@@ -1049,10 +889,6 @@ func TestBuild_CacheNode(t *testing.T) {
 		{"caching, nothing to the viewer", build(caching(61, 31, 38), zero), cache("61%"), "61%"},
 		{"whole in the cache", build(Torrent{State: "cached", Progress: 100}, flowing(24)), whole, "100%"},
 		{"whole in the cache, at the cap", build(Torrent{State: "cached", Progress: 100}, atCap), whole, "100%"},
-		{"into Vault, the viewer downloading", build(vaulting, flowing(12)), vault("64%"), "64%"},
-		{"into Vault only", build(vaulting, zero), vault("64%"), "64%"},
-		{"Vault waits, the cache serves the viewer", build(Torrent{State: "vault_waiting", SwarmKnown: true, CacheProgress: 43.7}, flowing(3)), cache("43%"), "43%"},
-		{"Vault retries, the whole torrent cached", build(Torrent{State: "vault_failed", Progress: 30, SwarmKnown: true, CacheProgress: 100}, flowing(3)), whole, "100%"},
 	} {
 		n := c.node
 		if got := c.v.Nodes[1]; got != n {
@@ -1100,7 +936,7 @@ func TestBuild_PresenceNotSpeed(t *testing.T) {
 		"a held box in hand": {Known: true, Mbps: 2.5, PlanBox: true, CapMbps: 5},
 		"a stall in hand":    {Known: true, Stalled: true, CapMbps: 5},
 	} {
-		for _, tr := range []Torrent{cached, {State: "vaulted"}, caching(43, 14, 0), caching(43, 14, 38)} {
+		for _, tr := range []Torrent{cached, caching(43, 14, 0), caching(43, 14, 38)} {
 			v, want := build(tr, gone), build(tr, zero)
 			if v.Nodes[2].Show || v.Plan != nil || !reflect.DeepEqual(v, want) {
 				t.Errorf("%s, %s: %s %s %s, want %s %s", name, tr.State, v.Key, v.Mode, chain(v), want.Key, chain(want))
@@ -1117,7 +953,6 @@ func TestBuild_PresenceNotSpeed(t *testing.T) {
 		{cached, KeyCachedFlow, "Кэш (cached) [off — Мбит/с] Вы"},
 		{caching(43, 14, 38), KeyActive, "Рой 14 сидов [flow+ 38 Мбит/с] Кэш 43% [off — Мбит/с] Вы"},
 		{caching(43, 14, 0), KeyActive, "Рой 14 сидов [flow — Мбит/с] Кэш 43% [off — Мбит/с] Вы"},
-		{Torrent{State: "vaulted"}, KeyVaulted, "Vault сохранено (vault) [off — Мбит/с] Вы"},
 	} {
 		v := build(c.tr, conn)
 		if v.Key != c.key || v.Mode != ModeChain || chain(v) != c.chain {

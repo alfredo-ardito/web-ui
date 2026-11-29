@@ -48,10 +48,6 @@ func TestInitialView(t *testing.T) {
 	if v == nil || v.Key != statusview.KeyChecking || v.Mode != statusview.ModeBadge || v.Badge.Icon != "dots" || v.Nodes[0].Value != "" || v.Nodes[2].Show || v.Plan != nil {
 		t.Fatalf("idle at render: %+v", v)
 	}
-	vaulted := initialViewOf(t, h, &TorrentStatus{State: "vaulted"}, "/"+ssHash)
-	if vaulted.Key != statusview.KeyVaultedIdle || vaulted.Mode != statusview.ModeBadge || vaulted.Nodes[1].Kind != "vault" || vaulted.Segs[1].Show {
-		t.Errorf("vaulted at render: %+v", vaulted)
-	}
 	if initialViewOf(t, h, nil, "/"+ssHash) != nil {
 		t.Error("no status, no view")
 	}

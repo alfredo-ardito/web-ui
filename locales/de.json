@@ -264,8 +264,6 @@
     "resource.status.idle": "Bereit",
     "resource.status.caching": "Zwischenspeicherung",
     "resource.status.cached": "Zwischengespeichert",
-    "resource.status.vaulting": "Wird gespeichert",
-    "resource.status.vaulted": "Im Vault",
     "resource.status.peers": {
         "one": "{{.Count}} Peer",
         "other": "{{.Count}} Peers"
@@ -284,9 +282,6 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "Cache",
     "resource.status.chain.cacheCaption": "Cache",
-    "resource.status.chain.saved": "gespeichert",
-    "resource.status.chain.vaultWaiting": "wartet auf Seeder",
-    "resource.status.chain.vaultRetrying": "neuer Versuch",
     "resource.status.chain.noTransfer": "keine Übertragung",
     "resource.status.chain.paused": "pausiert",
     "resource.status.chain.cap": "Limit",
@@ -302,10 +297,8 @@
         "other": "Gerade ist kein Seeder mit dem ganzen Torrent verbunden – die Teile kommen von {{.Count}} verbundenen Peers, und der Schwarm begrenzt das Tempo."
     },
     "resource.status.hint.stalled": "Wir warten, bis die Seeder das benötigte Stück der Datei liefern.",
-    "resource.status.hint.vaulting": "Der Torrent wird in Vault gespeichert – danach ist er auch ohne Seeder verfügbar.",
     "resource.status.chain.noPieces": "benötigte Teile fehlen",
     "resource.status.missing": "Benötigte Teile fehlen",
-    "resource.status.vault_missing": "Warte auf fehlende Teile",
     "resource.status.hint.missing": {
         "one": "{{.Count}} Peer ist verbunden, hat aber die benötigten Teile nicht – seine Kopie ist unvollständig. Im Schwarm sind {{.Pct}}% des Torrents vorhanden; der Rest kommt erst von einem Seeder mit dem ganzen Torrent.",
         "other": "{{.Count}} Peers sind verbunden, aber keiner hat die benötigten Teile – alle Kopien sind unvollständig. Im Schwarm sind {{.Pct}}% des Torrents vorhanden; der Rest kommt erst von einem Seeder mit dem ganzen Torrent."
@@ -313,10 +306,6 @@
     "resource.status.hint.missingIdle": {
         "one": "{{.Count}} Peer ist verbunden, aber seine Kopie ist unvollständig: Im Schwarm sind {{.Pct}}% des Torrents vorhanden, der Rest kommt erst von einem Seeder mit dem ganzen Torrent.",
         "other": "{{.Count}} Peers sind verbunden, aber alle Kopien sind unvollständig: Im Schwarm sind {{.Pct}}% des Torrents vorhanden, der Rest kommt erst von einem Seeder mit dem ganzen Torrent."
-    },
-    "resource.status.hint.vaultMissing": {
-        "one": "Vault wartet auf die fehlenden Teile: Der {{.Count}} verbundene Peer hat nur {{.Pct}}% des Torrents. Es prüft weiter und gibt deine Punkte zurück, falls sie nicht auftauchen.",
-        "other": "Vault wartet auf die fehlenden Teile: Die {{.Count}} verbundenen Peers haben zusammen nur {{.Pct}}% des Torrents. Es prüft weiter und gibt deine Punkte zurück, falls sie nicht auftauchen."
     },
     "resource.status.capFree": "Ohne Abo – bis zu {{.Rate}} Mbps",
     "resource.status.capPaid": "Dein Abo – bis zu {{.Rate}} Mbps",
@@ -329,9 +318,6 @@
         "other": "{{.Count}} Seeder teilen diesen Torrent"
     },
     "resource.status.details.webtorSub": "was wir schon heruntergeladen haben",
-    "resource.status.details.vaultSub": "eine gespeicherte Kopie – keine Seeder nötig",
-    "resource.status.details.vaultPendingSub": "noch nicht gespeichert",
-    "resource.status.details.vaultSavingSub": "was Vault schon gespeichert hat",
     "resource.status.details.you": "Zu dir",
     "resource.status.details.youSub": "≈ {{.N}} MB/s – so zeigt es auch der Download-Manager des Browsers",
     "resource.status.details.capFree": "Ohne Abo",
@@ -343,10 +329,6 @@
     "resource.status.noSeeders": "Keine Seeder",
     "resource.status.noSeedersHint": "Gerade teilt niemand diesen Torrent; das Caching geht weiter, sobald ein Seeder auftaucht.",
     "resource.status.checking": "Aktivität wird geprüft…",
-    "resource.status.vault_failed": "Übertragung fehlgeschlagen, neuer Versuch",
-    "resource.status.vault_failedHint": "Der letzte Versuch, diesen Torrent im Vault zu speichern, ist nicht durchgegangen. Vault versucht es weiter; nichts ist verloren.",
-    "resource.status.vault_waiting": "Warte auf Seeder",
-    "resource.status.vault_waitingHint": "Vault hat noch keine Quelle – kein Seeder ist online. Es prüft weiter und gibt deine Punkte zurück, falls keiner erscheint.",
     "resource.status.pieces": {
         "one": "{{.Done}} von {{.Total}} Teil auf dem Server",
         "other": "{{.Done}} von {{.Total}} Teilen auf dem Server"

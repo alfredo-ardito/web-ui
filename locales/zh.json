@@ -266,8 +266,6 @@
     "resource.status.idle": "空闲",
     "resource.status.caching": "缓存中",
     "resource.status.cached": "已缓存",
-    "resource.status.vaulting": "正在存入 Vault",
-    "resource.status.vaulted": "已存入 Vault",
     "resource.status.peers": {
         "other": "{{.Count}} 个节点"
     },
@@ -284,9 +282,6 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "缓存",
     "resource.status.chain.cacheCaption": "缓存",
-    "resource.status.chain.saved": "已保存",
-    "resource.status.chain.vaultWaiting": "等待做种者",
-    "resource.status.chain.vaultRetrying": "正在重试",
     "resource.status.chain.noTransfer": "无数据传输",
     "resource.status.chain.paused": "已暂停",
     "resource.status.chain.cap": "限速",
@@ -300,18 +295,13 @@
         "other": "目前没有完整做种者，数据来自 {{.Count}} 个已连接节点，速度受 BT 网络限制。"
     },
     "resource.status.hint.stalled": "正在等待做种者发送你需要的文件分块。",
-    "resource.status.hint.vaulting": "此种子正在保存到 Vault，即使没有做种者也能继续访问。",
     "resource.status.chain.noPieces": "缺少所需分块",
     "resource.status.missing": "缺少所需分块",
-    "resource.status.vault_missing": "等待缺失分块",
     "resource.status.hint.missing": {
         "other": "已连接 {{.Count}} 个节点，但都没有你需要的分块，所有副本都不完整。BT 网络中有此种子 {{.Pct}}% 的内容，其余部分只能来自拥有完整种子的做种者。"
     },
     "resource.status.hint.missingIdle": {
         "other": "已连接 {{.Count}} 个节点，但所有副本都不完整：BT 网络中有此种子 {{.Pct}}% 的内容，其余部分只能来自拥有完整种子的做种者。"
-    },
-    "resource.status.hint.vaultMissing": {
-        "other": "Vault 正在等待缺失分块：{{.Count}} 个已连接节点合计仅有此种子 {{.Pct}}% 的内容。Vault 会持续检查，如果这些分块一直没有出现，将退还你的积分。"
     },
     "resource.status.capFree": "未订阅，最高 {{.Rate}} Mbps",
     "resource.status.capPaid": "当前订阅，最高 {{.Rate}} Mbps",
@@ -323,9 +313,6 @@
         "other": "{{.Count}} 个做种者正在分享"
     },
     "resource.status.details.webtorSub": "服务器已下载的内容",
-    "resource.status.details.vaultSub": "已保存的副本，无需做种者",
-    "resource.status.details.vaultPendingSub": "尚未保存",
-    "resource.status.details.vaultSavingSub": "Vault 已保存的内容",
     "resource.status.details.you": "传输给你",
     "resource.status.details.youSub": "约 {{.N}} MB/s，即浏览器显示的下载速度",
     "resource.status.details.capFree": "未订阅",
@@ -337,10 +324,6 @@
     "resource.status.noSeeders": "无做种者",
     "resource.status.noSeedersHint": "目前无人分享此种子，出现做种者后会继续缓存。",
     "resource.status.checking": "正在检查活跃状态…",
-    "resource.status.vault_failed": "传输失败，正在重试",
-    "resource.status.vault_failedHint": "上次将此种子保存到 Vault 未成功。Vault 会继续重试，不会丢失任何内容。",
-    "resource.status.vault_waiting": "等待做种者",
-    "resource.status.vault_waitingHint": "Vault 暂时没有下载来源，目前没有在线做种者。它会持续检查，如果一直没有做种者出现，将退还你的积分。",
     "resource.status.pieces": {
         "other": "服务器已有 {{.Done}} / {{.Total}} 个分块"
     },

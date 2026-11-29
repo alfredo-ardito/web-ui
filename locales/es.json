@@ -264,8 +264,6 @@
     "resource.status.idle": "Inactivo",
     "resource.status.caching": "Almacenando",
     "resource.status.cached": "En caché",
-    "resource.status.vaulting": "Guardando",
-    "resource.status.vaulted": "En Vault",
     "resource.status.peers": {
         "one": "{{.Count}} par",
         "other": "{{.Count}} pares"
@@ -284,9 +282,6 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "Caché",
     "resource.status.chain.cacheCaption": "caché",
-    "resource.status.chain.saved": "guardado",
-    "resource.status.chain.vaultWaiting": "esperando seeders",
-    "resource.status.chain.vaultRetrying": "reintentando",
     "resource.status.chain.noTransfer": "sin transferencia",
     "resource.status.chain.paused": "en pausa",
     "resource.status.chain.cap": "límite",
@@ -302,10 +297,8 @@
         "other": "Ahora no hay ningún seeder con el torrent completo: las partes llegan de {{.Count}} pares conectados, y el enjambre limita la velocidad."
     },
     "resource.status.hint.stalled": "Esperando a que los seeders envíen la parte del archivo que necesitas.",
-    "resource.status.hint.vaulting": "Este torrent se está guardando en Vault: seguirá disponible incluso sin seeders.",
     "resource.status.chain.noPieces": "faltan partes necesarias",
     "resource.status.missing": "Faltan partes necesarias",
-    "resource.status.vault_missing": "Esperando las partes que faltan",
     "resource.status.hint.missing": {
         "one": "Hay {{.Count}} par conectado, pero no tiene las partes que necesitas: su copia está incompleta. En el enjambre hay un {{.Pct}}% del torrent; el resto solo llegará de un seeder con el torrent completo.",
         "other": "Hay {{.Count}} pares conectados, pero ninguno tiene las partes que necesitas: todas las copias están incompletas. En el enjambre hay un {{.Pct}}% del torrent; el resto solo llegará de un seeder con el torrent completo."
@@ -313,10 +306,6 @@
     "resource.status.hint.missingIdle": {
         "one": "Hay {{.Count}} par conectado, pero su copia está incompleta: en el enjambre hay un {{.Pct}}% del torrent, y el resto solo llegará de un seeder con el torrent completo.",
         "other": "Hay {{.Count}} pares conectados, pero todas las copias están incompletas: en el enjambre hay un {{.Pct}}% del torrent, y el resto solo llegará de un seeder con el torrent completo."
-    },
-    "resource.status.hint.vaultMissing": {
-        "one": "Vault espera las partes que faltan: el {{.Count}} par conectado solo tiene un {{.Pct}}% del torrent. Sigue comprobando y devuelve tus puntos si no aparecen.",
-        "other": "Vault espera las partes que faltan: entre los {{.Count}} pares conectados solo hay un {{.Pct}}% del torrent. Sigue comprobando y devuelve tus puntos si no aparecen."
     },
     "resource.status.capFree": "Sin suscripción: hasta {{.Rate}} Mbps",
     "resource.status.capPaid": "Tu suscripción: hasta {{.Rate}} Mbps",
@@ -329,9 +318,6 @@
         "other": "{{.Count}} seeders comparten este torrent"
     },
     "resource.status.details.webtorSub": "lo que ya hemos descargado",
-    "resource.status.details.vaultSub": "una copia guardada: no hacen falta seeders",
-    "resource.status.details.vaultPendingSub": "aún no está guardado",
-    "resource.status.details.vaultSavingSub": "lo que Vault ya ha guardado",
     "resource.status.details.you": "Hacia ti",
     "resource.status.details.youSub": "≈ {{.N}} MB/s: lo mismo que mostrará el gestor de descargas del navegador",
     "resource.status.details.capFree": "Sin suscripción",
@@ -343,10 +329,6 @@
     "resource.status.noSeeders": "Sin seeders",
     "resource.status.noSeedersHint": "Nadie está compartiendo este torrent ahora; la caché continúa en cuanto aparezca un seeder.",
     "resource.status.checking": "Comprobando actividad…",
-    "resource.status.vault_failed": "Transferencia fallida, reintentando",
-    "resource.status.vault_failedHint": "El último intento de guardar este torrent en Vault no salió bien. Vault sigue intentándolo; no se ha perdido nada.",
-    "resource.status.vault_waiting": "Esperando seeders",
-    "resource.status.vault_waitingHint": "Vault aún no tiene de dónde descargar: no hay seeders conectados. Sigue comprobando y devuelve tus puntos si no aparece ninguno.",
     "resource.status.pieces": {
         "one": "{{.Done}} de {{.Total}} pieza en el servidor",
         "other": "{{.Done}} de {{.Total}} piezas en el servidor"

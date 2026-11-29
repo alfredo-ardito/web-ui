@@ -170,8 +170,7 @@ func TestHold_KeepsTheViewerThroughALostStream(t *testing.T) {
 	}
 }
 
-// What moves is the swarm sending to Webtor -- caching, or through it into
-// Vault -- at a rate its label shows.
+// What moves is the swarm sending to Webtor -- caching -- at a rate its label shows.
 func TestSwarmMoving(t *testing.T) {
 	for _, c := range []struct {
 		tr   Torrent
@@ -180,8 +179,6 @@ func TestSwarmMoving(t *testing.T) {
 		{caching(43, 14, 38), true},
 		{caching(43, 14, 0.04), false},
 		{caching(43, 14, 0), false},
-		{Torrent{State: "vaulting", RateBps: mbpsBytes(22)}, true},
-		{Torrent{State: "vault_failed", RateBps: mbpsBytes(22)}, false},
 		{Torrent{State: "cached", RateBps: mbpsBytes(22)}, false},
 		{Torrent{State: "idle", RateBps: mbpsBytes(22)}, false},
 	} {

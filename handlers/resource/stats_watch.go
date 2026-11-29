@@ -385,7 +385,7 @@ func (s *Handler) tryConnectStats(ctx context.Context, claims *api.Claims, resou
 	// Open SSE connection to torrent-http-proxy (use parent ctx, not timeout ctx)
 	ch, err := s.api.Stats(ctx, statItem.URL)
 	if err != nil {
-		// 404 from seeder means content is available (cached/vaulted)
+		// 404 from seeder means content is available (cached)
 		if err.Error() == "cached" {
 			return statsConn{msg: "cached", session: sess, size: size}
 		}

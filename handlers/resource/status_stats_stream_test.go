@@ -72,11 +72,11 @@ func TestStatusStream_AvailabilityEndToEnd(t *testing.T) {
 	}
 	// Settled, past the frame that left the runs out: missing_idle, the
 	// hatch where pieces 100-139 are (512 pieces fold into 256 cells, two
-	// a cell: cells 50-69), and Vault offered.
+	// a cell: cells 50-69).
 	m = until(t, msgs, settleAfter+2*time.Second, "missing_idle", func(m map[string]any) bool {
 		return get(m, "view", "key") == statusview.KeyMissingIdle
 	})
-	if get(m, "view", "mode") != statusview.ModeBadge || get(m, "view", "vault") != true {
+	if get(m, "view", "mode") != statusview.ModeBadge {
 		t.Errorf("missing_idle: %v", m["view"])
 	}
 	holes, _ := m["missing"].(string)
@@ -95,7 +95,7 @@ func TestStatusStream_AvailabilityEndToEnd(t *testing.T) {
 	// "none": the hatch goes, and with nothing wanted missing so does the
 	// story -- the swarm is idle, and paused.
 	m = until(t, msgs, 5*time.Second, "the hatch gone", func(m map[string]any) bool { return m["missing"] == nil })
-	if k := get(m, "view", "key"); k == statusview.KeyMissingIdle || get(m, "view", "vault") == true {
+	if k := get(m, "view", "key"); k == statusview.KeyMissingIdle {
 		t.Errorf("no holes left, yet %v", m["view"])
 	}
 }

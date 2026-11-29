@@ -30,8 +30,8 @@ import (
 // with the smoothed rate and defeated the stream's dedup -- half the
 // messages of a moving download said nothing the page draws (2026-10-03).
 type TorrentStatus struct {
-	State    string  `json:"state"`    // idle, caching, cached, vaulting, vaulted, unknown
-	Progress float64 `json:"progress"` // 0-100 for caching/vaulting
+	State    string  `json:"state"`    // idle, caching, cached, unknown
+	Progress float64 `json:"progress"` // 0-100 for caching
 	Seeders  int     `json:"-"`        // seeders as the seeder reports them
 	Leechers int     `json:"-"`        // leechers as the seeder reports them
 	Peers    int     `json:"-"`        // combined peer count — the fallback when a seeder reports no split
@@ -82,7 +82,7 @@ type TorrentStatus struct {
 	// the page's has it in View.
 	Badge *statusview.Badge `json:"badge,omitempty"`
 	// Final: the last message of this stream. Nothing on it can change any
-	// more — a vaulted torrent whose viewer's link cannot be followed (no
+	// more — a torrent whose viewer's link cannot be followed (no
 	// thp to ask, a final answer, the retries spent) — so the server ends
 	// it, and the page closes its EventSource on this rather than letting it
 	// reconnect to the same answer every few seconds.
@@ -97,9 +97,6 @@ type TorrentStatus struct {
 	holes         bool
 	wantedMissing int
 	readerMissing int
-	// cachePct is the share of the torrent in the cache, 0..100, from the
-	// seeder's numbers -- a Vault state's own Progress is Vault's.
-	cachePct float64
 	// swarmStill: none of the swarm's bytes arrived within movingFor (the
 	// status loop's word). The view then gets no swarm rate: the smoothed
 	// one outlives the bytes by seconds, decaying a tick at a time.
@@ -290,9 +287,6 @@ func (t *TorrentStatus) withSwarm(stats *TorrentStatsData) *TorrentStatus {
 			t.PiecesTotal = stats.PiecesTotal
 		}
 		t.Rate = stats.Rate
-		if stats.Total > 0 {
-			t.cachePct = float64(stats.Completed) / float64(stats.Total) * 100
-		}
 		// Nothing of the availability is read unless the seeder knows it:
 		// before that its union is a lower bound, holes that are not there.
 		if stats.AvailabilityKnown {
@@ -575,18 +569,17 @@ type statusMsg struct {
 
 func encodeStatus(st *TorrentStatus, env *viewEnv) statusMsg {
 	data, _ := json.Marshal(st)
-	return statusMsg{data: string(data), end: endsStream(st, env)}
+	return statusMsg{data: string(data), end: endsStream(st)}
 }
 
 // maxFileParam bounds ?file: it is only forwarded to rest-api as a list path.
 const maxFileParam = 4096
 
-// endsStream: "vaulted" is final for the Vault dashboard's rows, which close
-// on it. The resource page keeps listening while the viewer's own link can
-// still change — vaulted content is served through thp like any other — and
-// until the status is Final (statusLoop).
-func endsStream(st *TorrentStatus, env *viewEnv) bool {
-	return st.Final || (st.State == "vaulted" && !env.withView)
+// endsStream: the stream ends on the status's own Final; the resource page
+// otherwise keeps listening while the viewer's own link can still change
+// (statusLoop).
+func endsStream(st *TorrentStatus) bool {
+	return st.Final
 }
 
 // viewEnv is what presenting a status needs about the request: read from the
@@ -738,14 +731,12 @@ func (t *TorrentStatus) viewTorrent(pending bool) statusview.Torrent {
 		WantedMissing:     t.wantedMissing,
 		ReaderMissing:     t.readerMissing,
 		Settling:          t.settling,
-		CacheProgress:     t.cachePct,
 	}
 }
 
 // debugStatus is the dev-only override for the status: with
 // ?debug_status=<state> (plus optional seeders, leechers, peers, progress) the
-// SSE stream emits exactly that status once instead of consulting the seeder
-// and Vault, so every variant can be reviewed on any resource page. The
+// SSE stream emits exactly that status once instead of consulting the seeder, so every variant can be reviewed on any resource page. The
 // viewer's own link: user_rate (bytes/s) makes it flow, viewer=zero reads
 // nothing flowing (not drawn: nothing goes to them), viewer_stalled=1
 // stalled, plan_limited=1 at the plan's cap (plan_rate, a rate claim,
@@ -762,7 +753,7 @@ func debugStatus(c *gin.Context, env *viewEnv) *TorrentStatus {
 	}
 	state := c.Query("debug_status")
 	switch state {
-	case "idle", "caching", "cached", "vaulting", "vaulted", "unknown", "vault_failed", "vault_waiting":
+	case "idle", "caching", "cached", "unknown":
 	default:
 		return nil
 	}
@@ -956,8 +947,6 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 			if !sendStatus() {
 				return
 			}
-			// For the Vault dashboard a torrent vaulted at load has ended
-			// the stream just above, before asking thp for anything.
 			if env.withView {
 				sess.start(ctx, res.session)
 			}

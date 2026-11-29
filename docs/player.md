@@ -176,7 +176,7 @@ the plan nor the cause — the lock went for the seek and the cause was lost (20
 has no plan, and a cap before its box is due has no card: the plain pill. With the label goes **the
 cause** the view names when a wait is *not* the cap's (`playerCause`, `''` for none): `swarm` (a few
 seeders slower than the cap — statusview refuses to sell there, "selling one there quotes a wait it
-cannot keep"), `noseed`, `missing` / `missing_idle` / `vault_missing` (pieces nobody connected has), `stalled` (a request of
+cannot keep"), `noseed`, `missing` / `missing_idle` (pieces nobody connected has), `stalled` (a request of
 the viewer's open 5 s without a byte) and `checking`. `stalled` is never the limiter: thp throttles
 only the viewer's own responses (`External`, torrent-http-proxy `web.go`), and a bucket lets the cap
 through; content-transcoder reads its source through thp's internal URL, uncapped, so a session

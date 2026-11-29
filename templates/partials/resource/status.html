@@ -10,8 +10,7 @@
      shape as `view` on every /status stream message), .Ctx the request.
 
      STABLE DOM. Every slot is rendered here once -- the chain (three nodes,
-     two segments) and the badge in one row, the bar, the hint and its Vault
-     link, the plan box, four detail rows -- and app/resource/status.js only
+     two segments) and the badge in one row, the bar, the hint, the plan box, four detail rows -- and app/resource/status.js only
      moves text, attributes and cell fills into them. A slot with nothing to
      show is `hidden`, never removed: re-creating the block on every message
      restarted every animation once a second and dropped clicks on the button
@@ -36,9 +35,6 @@
     <symbol id="tx-i-swarm" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="17" r="2.5"/><path d="M8 8.5l2.8 6.2M16 8.5l-2.8 6.2M8.5 7h7"/></g></symbol>
     <symbol id="tx-i-cloud" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5H7z"/></symbol>
     <symbol id="tx-i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
-    {{- /* Vault's own "three layers" (partials/nav.html), not a bolt: the bolt
-         is the speed upsell's and only the plan box wears it. */}}
-    <symbol id="tx-i-vault" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></g></symbol>
     <symbol id="tx-i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></g></symbol>
     <symbol id="tx-i-pause" viewBox="0 0 12 12"><rect x="3" y="2" width="2" height="8" rx=".5" fill="currentColor"/><rect x="7" y="2" width="2" height="8" rx=".5" fill="currentColor"/></symbol>
     <symbol id="tx-i-head" viewBox="0 0 8 10"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M1.5 1.5L6 5l-4.5 3.5"/></symbol>

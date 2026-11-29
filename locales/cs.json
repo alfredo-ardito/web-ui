@@ -266,8 +266,6 @@
     "resource.status.idle": "Nečinné",
     "resource.status.caching": "Kešuje se",
     "resource.status.cached": "V keši",
-    "resource.status.vaulting": "Ukládá se",
-    "resource.status.vaulted": "Ve Vault",
     "resource.status.peers": {
         "one": "{{.Count}} peer",
         "few": "{{.Count}} peeři",
@@ -290,9 +288,6 @@
     "resource.status.chain.pct": "{{.Pct}}%",
     "resource.status.chain.cache": "Keš",
     "resource.status.chain.cacheCaption": "keš",
-    "resource.status.chain.saved": "uloženo",
-    "resource.status.chain.vaultWaiting": "čeká na seedery",
-    "resource.status.chain.vaultRetrying": "zkoušíme znovu",
     "resource.status.chain.noTransfer": "žádný přenos",
     "resource.status.chain.paused": "pozastaveno",
     "resource.status.chain.cap": "strop",
@@ -312,10 +307,8 @@
         "other": "Teď není připojený žádný seeder s celým torrentem — části přicházejí od {{.Count}} připojených peerů a rychlost je omezena rojem."
     },
     "resource.status.hint.stalled": "Čekáme, až seedeři pošlou potřebnou část souboru.",
-    "resource.status.hint.vaulting": "Torrent se ukládá do Vaultu — pak bude dostupný i bez seederů.",
     "resource.status.chain.noPieces": "chybí potřebné části",
     "resource.status.missing": "Chybí potřebné části",
-    "resource.status.vault_missing": "Čekáme na chybějící části",
     "resource.status.hint.missing": {
         "one": "Připojený je {{.Count}} peer, ale potřebné části nemá — jeho kopie je neúplná. V roji je {{.Pct}}% torrentu; zbytek přijde jen od seedera s celým torrentem.",
         "few": "Připojení jsou {{.Count}} peeři, ale potřebné části nemá žádný — všechny kopie jsou neúplné. V roji je {{.Pct}}% torrentu; zbytek přijde jen od seedera s celým torrentem.",
@@ -327,12 +320,6 @@
         "few": "Připojení jsou {{.Count}} peeři, ale všechny kopie jsou neúplné: v roji je {{.Pct}}% torrentu a zbytek přijde jen od seedera s celým torrentem.",
         "many": "Připojeno je {{.Count}} peerů, ale všechny kopie jsou neúplné: v roji je {{.Pct}}% torrentu a zbytek přijde jen od seedera s celým torrentem.",
         "other": "Připojeno je {{.Count}} peerů, ale všechny kopie jsou neúplné: v roji je {{.Pct}}% torrentu a zbytek přijde jen od seedera s celým torrentem."
-    },
-    "resource.status.hint.vaultMissing": {
-        "one": "Vault čeká na chybějící části: {{.Count}} připojený peer má jen {{.Pct}}% torrentu. Kontroluje dál a vrátí vaše body, pokud se neobjeví.",
-        "few": "Vault čeká na chybějící části: {{.Count}} připojení peeři mají dohromady jen {{.Pct}}% torrentu. Kontroluje dál a vrátí vaše body, pokud se neobjeví.",
-        "many": "Vault čeká na chybějící části: {{.Count}} připojených peerů má dohromady jen {{.Pct}}% torrentu. Kontroluje dál a vrátí vaše body, pokud se neobjeví.",
-        "other": "Vault čeká na chybějící části: {{.Count}} připojených peerů má dohromady jen {{.Pct}}% torrentu. Kontroluje dál a vrátí vaše body, pokud se neobjeví."
     },
     "resource.status.capFree": "Bez předplatného — až {{.Rate}} Mbps",
     "resource.status.capPaid": "Vaše předplatné — až {{.Rate}} Mbps",
@@ -347,9 +334,6 @@
         "other": "{{.Count}} seederů sdílí tento torrent"
     },
     "resource.status.details.webtorSub": "co už máme stažené",
-    "resource.status.details.vaultSub": "uložená kopie — seedeři nejsou potřeba",
-    "resource.status.details.vaultPendingSub": "zatím neuloženo",
-    "resource.status.details.vaultSavingSub": "co už Vault uložil",
     "resource.status.details.you": "K vám",
     "resource.status.details.youSub": "≈ {{.N}} MB/s — stejně to ukáže správce stahování v prohlížeči",
     "resource.status.details.capFree": "Bez předplatného",
@@ -361,10 +345,6 @@
     "resource.status.noSeeders": "Žádní seedeři",
     "resource.status.noSeedersHint": "Tento torrent teď nikdo nesdílí; cache bude pokračovat, jakmile se objeví seeder.",
     "resource.status.checking": "Kontrolujeme aktivitu…",
-    "resource.status.vault_failed": "Přenos selhal, zkoušíme znovu",
-    "resource.status.vault_failedHint": "Poslední pokus uložit tento torrent do Vaultu neprošel. Vault to zkouší dál; nic se neztratilo.",
-    "resource.status.vault_waiting": "Čekáme na seedery",
-    "resource.status.vault_waitingHint": "Vault zatím nemá odkud stahovat — žádný seeder není online. Kontroluje dál a vrátí vaše body, pokud se žádný neobjeví.",
     "resource.status.pieces": {
         "one": "{{.Done}} z {{.Total}} části na serveru",
         "few": "{{.Done}} z {{.Total}} částí na serveru",

@@ -37,19 +37,10 @@ var debugStateQueries = map[string]string{
 	"cached":         "debug_status=cached&viewer=zero",
 	"status_unknown": "debug_status=unknown&viewer=zero",
 	"caching_idle":   "debug_status=caching&progress=43&seeders=14&viewer=zero&debug_pieces=stream",
-	"vaulting":       "debug_status=vaulting&progress=64&seeders=9&rate=2883584&user_rate=1572864&debug_pieces=stream",
-	"vaulting_only":  "debug_status=vaulting&progress=64&seeders=9&rate=2883584&viewer=zero&debug_pieces=stream",
-	"vaulted":        "debug_status=vaulted&user_rate=3145728",
-	"vaulted_tier":   "debug_status=vaulted&plan_limited=1",
-	"vaulted_idle":   "debug_status=vaulted&viewer=zero",
-	"vault_waiting":  "debug_status=vault_waiting&seeders=0&viewer=zero&debug_pieces=sparse",
-	"vault_missing":  "debug_status=vaulting&progress=58&peers=12&seeders=0&availability=0.73&debug_missing=holes&wanted_missing=5&viewer=zero&debug_pieces=half",
-	"vault_failed":   "debug_status=vault_failed&progress=37&seeders=3&viewer=zero&debug_pieces=half",
-	"vaulting_idle":  "debug_status=vaulting&progress=64&seeders=9&viewer=zero&debug_pieces=stream",
 }
 
 // debugHatched are the states whose preview hatches the pieces nobody has.
-var debugHatched = map[string]bool{"missing": true, "missing_idle": true, "vault_missing": true}
+var debugHatched = map[string]bool{"missing": true, "missing_idle": true}
 
 // viewKeyOf is the server's key for a design key: the server cannot tell a
 // stream from a download and says "tier" for all three.
@@ -67,7 +58,7 @@ func TestDebugStatus_EveryDesignStateIsReachable(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := regexp.MustCompile(`class="ts-key">([a-z_]+)<`).FindAllSubmatch(doc, -1)
-	if len(keys) < 27 {
+	if len(keys) < 19 {
 		t.Fatalf("%d design keys in docs/transfer_status.html", len(keys))
 	}
 	h := &Handler{} // no catalog: the preview's sample offer
@@ -90,8 +81,7 @@ func TestDebugStatus_EveryDesignStateIsReachable(t *testing.T) {
 				t.Errorf("?%s: hatched %v", q, hatched)
 			}
 			// The bar where the design draws one: every preview that paints
-			// pieces is a state with a bar (the view says whether they show;
-			// Vault's wait for seeders draws the cache's, as approved).
+			// pieces is a state with a bar (the view says whether they show).
 			if bar, want := get(m, "view", "bar", "mode"), strings.Contains(q, "debug_pieces="); (bar == "pieces") != want {
 				t.Errorf("?%s: bar %v", q, bar)
 			}

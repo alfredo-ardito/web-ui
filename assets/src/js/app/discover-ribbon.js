@@ -4,7 +4,10 @@ import { CINEMETA_BASE } from '../lib/discover/client';
 import { langPath } from '../lib/i18n';
 
 const CATALOG_URL = `${CINEMETA_BASE}/catalog/movie/top.json`;
-const CARD_COUNT = 7;
+// Cinemeta serves 50 titles a page. The ribbon loads the first page and, when
+// the reader nears the end, one more.
+const PAGE_SIZE = 50;
+const MAX_PAGES = 2;
 
 function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -38,21 +41,42 @@ av(async function () {
     const container = this.querySelector('#discover-ribbon-cards');
     if (!container) return;
 
-    try {
-        const res = await fetch(CATALOG_URL);
-        if (!res.ok) return;
-        const data = await res.json();
-        const items = (data.metas || []).slice(0, CARD_COUNT);
-        if (!items.length) return;
+    let page = 0;
+    let loading = false;
+    let done = false;
 
-        container.innerHTML = '';
-        for (const item of items) {
-            container.appendChild(renderCard(item));
+    const loadPage = async () => {
+        if (loading || done) return;
+        loading = true;
+        try {
+            const skip = page * PAGE_SIZE;
+            const res = await fetch(skip ? `${CATALOG_URL.replace(/\.json$/, '')}/skip=${skip}.json` : CATALOG_URL);
+            if (!res.ok) { done = true; return; }
+            const items = (await res.json()).metas || [];
+            if (!items.length) { done = true; return; }
+            if (page === 0) container.innerHTML = '';
+            for (const item of items) container.appendChild(renderCard(item));
+            rebindAsync(container);
+            page++;
+            if (page >= MAX_PAGES) done = true;
+        } catch (e) {
+            // On error keep what is shown (or the skeleton) — not critical
+            done = page === 0 ? done : true;
+        } finally {
+            loading = false;
         }
-        rebindAsync(container);
-    } catch (e) {
-        // On error keep skeleton — not critical
-    }
+    };
+
+    this.addEventListener('click', (e) => {
+        const arrow = e.target.closest('[data-dr-scroll]');
+        if (!arrow) return;
+        container.scrollBy({ left: Number(arrow.dataset.drScroll) * container.clientWidth * 0.8, behavior: 'smooth' });
+    });
+    container.addEventListener('scroll', () => {
+        if (container.scrollLeft + container.clientWidth * 2 >= container.scrollWidth) loadPage();
+    }, { passive: true });
+
+    await loadPage();
 });
 
 export {};

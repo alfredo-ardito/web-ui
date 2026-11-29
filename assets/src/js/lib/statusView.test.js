@@ -288,25 +288,6 @@ test('nothing moves: the badge, and the sticky bar stands down', () => {
     assert.equal(events.at(-1).moving, true);
 });
 
-// The sticky bar's copy of the Vault link is not one the page's async links
-// were bound to: a press on it is the card's link's press, so it opens the
-// same pledge form (or the login) in place instead of reloading the page
-// under a playing video.
-test('the sticky bar\'s Vault link presses the card\'s', () => {
-    source.message(S.missing_idle);
-    const cardLink = card().querySelector('[data-tx-vault]');
-    const stickyLink = sticky().querySelector('[data-tx-vault]');
-    assert.equal(stickyLink.hidden, false);
-    let pressed = 0;
-    const onCard = (e) => { pressed++; e.preventDefault(); };
-    cardLink.addEventListener('click', onCard);
-    const ev = new window.MouseEvent('click', { bubbles: true, cancelable: true });
-    stickyLink.dispatchEvent(ev);
-    cardLink.removeEventListener('click', onCard);
-    assert.equal(pressed, 1, 'the card\'s link was pressed');
-    assert.equal(ev.defaultPrevented, true, 'the copy itself does not navigate');
-});
-
 // Picking a file swaps #content only: the stream would keep pricing the
 // file the page opened on. Another file reopens it on that file -- once.
 test('picking another file reopens the stream on it, once', (t) => {

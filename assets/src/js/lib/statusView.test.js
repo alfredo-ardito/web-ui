@@ -546,18 +546,6 @@ test('a tab hidden for a minute lets the stream go; back, the stream again, rene
     assert.equal(streamParam('token'), 'status-token-3');
 });
 
-// The server's last word (a torrent whose viewer's link cannot be
-// followed): closed for good, no reconnect to the same answer.
-test('a final message closes the stream for good', () => {
-    source.message({ ...S.cached_flow, final: true });
-    assert.equal(source.closed, true);
-    assert.equal(card().getAttribute('data-key'), 'cached_flow', 'drawn first');
-    const n = sources.length;
-    document.getElementById('file').dataset.statusFile = '/Sintel/Sintel.mkv';
-    window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('content') } }));
-    assert.equal(sources.length, n, 'nothing reopens after the final word');
-});
-
 test('leaving the page closes the stream and stops listening to the player', () => {
     source.message(S.stream_stall);
     destroy.call(target);

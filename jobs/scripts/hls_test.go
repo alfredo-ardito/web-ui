@@ -22,11 +22,11 @@ func TestParseMasterVideoVariantURL(t *testing.T) {
 #EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=5000000,CODECS="avc1.42e00a,mp4a.40.2",AUDIO="audio"
 v0-720.m3u8?api-key=abc&token=xyz`
 
-	got, err := parseMasterVideoVariantURL(master)
+	v, err := parseMasterVideoVariant(master)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	want := "v0-720.m3u8?api-key=abc&token=xyz"
+	got, want := v.URL, "v0-720.m3u8?api-key=abc&token=xyz"
 	if got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -36,7 +36,7 @@ func TestParseMasterVideoVariantURL_NoVariant(t *testing.T) {
 	body := `#EXTM3U
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",LANGUAGE="eng",NAME="English",URI="a0.m3u8"
 `
-	_, err := parseMasterVideoVariantURL(body)
+	_, err := parseMasterVideoVariant(body)
 	if err == nil {
 		t.Fatal("expected error for missing variant")
 	}
@@ -54,7 +54,7 @@ v0-720-1.ts?api-key=abc&token=xyz
 #EXTINF:9.500000,
 v0-720-2.ts?api-key=abc&token=xyz
 `
-	segments, endList, err := parseMediaPlaylist(body)
+	segments, endList, _, err := parseMediaPlaylistTarget(body)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -85,7 +85,7 @@ seg0.ts
 seg1.ts
 #EXT-X-ENDLIST
 `
-	segments, endList, err := parseMediaPlaylist(body)
+	segments, endList, _, err := parseMediaPlaylistTarget(body)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestParseMediaPlaylist_Empty(t *testing.T) {
 #EXT-X-PLAYLIST-TYPE:EVENT
 #EXT-X-TARGETDURATION:10
 `
-	segments, endList, err := parseMediaPlaylist(body)
+	segments, endList, _, err := parseMediaPlaylistTarget(body)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestPollSessionPlaylist(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			segments, endList, err := pollSessionPlaylist(context.Background(), directAPI(t), srv.URL+"/session/s1/v0.m3u8")
+			segments, endList, _, err := pollSessionPlaylistTarget(context.Background(), directAPI(t), srv.URL+"/session/s1/v0.m3u8")
 			if !tc.terminal {
 				if err != nil {
 					t.Fatalf("err=%v, want nil: this answer must keep the buffer polling", err)
@@ -280,16 +280,12 @@ v0.m3u8?token=xyz`
 }
 
 // The target duration is read with the segments; a playlist without one
-// reads 0, and the segments it lists are the same as parseMediaPlaylist's.
+// reads 0.
 func TestParseMediaPlaylistTarget(t *testing.T) {
 	body := "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:11\n#EXT-X-MAP:URI=\"init-0.mp4\"\n#EXTINF:10.427000,\nv0-0.m4s\n#EXTINF:9.009000,\nv0-1.m4s\n"
 	segs, end, target, err := parseMediaPlaylistTarget(body)
 	if err != nil || end || target != 11 || len(segs) != 2 {
 		t.Fatalf("segs %d end %v target %v err %v", len(segs), end, target, err)
-	}
-	old, oldEnd, oldErr := parseMediaPlaylist(body)
-	if oldErr != nil || oldEnd != end || len(old) != len(segs) || old[0] != segs[0] || old[1] != segs[1] {
-		t.Errorf("parseMediaPlaylist disagrees: %+v", old)
 	}
 	if _, _, target, _ := parseMediaPlaylistTarget("#EXTM3U\n#EXTINF:4.0,\nv0-0.ts\n"); target != 0 {
 		t.Errorf("no target: %v", target)

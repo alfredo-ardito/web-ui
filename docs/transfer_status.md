@@ -698,11 +698,6 @@ under the piece bar.
 - **Colour is cause.** A stalled viewer link (open requests, no bytes) is
   amber — the swarm — only while the content comes from the swarm; on cached
   content it is drawn neutral with the same "waiting for data".
-- **A final message.** The stream stays open while the viewer's link can
-  still change. Once it cannot come (the export named no thp, a final
-  answer, the retries spent: `sessionWatch.dead`) the server sends one last
-  message with `final: true` and ends the stream; the page closes its
-  EventSource on it rather than let it reconnect to the same answer.
 - **Pod shutdown.** `http.Server.Shutdown` waits for every request up to
   `WEB_SHUTDOWN_TIMEOUT` (20 s) without cancelling it, so the status streams
   held every web-ui pod stop for the whole of it and were cut then anyway

@@ -280,11 +280,6 @@ av(async function() {
     // open the same endpoint without it).
     const url = () => `${langPrefix}/${resourceId}/status?_csrf=${encodeURIComponent(csrfToken)}&session=1${extra}` +
         (file ? `&file=${encodeURIComponent(file)}` : '');
-    // A final message (the server has nothing left to say: a torrent
-    // whose viewer's link cannot be followed) closes the stream for
-    // good -- left to itself EventSource would reconnect to the same answer
-    // every few seconds.
-    let finished = false;
 
     // Renewing gives nothing (lib/statusStream.js): the status says it is
     // unavailable -- the badge statusview has for it, its words rendered with
@@ -312,14 +307,12 @@ av(async function() {
     };
 
     const open = () => {
-        if (container._statusSource || container._statusGone || finished) return;
+        if (container._statusSource || container._statusGone) return;
         const source = new EventSource(url());
         container._statusSource = source;
         // Keep-alive every 5 s: a chance to redraw for what changed without
         // a message (the player, another offer on screen).
         source.addEventListener('ping', render);
-        // The viewer's own link keeps changing, so the stream stays open
-        // until the server says it is final.
         source.onmessage = (e) => {
             let status;
             try {
@@ -329,11 +322,6 @@ av(async function() {
             }
             stream.spoke();
             onStatus(status);
-            if (status.final) {
-                finished = true;
-                source.close();
-                if (container._statusSource === source) container._statusSource = null;
-            }
         };
         source.onerror = () => {
             // A refused stream (403) closes the EventSource for good; network
@@ -381,7 +369,7 @@ av(async function() {
         container._statusKept = null;
         swapped = true;
         const source = container._statusSource;
-        if (!source || finished) return;
+        if (!source) return;
         source.close();
         container._statusSource = null;
         open();

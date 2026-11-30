@@ -81,12 +81,6 @@ type TorrentStatus struct {
 	// lib/statusBadge.js). Only on the dashboard's stream (no ?session=1);
 	// the page's has it in View.
 	Badge *statusview.Badge `json:"badge,omitempty"`
-	// Final: the last message of this stream. Nothing on it can change any
-	// more — a torrent whose viewer's link cannot be followed (no
-	// thp to ask, a final answer, the retries spent) — so the server ends
-	// it, and the page closes its EventSource on this rather than letting it
-	// reconnect to the same answer every few seconds.
-	Final bool `json:"final,omitempty"`
 	// swarmKnown: the seeder reported the swarm (withSwarm); zero seeders
 	// then mean zero, not "not asked".
 	swarmKnown bool
@@ -516,7 +510,7 @@ func (s *Handler) status(c *gin.Context) {
 		go func() {
 			defer close(statusCh)
 			select {
-			case statusCh <- encodeStatus(dbg, env):
+			case statusCh <- encodeStatus(dbg):
 			case <-ctx.Done():
 			}
 			<-ctx.Done()
@@ -553,32 +547,23 @@ func (s *Handler) status(c *gin.Context) {
 			// written, not encoded again).
 			c.SSEvent("message", msg.data)
 			ping.Reset(5 * time.Second)
-			return !msg.end
+			return true
 		}
 	})
 }
 
-// statusMsg is one message of the stream: the status as it goes out, and
-// whether it is the last (endsStream).
+// statusMsg is one message of the stream: the status as it goes out.
 type statusMsg struct {
 	data string
-	end  bool
 }
 
-func encodeStatus(st *TorrentStatus, env *viewEnv) statusMsg {
+func encodeStatus(st *TorrentStatus) statusMsg {
 	data, _ := json.Marshal(st)
-	return statusMsg{data: string(data), end: endsStream(st)}
+	return statusMsg{data: string(data)}
 }
 
 // maxFileParam bounds ?file: it is only forwarded to rest-api as a list path.
 const maxFileParam = 4096
-
-// endsStream: the stream ends on the status's own Final; the resource page
-// otherwise keeps listening while the viewer's own link can still change
-// (statusLoop).
-func endsStream(st *TorrentStatus) bool {
-	return st.Final
-}
 
 // viewEnv is what presenting a status needs about the request: read from the
 // gin context once, in the handler, because the status loop runs on its own
@@ -915,7 +900,7 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		status := stats.status(now)
 		status.settling = status.settling && !env.hold.Moved()
 		env.present(status, env.viewer(sess, now), env.last(sess, now), sizeBytes, 0, now)
-		msg := encodeStatus(status, env)
+		msg := encodeStatus(status)
 		if msg.data == lastJSON {
 			return true
 		}
@@ -929,7 +914,7 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 		case <-ctx.Done():
 			return false
 		}
-		return !msg.end
+		return true
 	}
 
 	for {

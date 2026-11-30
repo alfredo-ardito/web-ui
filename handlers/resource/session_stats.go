@@ -246,9 +246,7 @@ type sessionWatch struct {
 	stopRotate     func() bool
 	rotationFailed bool
 	awaitRotation  bool
-	// tried: start was called (the export said where thp is, or that it
-	// could not); gaveUp: the last answer was final, or the retries ran out.
-	tried  bool
+	// gaveUp: the last answer was final, or the retries ran out.
 	gaveUp bool
 	// lost: the stream ended and another is on its way (a rotation, a
 	// planned reopen, a retry), until a reading comes again: the viewer's
@@ -263,15 +261,9 @@ func newSessionWatch(rid string, open sessionOpener, after afterFunc, mint func(
 
 func (w *sessionWatch) started() bool { return w.target.ok() }
 
-// dead: no reading can come on this status stream any more — the export
-// named no thp to ask, thp's answer was final (an old thp without the route,
-// a viewer without a session), or the retries ran out. Nothing revives it.
-func (w *sessionWatch) dead() bool { return w.tried && (!w.started() || w.gaveUp) }
-
 // start opens the stream once per status stream; later calls (a stats
 // reconnect hands the target again) and an empty target do nothing.
 func (w *sessionWatch) start(ctx context.Context, t sessionTarget) {
-	w.tried = true
 	if !t.ok() || w.started() {
 		return
 	}

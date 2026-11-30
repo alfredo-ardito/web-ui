@@ -196,19 +196,19 @@ func TestAddonValidator_ValidateAddonURL(t *testing.T) {
 			validator := NewAddonValidator(createMockContext(), client)
 
 			// Test validation
-			err := validator.ValidateURL(server.URL + "/manifest.json")
+			_, err := validator.ValidateAndFetch(server.URL + "/manifest.json")
 
 			if tt.wantErr {
 				if err == nil {
-					t.Errorf("ValidateURL() expected error but got none")
+					t.Errorf("ValidateAndFetch() expected error but got none")
 					return
 				}
 				if tt.errContains != "" && !strings.Contains(err.Error(), tt.errContains) {
-					t.Errorf("ValidateURL() error = %v, expected to contain %v", err, tt.errContains)
+					t.Errorf("ValidateAndFetch() error = %v, expected to contain %v", err, tt.errContains)
 				}
 			} else {
 				if err != nil {
-					t.Errorf("ValidateURL() unexpected error = %v", err)
+					t.Errorf("ValidateAndFetch() unexpected error = %v", err)
 				}
 			}
 		})
@@ -310,15 +310,15 @@ func TestAddonValidator_ValidateAddonURL_Timeout(t *testing.T) {
 	client := &http.Client{Timeout: 500 * time.Millisecond}
 	validator := NewAddonValidator(createMockContext(), client)
 
-	err := validator.ValidateURL(server.URL + "/manifest.json")
+	_, err := validator.ValidateAndFetch(server.URL + "/manifest.json")
 
 	if err == nil {
-		t.Error("ValidateURL() expected timeout error but got none")
+		t.Error("ValidateAndFetch() expected timeout error but got none")
 		return
 	}
 
 	if !strings.Contains(err.Error(), "addon URL is not accessible") {
-		t.Errorf("ValidateURL() expected timeout error, got: %v", err)
+		t.Errorf("ValidateAndFetch() expected timeout error, got: %v", err)
 	}
 }
 
@@ -342,14 +342,14 @@ func TestAddonValidator_ValidateAddonURL_InvalidURL(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := validator.ValidateURL(tt.url)
+			_, err := validator.ValidateAndFetch(tt.url)
 			if err == nil {
-				t.Error("ValidateURL() expected error for invalid URL but got none")
+				t.Error("ValidateAndFetch() expected error for invalid URL but got none")
 				return
 			}
 
 			if !strings.Contains(err.Error(), "failed to create request") && !strings.Contains(err.Error(), "addon URL is not accessible") {
-				t.Errorf("ValidateURL() expected fetch or create request error, got: %v", err)
+				t.Errorf("ValidateAndFetch() expected fetch or create request error, got: %v", err)
 			}
 		})
 	}
@@ -368,9 +368,9 @@ func TestAddonValidator_ErrorsQuoteHostOnly(t *testing.T) {
 		server.URL + "/" + secret + "/manifest.json?key=" + secret: "addon URL is not accessible",
 		"http://[bad/" + secret + "/manifest.json":                 "failed to create request",
 	} {
-		err := validator.ValidateURL(u)
+		_, err := validator.ValidateAndFetch(u)
 		if err == nil || !strings.HasPrefix(err.Error(), prefix) || strings.Contains(err.Error(), secret) {
-			t.Errorf("ValidateURL(%q) = %v, want %q without the path or query", u, err, prefix)
+			t.Errorf("ValidateAndFetch(%q) = %v, want %q without the path or query", u, err, prefix)
 		}
 	}
 }
@@ -459,19 +459,19 @@ func TestAddonValidator_ValidateManifest_EdgeCases(t *testing.T) {
 			}))
 			defer server.Close()
 
-			err := validator.ValidateURL(server.URL + "/manifest.json")
+			_, err := validator.ValidateAndFetch(server.URL + "/manifest.json")
 
 			if tt.wantErr {
 				if err == nil {
-					t.Error("ValidateURL() expected error but got none")
+					t.Error("ValidateAndFetch() expected error but got none")
 					return
 				}
 				if tt.errContains != "" && !strings.Contains(err.Error(), tt.errContains) {
-					t.Errorf("ValidateURL() error = %v, expected to contain %v", err, tt.errContains)
+					t.Errorf("ValidateAndFetch() error = %v, expected to contain %v", err, tt.errContains)
 				}
 			} else {
 				if err != nil {
-					t.Errorf("ValidateURL() unexpected error = %v", err)
+					t.Errorf("ValidateAndFetch() unexpected error = %v", err)
 				}
 			}
 		})
@@ -529,9 +529,9 @@ func TestAddonValidator_RealWorldExample(t *testing.T) {
 	client := &http.Client{Timeout: 10 * time.Second}
 	validator := NewAddonValidator(createMockContext(), client)
 
-	err := validator.ValidateURL(server.URL + "/manifest.json")
+	_, err := validator.ValidateAndFetch(server.URL + "/manifest.json")
 	if err != nil {
-		t.Errorf("ValidateURL() failed with Torrentio example: %v", err)
+		t.Errorf("ValidateAndFetch() failed with Torrentio example: %v", err)
 	}
 }
 
@@ -560,7 +560,7 @@ func BenchmarkAddonValidator_ValidateAddonURL(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		err := validator.ValidateURL(url)
+		_, err := validator.ValidateAndFetch(url)
 		if err != nil {
 			b.Fatalf("Unexpected error: %v", err)
 		}

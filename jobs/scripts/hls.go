@@ -32,11 +32,6 @@ type hlsVariant struct {
 	Bandwidth int64
 }
 
-func parseMasterVideoVariantURL(body string) (string, error) {
-	v, err := parseMasterVideoVariant(body)
-	return v.URL, err
-}
-
 func parseMasterVideoVariant(body string) (hlsVariant, error) {
 	lines := strings.Split(body, "\n")
 	for i, line := range lines {
@@ -132,13 +127,8 @@ func sessionAudioClass(master string) string {
 	return ""
 }
 
-func parseMediaPlaylist(body string) (segments []hlsSegment, endList bool, err error) {
-	segments, endList, _, err = parseMediaPlaylistTarget(body)
-	return
-}
-
-// parseMediaPlaylistTarget is parseMediaPlaylist with the playlist's
-// #EXT-X-TARGETDURATION (0 when it has none).
+// parseMediaPlaylistTarget parses a media playlist: its segments, whether it is
+// ended, and its #EXT-X-TARGETDURATION (0 when it has none).
 func parseMediaPlaylistTarget(body string) (segments []hlsSegment, endList bool, target float64, err error) {
 	lines := strings.Split(body, "\n")
 	for i, line := range lines {
@@ -211,8 +201,8 @@ func fetchBody(ctx context.Context, a *api.Api, u string) (string, int, error) {
 // files) — and the session stays capped until a seek.
 const transcoderRestartLimitBody = "transcoder restart limit reached"
 
-// pollSessionPlaylist fetches the session's video playlist once, for the
-// buffering loop.
+// pollSessionPlaylistTarget fetches the session's video playlist once, for the
+// buffering loop, and returns the playlist's target duration with it.
 //
 // The restart cap is the one answer that ends the loop. Until 2026-09 the
 // status was not looked at: the cap's body parsed as a playlist with no
@@ -234,13 +224,6 @@ const transcoderRestartLimitBody = "transcoder restart limit reached"
 //     replica, so a probe blip misroutes polls for tens of seconds and then
 //     heals: a 404 is not proof the session is gone. When it is gone (its pod
 //     was replaced) the poll still runs to the deadline, as before.
-func pollSessionPlaylist(ctx context.Context, a *api.Api, u string) (segments []hlsSegment, endList bool, err error) {
-	segments, endList, _, err = pollSessionPlaylistTarget(ctx, a, u)
-	return
-}
-
-// pollSessionPlaylistTarget is pollSessionPlaylist with the playlist's
-// target duration.
 func pollSessionPlaylistTarget(ctx context.Context, a *api.Api, u string) (segments []hlsSegment, endList bool, target float64, err error) {
 	body, status, err := fetchBody(ctx, a, u)
 	if err != nil {

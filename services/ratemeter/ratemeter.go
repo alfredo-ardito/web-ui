@@ -72,6 +72,3 @@ func (m *Meter) Sample(value int64, t time.Time) float64 {
 	m.samples++
 	return m.rate
 }
-
-// Rate is the last smoothed value without adding a sample.
-func (m *Meter) Rate() float64 { return m.rate }

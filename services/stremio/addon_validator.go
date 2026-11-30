@@ -25,14 +25,6 @@ func NewAddonValidator(c *cli.Context, client *http.Client) *AddonValidator {
 	}
 }
 
-// ValidateURL checks if the addon URL is available and has valid manifest
-// structure. Kept as a thin wrapper around ValidateAndFetch for callers
-// that don't need the snapshot.
-func (av *AddonValidator) ValidateURL(url string) error {
-	_, err := av.ValidateAndFetch(url)
-	return err
-}
-
 // ValidateAndFetch fetches and validates the manifest, then returns a
 // snapshot of the fields we persist (id/name/version/resources/types).
 // Used by batch-add and the per-addon refresh endpoint so we capture

@@ -34,10 +34,10 @@ has delivered enough of the file.
 
 It quotes no plan numbers. `LinkResolver.ResolveLink` plays every stream
 through Webtor's servers (the streaming backends of the upstream app — TorBox,
-Real-Debrid — are gone from this fork). The description's last sentence, "Playing
-through Webtor's servers needs a paid Webtor plan.", is upstream wording that
-this single-user instance does not need; `manifestDescription` in
-`services/stremio/manifest.go` is the place to change it.
+Real-Debrid — are gone from this fork). The description used to end with "Playing through Webtor's servers needs a paid
+Webtor plan." (upstream wording); this single-user fork has no plans, so that
+sentence was removed (`manifestDescription` in `services/stremio/manifest.go`,
+version 0.1.0 → 0.1.1).
 
 `manifestVersion` goes up whenever the text changes (0.0.2 → 0.1.0 with this
 one): Stremio keeps the manifest it installed, and the version is what makes

@@ -12,17 +12,13 @@ const catalogID = "Webtor.io"
 // manifestVersion goes up whenever what the manifest says changes: Stremio
 // keeps the manifest it installed, and a new version is what makes clients
 // and addon catalogues pick up the new text.
-const manifestVersion = "0.1.0"
+const manifestVersion = "0.1.1"
 
 // manifestDescription says what the addon is without promising speed: how
-// fast a stream starts depends on the swarm. It quotes no free-plan cap
-// either: the site's free cap does not apply here, because streams the
-// addon plays through Webtor's servers need a paid plan (a user's own
-// streaming backend is tried first — see services/link_resolver). "Paid"
-// is spelled out: "needs a Webtor plan" read as "an account will do".
+// fast a stream starts depends on the swarm. It quotes no plan or cap: this
+// single-user fork has no plans, and every stream plays through Webtor.
 const manifestDescription = "Your Webtor library in Stremio, plus the Stremio addons you add to your Webtor profile, played through Webtor. " +
-	"Torrents download on Webtor's servers, not on your device, so your IP address never joins the swarm. " +
-	"Playing through Webtor's servers needs a paid Webtor plan."
+	"Torrents download on Webtor's servers, not on your device, so your IP address never joins the swarm."
 
 type Manifest struct {
 	domain string

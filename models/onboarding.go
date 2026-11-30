@@ -23,18 +23,9 @@ type OnboardingStep struct {
 	Key  OnboardingStepKey
 	Done bool
 
-	// Locked marks a step the current tier cannot complete. Locked steps still
-	// render — greyed, badged PRO, pointing at /donate — because they are the
-	// clearest statement of what a subscription buys. A step that is already
-	// done is never locked: the user demonstrably had access.
-	Locked bool
-
 	TitleKey string
 	DescKey  string
 	CTAKey   string
-	// CTACount > 0 makes CTAKey a plural message rendered for that count
-	// (the trial invitation: "Try free for 7 days").
-	CTACount int
 
 	// Path is language-agnostic; templates wrap it in langPath.
 	Path     string
@@ -48,32 +39,11 @@ type OnboardingStep struct {
 	UmamiEvent string
 }
 
-// OnboardingChecklist is nil whenever there is nothing to show. Done and Total
-// count only steps the user can act on, so the target is always reachable.
+// OnboardingChecklist is nil whenever there is nothing to show.
 type OnboardingChecklist struct {
 	Steps []OnboardingStep
 	Done  int
 	Total int
-}
-
-// LockedCount reports how many rows the current tier cannot complete. Used as
-// an analytics dimension so free and paid impressions stay separable.
-//
-// Nil-safe on purpose: templates reach it through a client-supplied X-Layout
-// body, so a crafted header can call it on a user with no checklist. A panic
-// there escapes template.errRecover as a runtime error and lands after the
-// headers are written.
-func (c *OnboardingChecklist) LockedCount() int {
-	if c == nil {
-		return 0
-	}
-	n := 0
-	for _, s := range c.Steps {
-		if s.Locked {
-			n++
-		}
-	}
-	return n
 }
 
 // OnboardingProgress is the raw activation state of a single account, derived

@@ -118,7 +118,7 @@ func TestNavModalRendersOnDemand(t *testing.T) {
 func TestModalRendersRowsAndClosesOnNavigation(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
-	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, false, now)
+	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, now)
 
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "onboarding_checklist/modal", &ctxData{Ctx: &ctx{Lang: "ru"}, Data: cl}); err != nil {
@@ -148,8 +148,8 @@ func TestModalRendersRowsAndClosesOnNavigation(t *testing.T) {
 	if !strings.Contains(out, `getElementById('onboarding-checklist-dialog')`) {
 		t.Error("the close handler must look up the dialog, not the container")
 	}
-	// Same rows as the card, including the locked ones.
-	for _, want := range []string{"Откройте торрент", "PRO", `data-umami-event="onboarding-library"`, `data-umami-event="onboarding-pro-stremio"`} {
+	// Same rows as the card.
+	for _, want := range []string{"Откройте торрент", `data-umami-event="onboarding-library"`, `data-umami-event="onboarding-stremio"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("modal missing %q", want)
 		}

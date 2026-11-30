@@ -26,7 +26,7 @@ import (
 // and services/web is already the home of Context and its middlewares.
 //
 // Must be mounted AFTER the auth and claims middlewares — the resolver reads
-// the user id to query and the tier to decide which steps are locked.
+// the user id to query.
 func OnboardingMiddleware(svc *onboarding.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		SetOnboardingResolver(c, func() *models.OnboardingChecklist {
@@ -37,26 +37,21 @@ func OnboardingMiddleware(svc *onboarding.Service) gin.HandlerFunc {
 }
 
 func loadOnboarding(svc *onboarding.Service, c *gin.Context) *models.OnboardingChecklist {
-	// Dev-only review mode: render the checklist as a fresh account of the
-	// requested tier would see it. It sits above every real gate on purpose —
+	// Dev-only review mode: render the checklist as a fresh account would see
+	// it (`?onboarding=1`). It sits above every real gate on purpose —
 	// a developer's own account is past the activation window with all steps
 	// done, so the genuine resolver can only ever answer nil for them. Gated
 	// on gin.Mode() exactly like the streaming-error debug modals; under
 	// GIN_MODE=release the query param is inert.
 	if gin.Mode() != gin.ReleaseMode {
-		switch c.Query("onboarding") {
-		case "free":
-			return svc.Preview(false, time.Now())
-		case "paid":
-			return svc.Preview(true, time.Now())
+		if c.Query("onboarding") == "1" {
+			return svc.Preview(time.Now())
 		}
 	}
 	u := auth.GetUserFromContext(c)
 	if u == nil || !u.HasAuth() {
 		return nil
 	}
-	// Everyone is treated as paid: this instance sells nothing, so no step is
-	// locked behind a plan.
 	// Accounts past the activation window never reach the database — that is
 	// most signed-in traffic, and the age comes free from the user row the
 	// session already carries. A zero CreatedAt means "unknown" rather than
@@ -64,7 +59,7 @@ func loadOnboarding(svc *onboarding.Service, c *gin.Context) *models.OnboardingC
 	if age := u.CreatedAt; !age.IsZero() && time.Since(age) >= onboarding.ActivationWindow {
 		return nil
 	}
-	cl, err := svc.Get(c.Request.Context(), u.ID, true, time.Now())
+	cl, err := svc.Get(c.Request.Context(), u.ID, time.Now())
 	if err != nil {
 		// Debug, not Warn: this runs per page render for a slice of users, and
 		// a persistent failure would otherwise flood the logs and drown the

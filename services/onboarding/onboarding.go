@@ -7,12 +7,7 @@
 // the very thing the user signed up to do; a passive card on the home page
 // costs them nothing and is still there when they come back.
 //
-// Every registered user gets the card, but two of the five steps are unusable
-// on the free tier and render locked. Vault shows an upsell instead of
-// contents, and while a free user can install the Stremio addon, webtor itself
-// is not offered as a streaming backend — link_resolver.CheckAvailability
-// returns nothing for unpaid users when requiresPayment is set, which is how
-// the addon calls it. See docs/onboarding.md.
+// Every registered user gets the card. See docs/onboarding.md.
 package onboarding
 
 import (
@@ -70,11 +65,8 @@ func New(pg *cs.PG) *Service {
 
 // Get returns the checklist for a signed-in user, or nil when it should not be
 // rendered: no DB, unknown account, account older than ActivationWindow, or
-// every step the user can actually complete is already done.
-//
-// paid does not decide visibility — every registered user gets the checklist.
-// It decides which steps are actionable and which render locked.
-func (s *Service) Get(ctx context.Context, userID uuid.UUID, paid bool, now time.Time) (*Checklist, error) {
+// every step is already done.
+func (s *Service) Get(ctx context.Context, userID uuid.UUID, now time.Time) (*Checklist, error) {
 	db := s.pg.Get()
 	if db == nil {
 		return nil, nil
@@ -86,29 +78,20 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, paid bool, now time
 	if p == nil {
 		return nil, nil
 	}
-	return build(p, paid, now), nil
+	return build(p, now), nil
 }
 
-// Preview renders the checklist exactly as a freshly registered account of the
-// given tier sees it: pristine progress, no database, no activation-window
-// concern. It exists for the dev-only `?onboarding=free|paid` override — the
-// real resolver is useless for review on a developer's own account, which is
-// both past the activation window and has every step done, so the card would
-// be nil long before the tier mattered.
-func (s *Service) Preview(paid bool, now time.Time) *Checklist {
-	return build(&models.OnboardingProgress{CreatedAt: now}, paid, now)
-}
-
-// paidOnlySteps are the steps a free account cannot complete. While a free user can install the Stremio
-// addon, webtor itself is not offered as a streaming backend —
-// link_resolver.CheckAvailability returns nothing for unpaid users when
-// requiresPayment is set, which is how the addon calls it.
-var paidOnlySteps = map[StepKey]bool{
-	StepStremio: true,
+// Preview renders the checklist exactly as a freshly registered account sees
+// it: pristine progress, no database, no activation-window concern. It exists
+// for the dev-only `?onboarding=1` override — the real resolver is useless for
+// review on a developer's own account, which is both past the activation window
+// and has every step done, so the card would be nil.
+func (s *Service) Preview(now time.Time) *Checklist {
+	return build(&models.OnboardingProgress{CreatedAt: now}, now)
 }
 
 // build is the whole decision, kept pure so it can be tested without a DB.
-func build(p *models.OnboardingProgress, paid bool, now time.Time) *Checklist {
+func build(p *models.OnboardingProgress, now time.Time) *Checklist {
 	if now.Sub(p.CreatedAt) >= ActivationWindow {
 		return nil
 	}
@@ -162,65 +145,26 @@ func build(p *models.OnboardingProgress, paid bool, now time.Time) *Checklist {
 		// Fragment-bearing, so no async navigation.
 		UmamiEvent: "onboarding-stremio",
 	}
-	if paid {
-		// Right after the account row for paying users: connecting the
-		// addon is the strongest retention action we have measured (×9),
-		// and paid cohorts were converting to it WORSE than free ones
-		// (6.6% vs 8.9%, 2026-08) with the row parked last. For free users
-		// the row is locked and stays at the end — a card that opens with
-		// a padlock reads as an advert.
-		rest := append([]Step{stremio}, steps[1:]...)
-		steps = append(steps[:1], rest...)
-	} else {
-		steps = append(steps, stremio)
-	}
+	// Right after the account row: connecting the addon is the strongest
+	// retention action we have measured (×9).
+	rest := append([]Step{stremio}, steps[1:]...)
+	steps = append(steps[:1], rest...)
 
-	// A step already done is never locked — the user demonstrably had access,
-	// and greying out something they have finished would read as a bug.
 	done := 0
-	outstanding := 0
 	for i := range steps {
 		if steps[i].Done {
 			done++
-			continue
 		}
-		if !paid && paidOnlySteps[steps[i].Key] {
-			// A locked step points at /donate (or straight at the trial,
-			// below) instead of its own section: following it to a page that
-			// would only show another upsell is a detour. The link is
-			// deliberately quiet in the template — the checklist is an
-			// onboarding aid first and an upsell second.
-			// Its own analytics event keeps upsell clicks separable from
-			// genuine step completions.
-			steps[i].Locked = true
-			steps[i].Path = "/donate"
-			steps[i].Fragment = ""
-			steps[i].Async = true
-			// The row keeps its PRO badge either way; only the invitation
-			// changes. When a trial is configured the CTA leads with it —
-			// "try it" outsells "buy it" for a feature the user has never
-			// touched, and the 2026-09 cohort measure showed trial-first
-			// payers retain at least as well as direct ones.
-			steps[i].CTAKey = "onboarding.proCta"
-			steps[i].UmamiEvent = "onboarding-pro-" + string(steps[i].Key)
-			continue
-		}
-		outstanding++
 	}
 
-	// Hide once nothing actionable is left. Locked steps are deliberately not
-	// counted here: keeping the card alive on steps the user cannot complete
-	// would turn a checklist into a permanent advert.
-	if outstanding == 0 {
+	// Hide once every step is done.
+	if done == len(steps) {
 		return nil
 	}
 
-	// Total counts only what this user can actually complete. Including locked
-	// steps would give a free account a target it can never reach — the counter
-	// would stall at 2/5 and then the card would vanish, never showing done.
 	return &Checklist{
 		Steps: steps,
 		Done:  done,
-		Total: done + outstanding,
+		Total: len(steps),
 	}
 }

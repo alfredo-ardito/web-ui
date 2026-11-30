@@ -28,8 +28,7 @@ function writeCollapsed(collapsed) {
 // inferred from home-page views: the card renders for a narrow slice of them
 // (signed in, account under two weeks old, steps outstanding).
 //
-// done/total/locked ride along so free and paid impressions stay separable and
-// so we can tell "seen at 1/3" from "seen at 3/3".
+// done/total ride along so we can tell "seen at 1/3" from "seen at 3/3".
 // Async navigation re-runs init every time the user returns to the home page,
 // so without this the same person reports several impressions and inflates the
 // denominator for step-click conversion. One per full page load is the number
@@ -44,7 +43,6 @@ function trackImpression(root) {
     window.umami.track('onboarding-shown', {
         done: Number(root.dataset.onboardingDone || 0),
         total: Number(root.dataset.onboardingTotal || 0),
-        locked: Number(root.dataset.onboardingLocked || 0),
     });
 }
 

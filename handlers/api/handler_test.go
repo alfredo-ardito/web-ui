@@ -162,7 +162,7 @@ func TestDocsServeTheSpec(t *testing.T) {
 	if spec.Host != "api.example.com" || spec.BasePath != "/v1" {
 		t.Errorf("spec points at %q%q, want api.example.com/v1", spec.Host, spec.BasePath)
 	}
-	for _, p := range []string{"/resource/{resource_id}", "/resource/{resource_id}/list", "/resource/{resource_id}/export/{content_id}", "/library", "/vault", "/profile"} {
+	for _, p := range []string{"/resource/{resource_id}", "/resource/{resource_id}/list", "/resource/{resource_id}/export/{content_id}", "/library", "/profile"} {
 		if _, ok := spec.Paths[p]; !ok {
 			t.Errorf("spec is missing %s", p)
 		}

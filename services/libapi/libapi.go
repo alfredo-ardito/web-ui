@@ -1,6 +1,6 @@
 // Package libapi holds what the JSON API needs before any endpoint runs: where
 // it is mounted, how a request's API key becomes an authenticated account, and
-// the shapes of the account-scoped payloads (library, vault, profile).
+// the shapes of the account-scoped payloads (library, profile).
 //
 // It deliberately does **not** model resources, listings or exports. Those
 // endpoints are pass-throughs to rest-api and return its own types verbatim

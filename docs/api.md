@@ -1,8 +1,8 @@
 # JSON API
 
 A documented HTTP API for paid accounts: the public Webtor resource API, plus
-the account-scoped things rest-api knows nothing about — the library, the Vault
-and profile preferences.
+the account-scoped things rest-api knows nothing about — the library and
+profile preferences.
 
 ## Two halves, and why
 
@@ -11,13 +11,12 @@ handlers/api   routing, authorization, the endpoints
 services/libapi  mount path, key middleware, host middleware, errors, account DTOs
 services/api     the existing rest-api client — /resource, /list, /export go through it
 models/          the library rows — same functions the library UI calls
-services/vault   the same service the vault UI calls
 ```
 
 | Half | Endpoints | Contract |
 |------|-----------|----------|
 | **Pass-through** | `/resource`, `/resource/{id}`, `/resource/{id}/list`, `/resource/{id}/export/{content_id}` | rest-api's, verbatim — paths, parameters and response bodies |
-| **Account-scoped** | `/library`, `/vault`, `/profile` | ours; rest-api has no notion of an account |
+| **Account-scoped** | `/library`, `/profile` | ours; rest-api has no notion of an account |
 
 The pass-through half returns **rest-api's own structs** (`ra.ResourceResponse`,
 `ra.ListResponse`, `ra.ExportResponse`), not a re-modelled copy. That is the
@@ -30,15 +29,14 @@ What the pass-through adds is **who is asking**: the request is re-signed with
 claims built from the account behind the API key, so tier limits, rates and
 grace apply exactly as they do in the web UI.
 
-The library half is the same library WebDAV ([webdav.md](webdav.md)) and S3
-([s3.md](s3.md)) serve — the same rows, so a torrent added here shows up in a
-mounted drive immediately. Those two protocols expose it as a filesystem;
-this API exposes it as what it is, a list of torrents.
+The library half is the library the web app shows — the same rows, so a
+torrent added here appears in it immediately. This API exposes it as what it
+is, a list of torrents.
 
-> An earlier draft of this API mirrored the WebDAV/S3 filesystem instead
-> (`/fs`, `/content`). It was dropped: it invented a third way to address the
-> same content, and a client that wanted a stream URL had to walk a fake
-> directory tree to get one that `/export` returns directly.
+> An earlier draft of this API mirrored a filesystem instead (`/fs`,
+> `/content`). It was dropped: it invented a third way to address the same
+> content, and a client that wanted a stream URL had to walk a fake directory
+> tree to get one that `/export` returns directly.
 
 ## Surface
 
@@ -57,10 +55,6 @@ Base URL: `https://webtor.io/api/v1` (or `https://api.webtor.io/v1`, see
 | `GET` | `/library/{id}` | `api:read` | One entry; `404` = not in your library |
 | `PATCH` | `/library/{id}` | `api:write` | Rename the entry |
 | `DELETE` | `/library/{id}` | `api:write` | Remove from the library |
-| `GET` | `/vault` | `api:read` | Points, content counters, pledges |
-| `POST` | `/vault/pledges` | `api:write` | Pledge to a resource |
-| `GET` | `/vault/pledges/{id}` | `api:read` | One pledge, with transfer status and progress |
-| `DELETE` | `/vault/pledges/{id}` | `api:write` | Claim points back |
 | `GET` | `/profile` | `api:read` | User, tier, scopes, preferences |
 | `PATCH` | `/profile` | `api:write` | Partial preferences update |
 | `POST` | `/device/code` | — | Start device authorization: `user_code` for the person, `device_code` for the machine |
@@ -101,9 +95,8 @@ listed in the GDPR export like every user-keyed table.
 
 `Authorization: Bearer <key>`, or `X-Api-Key: <key>` where a proxy strips
 `Authorization`. The key is an `access_token` row named `api` with scopes
-`api:read` / `api:write` — the same row shape as the WebDAV and S3 credentials,
-so issuing and rotating reuse `at.Generate` / `at.Regenerate` untouched. It is
-stored, not derived (unlike the S3 secret): a leaked key can only be rotated,
+`api:read` / `api:write`, so issuing and rotating reuse `at.Generate` / `at.Regenerate` untouched. It is
+stored, not derived: a leaked key can only be rotated,
 never recomputed.
 
 Two things line up, and they are the non-obvious part:
@@ -112,7 +105,7 @@ Two things line up, and they are the non-obvious part:
    own middleware (both are global `r.Use`, so registration order in `serve.go`
    is the only lever). It puts the key from the header into `?token=<key>`.
    Everything downstream — `auth.UserContext`, claims, the rest-api client's
-   claims — then works exactly as it does for WebDAV, with no API-specific
+   claims — then works exactly as for any other token, with no API-specific
    plumbing. Only values that parse as a UUID are forwarded, because the
    access-token middleware treats a malformed token as a 500 and a typo in a
    curl command must not read as "webtor is broken".
@@ -147,7 +140,7 @@ it; a client that does not know a reason acts on the code alone.
 | `forbidden` | 403 | Wrong scope, or the plan does not allow it |
 | `payment_required` | 402 | Free plan |
 | `not_found` | 404 | No such resource, file or library entry |
-| `conflict` | 409 | Pledge already exists, or is still frozen |
+| `conflict` | 409 | The request conflicts with the current state |
 | `bad_request` | 400 | Malformed body or query |
 | `private_torrent` | 403 / 422 | A private torrent you may not use. `reason`: `sign_in` (only a signed-in user who added it with their own tracker can play it), `no_record` (you have not added it with your own tracker: store its `.torrent` or a magnet with your tracker), `token_in_query`. `POST /vault/pledges` answers it 422 with `no_record` |
 | `private_torrent_file` | 403 | A private torrent's `.torrent` is never served, not even to a user who may play it |
@@ -156,13 +149,13 @@ it; a client that does not know a reason acts on the code alone.
 | `private_too_many_trackers` | 422 | The private torrent names too many tracker URLs |
 | `private_magnet` | 422 | `POST /resource` with a magnet without a tracker (no `tr=`) of a private torrent that is not stored yet: send its `.torrent` file, or a magnet that includes the tracker. Nothing was stored; the same magnet gets the same answer. A magnet with `tr=` of a private torrent is stored as usual |
 | `private_tracker_refused` | 422 | Your tracker refused the key in your magnet. `reason` is the class of the refusal: `key`, `account`, `unregistered`, `client`, `other` |
-| `private_unavailable` | 422 / 403 | This deployment does not serve private torrents: 422 on store, 403 on access (`POST /vault/pledges` included) |
+| `private_unavailable` | 422 / 403 | This deployment does not serve private torrents: 422 on store, 403 on access |
 | `private_verify_unavailable` | 503 | Your tracker could not be asked now; `Retry-After` says when to try again |
 | `store_outdated` | 503 | Private torrents cannot be checked right now; try again later |
 | `rate_limited` | 429 | Too many requests with this key, or rest-api's limit on tracker checks; `Retry-After` says how long to wait |
 | `upstream_error` | 502 | The services behind this one failed |
 | `upstream_timeout` | 408 / 504 | A magnet could not be resolved in time, or an upstream call ran out of time |
-| `unavailable` | 503 | Vault or the DB is not available on this deployment |
+| `unavailable` | 503 | The DB is not available on this deployment |
 | `internal_error` | 500 | Ours |
 
 `upstream_*` is deliberately separate from `internal_error`: those are usually
@@ -197,8 +190,8 @@ Two consequences of the same flattening are worth knowing:
   (cached) before it is served, and a resource that is not there answers 404.
 - **Infohashes are lower-cased on every path that takes one**
   (`normalizeResourceID`), matching what rest-api does. Without it the same
-  torrent could exist under two identities — one in the store and the library,
-  another in the Vault — and a delete issued in the other case would miss.
+  torrent could exist under two identities — one in the store, another in the
+  library — and a delete issued in the other case would miss.
 
 ## Library
 
@@ -220,39 +213,15 @@ answers **201**, so a retry after a timeout is both safe and honest about what
 it did.
 
 `DELETE` is **not** idempotent: removing something that is not there answers
-404. Nothing here does copy-then-delete (the reason S3 has to answer 204), and a
-script deleting an id that is not in the library has a bug worth surfacing.
+404. A script deleting an id that is not in the library has a bug worth
+surfacing.
 
-`PATCH /library/{id}` renames the entry everywhere it is shown — library UI,
-WebDAV, S3 — because they all read that row.
+`PATCH /library/{id}` renames the entry everywhere it is shown in the library.
 
 Membership is resolved with `models.GetLibraryByResourceID`, which returns nil
 for both "no such row" and "someone else's row". The API must not distinguish
 them: the difference is not the caller's business, and answering differently
 would confirm that another account holds a given infohash.
-
-## Vault pledge status
-
-Between "pledged" and "vaulted" the transfer is observable only through
-`GET /vault/pledges/{resource_id}`: `status` walks
-`waiting → queued → storing → vaulted`, with `progress` (percent) and
-`stored_size` / `total_size` (bytes) while a transfer is measurable. The
-vocabulary is deliberately finer than the UI's single "vaulting" badge — an
-API client can act on the difference between a stuck `queued` and a `failed`,
-a viewer cannot.
-
-Two statuses need their semantics spelled out. **`failed` is terminal for the
-attempt, not for the resource**: storage retries on its own schedule, so the
-right reaction is to keep polling, not to re-pledge (there is nothing to
-re-pledge — the pledge is fine). `expired` means the resource lost its
-funding. Progress advances on the order of tens of seconds on the storage
-side, so polling faster than every 10 seconds only reads the same numbers
-again.
-
-The status resolution is `libapi.NewPledgeStatus`, a pure function pinned by
-`services/libapi/vault_test.go` — including the lag case where storage reports
-finished before the completion event lands in our DB (that answers `vaulted`:
-report the truth, not the lag).
 
 ## Export selection: `types` and `output`
 
@@ -316,7 +285,7 @@ sync with two things it cannot see. Registering a host also requires exempting
 it from the canonical-domain redirect (`w.RedirectNonCanonical` in `serve.go`),
 or every API request answers 302.
 
-Unlike S3, nothing here signs the request path, so a header-rewriting CDN in
+Nothing here signs the request path, so a header-rewriting CDN in
 front of the endpoint is harmless — the dedicated host is about ergonomics, not
 about keeping a proxy out of the path.
 

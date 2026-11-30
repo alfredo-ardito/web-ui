@@ -42,7 +42,7 @@ func TestUpstreamErrorMapsToUpstreamStatus(t *testing.T) {
 }
 
 // An infohash addressed in a different case must be the same torrent in the
-// store, in the library and in the Vault — otherwise a delete issued in the
+// store and in the library — otherwise a delete issued in the
 // other case silently misses.
 func TestNormalizeResourceID(t *testing.T) {
 	const want = "08ada5a7a6183aae1e09d831df6748d566095a10"

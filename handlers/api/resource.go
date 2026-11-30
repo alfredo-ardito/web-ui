@@ -393,8 +393,8 @@ func notFound(message string) *libapi.Error {
 
 // normalizeResourceID lower-cases an infohash. rest-api does the same on every
 // path that takes one, so a client that upper-cases it would otherwise address
-// the same torrent under two identities — one in the store and the library,
-// another in the Vault — and a delete issued in the other case would miss.
+// the same torrent under two identities — one in the store, another in the
+// library — and a delete issued in the other case would miss.
 func normalizeResourceID(id string) string {
 	return strings.ToLower(strings.TrimSpace(id))
 }

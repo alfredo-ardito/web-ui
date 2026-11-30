@@ -1,11 +1,11 @@
-// Package api exposes resources, the user's library, Vault and profile over a
+// Package api exposes resources, the user's library and profile over a
 // documented JSON HTTP API for paid accounts.
 //
 // **/resource, /list and /export are pass-throughs to rest-api**, with its
 // paths, parameters and response types kept verbatim (the handlers return
 // rest-api's own structs). A client that already speaks rest-api speaks this,
 // and the only thing that changes is the authentication and the account the
-// claims are built from. Everything account-scoped — /library, /vault,
+// claims are built from. Everything account-scoped — /library and
 // /profile — lives only here, because rest-api knows nothing about accounts.
 //
 // The account-scoped halves call the same services and models the HTML handlers

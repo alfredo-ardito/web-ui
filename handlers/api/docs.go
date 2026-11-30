@@ -13,7 +13,7 @@ import (
 
 //	@title			Webtor API
 //	@version		1.0
-//	@description	Programmatic access to Webtor resources, your library, your Vault and your account preferences.
+//	@description	Programmatic access to Webtor resources, your library and your account preferences.
 //	@description
 //	@description	**The API is in beta.** The endpoints below are stable in intent, but details may still change;
 //	@description	breaking changes will bump the version prefix, not silently change `/v1`.
@@ -24,9 +24,9 @@ import (
 //	@description	parameters, same response bodies as [rest-api](https://github.com/webtor-io/rest-api), authenticated with your
 //	@description	account key instead of an API key + secret. Code written against rest-api works here unchanged.
 //	@description
-//	@description	`/library`, `/vault` and `/profile` are account-scoped and exist only here. The library is the same
-//	@description	one WebDAV and S3 serve, so a torrent added through this API shows up in a mounted drive
-//	@description	immediately — it is one library, not a copy.
+//	@description	`/library` and `/profile` are account-scoped and exist only here. The library is the one the
+//	@description	web app shows, so a torrent added through this API appears in it immediately — it is one
+//	@description	library, not a copy.
 //	@description
 //	@description	A typical flow: `POST /resource` with a magnet or `.torrent` → `POST /library` with the id it
 //	@description	returns → `GET /resource/{id}/list` to see the files → `GET /resource/{id}/export/{file}` for the
@@ -60,9 +60,7 @@ import (
 //	@tag.name			export
 //	@tag.description	Stream and download URLs for a file. Same contract as rest-api.
 //	@tag.name			library
-//	@tag.description	The torrents saved to your account — the library WebDAV and S3 mount.
-//	@tag.name			vault
-//	@tag.description	Vault Points and the pledges that keep content available long-term.
+//	@tag.description	The torrents saved to your account — your library.
 //	@tag.name			profile
 //	@tag.description	Account state and preferences.
 

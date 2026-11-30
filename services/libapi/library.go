@@ -61,8 +61,7 @@ type LibraryAddRequest struct {
 }
 
 // LibraryRenameRequest renames a library entry. It changes the name everywhere
-// the item is shown — the library UI, WebDAV and S3 — because they all read the
-// same row.
+// the item is shown in the library.
 type LibraryRenameRequest struct {
 	Name string `json:"name" binding:"required" example:"Sintel (2010)"`
 }

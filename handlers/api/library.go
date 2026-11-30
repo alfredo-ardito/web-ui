@@ -233,8 +233,8 @@ func (s *Handler) addLibrary(c *gin.Context) {
 // renameLibrary godoc
 //
 //	@Summary		Rename a library entry
-//	@Description	Changes the name the item is shown under everywhere — the library, WebDAV and S3 all read this
-//	@Description	row. It does not touch the torrent itself.
+//	@Description	Changes the name the item is shown under everywhere in your library. It does not touch the
+//	@Description	torrent itself.
 //	@Tags			library
 //	@Accept			json
 //	@Produce		json
@@ -282,7 +282,7 @@ func (s *Handler) renameLibrary(c *gin.Context) {
 //
 //	@Summary		Remove a torrent from your library
 //	@Description	Removes the entry from your library. The resource itself stays in the store and keeps working —
-//	@Description	this is not a takedown, and a Vault pledge on it is a separate thing (`DELETE /vault/pledges`).
+//	@Description	this is not a takedown.
 //	@Description
 //	@Description	Not idempotent: removing something that is not there answers `404`.
 //	@Tags			library

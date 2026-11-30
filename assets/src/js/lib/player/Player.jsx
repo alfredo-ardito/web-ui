@@ -1947,11 +1947,12 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (!h) return;
         pipRef.current = h;
         setPip(true);
+        state.resetWide();
         // Keys pressed in the window act on the player as on the page.
         h.window.addEventListener('keydown', (e) => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, bubbles: true, cancelable: true }));
         });
-    }, [containerEl]);
+    }, [containerEl, state.resetWide]);
     useEffect(() => () => { if (pipRef.current) pipRef.current.close(); }, []);
 
     // Theatre dimming (player.css, html.wt-dimmed): the page around a film

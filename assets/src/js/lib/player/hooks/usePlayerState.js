@@ -245,6 +245,14 @@ export function usePlayerState(videoRef, containerRef, { duration: serverDuratio
         setWide(next);
     }, []);
 
+    // Back to the normal width, kept: a player used in picture-in-picture
+    // starts the next time in the page's own width, never stretched.
+    const resetWide = useCallback(() => {
+        wideRef.current = false;
+        savePrefs({ wide: false });
+        setWide(false);
+    }, []);
+
     const toggleFullscreen = useCallback(() => {
         const container = containerRef.current;
         if (!container) return;
@@ -269,7 +277,7 @@ export function usePlayerState(videoRef, containerRef, { duration: serverDuratio
 
     return {
         playing, currentTime, duration, volume, muted, rate, fullscreen, wide, loading, buffered,
-        togglePlay, seekTo, setVolume, setRate, toggleMute, toggleFullscreen, toggleWide,
+        togglePlay, seekTo, setVolume, setRate, toggleMute, toggleFullscreen, toggleWide, resetWide,
         setDuration, setCurrentTime,
     };
 }

@@ -20,8 +20,6 @@ The collectors live in `services/metrics`, on the default registry, namespace
 | `webui_panics_total` | counter | `route` | Handler panics recovered by `web.RecoverToLog` |
 | `webui_jobs_total` | counter | `job`, `outcome` | Async job script runs, `outcome` ∈ `ok` / `error` / `rejected` |
 | `webui_jobs_in_flight` | gauge | — | Job scripts currently executing |
-| `webui_stremio_paywall_video_total` | counter | `lang`, `method` | Stremio playback clicks answered with the paywall clip (`lang` of the clip; `HEAD` is Stremio's pre-play probe, not a view) — docs/stremio.md |
-| `webui_trial_shortlink_total` | counter | `target`, `campaign`, `from` | Visits to `/trial`: `target` ∈ `checkout` / `donate` / `none` (nothing on sale), `campaign` ∈ `paywall` / `none` / `other` from `utm_campaign`, `from` ∈ the site surfaces of `offer.TrialFroms` / `none` / `other` from `?from` (docs/offers.md, "The trial link"). The series a link on the site makes (`checkout`/`donate` × `campaign="none"` × every surface and `none`) exist at 0 from the start: a series born at 1 has no earlier sample, and `increase()` lost the first click of every surface after every restart (2026-10-03: the player's label 46 against 79 in the log over a week) |
 | `webui_status_view_total` | counter | `key`, `mode` | Resource page status streams that showed a state: once per stream and pair, the first time a message carries it (`handlers/resource` statusLoop). `key` ∈ statusview's keys (the rows of docs/transfer_status.html; the browser's refinement of `tier` into `tier_dl` / `stream_ok` / `stream_stall` is not seen here) / `other`, `mode` ∈ `chain` / `badge` / `other`; every pair exists at 0 from the start. Which states viewers meet, and how often: `sum by (key) (increase(webui_status_view_total[7d]))`. The Vault dashboard's rows are not counted |
 | `webui_download_ready_total` | counter | `kind`, `cached` | Download jobs that ended in the card with the link (`jobs/scripts/action.go` download): `kind` ∈ `file` / `dir` (TAR/ZIP), `cached` from the export's cache flag (for `dir`, the whole directory). Replays of a stored result are not counted; all four series exist at 0 from the start. The denominator of Umami `download-start` — docs/job_wait_ux.md, "What the wait leaves behind" |
 | `webui_transcoder_capability` | gauge | `answer` | One-hot: what content-transcoder last said about HEVC passthrough (`GET /capabilities`), `answer` ∈ `on` / `off` / `unknown` (nothing heard since this pod started) — docs/discover.md, "Transcoder capability" |
@@ -40,7 +38,7 @@ value would be a series kept for the life of the process.
   i18n HTTP middleware before routing, so `/ru/profile` and `/profile` share
   a series.
 - `method` is the request method when it is one the router can answer
-  (standard verbs plus the WebDAV set); anything else is `other`.
+  (the standard verbs and a few more some clients send); anything else is `other`.
 - `status` is the code gin recorded. `499` (nginx's "client closed
   request") is a request the chain gave up on because the client left
   before anything was written (`web.ErrorHandler`, docs/user_errors.md). It is
@@ -48,7 +46,7 @@ value would be a series kept for the life of the process.
   failure go-pg was retrying when the client left comes back as a bare
   `context.Canceled` and is counted here too. During a DB incident, 499s that
   rise with `pg: connection pool timeout` errors are the incident's tail.
-- `job` is the queue name: `load`, `enrich`, `embded`, `payment`, and the
+- `job` is the queue name: `load`, `enrich`, and the
   action names (`stream-video`, `stream-audio`, `download`, `preview-image`,
   `file-info`). For `file-info`, `error` is how often the probe without a
   warm-up fails for the file or the prober (docs/file_info.md); a probe that
@@ -83,13 +81,9 @@ value would be a series kept for the life of the process.
   into the histogram. Marked today:
   - `GET /queue/:queue_id/job/:job_id/log` (job log SSE)
   - `GET /:resource_id/status` (status badge SSE)
-  - `GET /discover/ai/chips/stream`, `/discover/ai/recommend/stream`,
-    `/discover/ai/refine/stream` (AI recommendations SSE)
 
   Adding another SSE / long-poll route means adding `metrics.Streaming` to
-  it. WebDAV and S3 are not on the list: torrent content is answered with a
-  redirect to the streaming chain, only small `.torrent` bodies are served
-  inline.
+  it.
 - **Job replays are not runs.** A job id that already has a stored result
   (another replica ran it) is replayed from storage and does not touch
   `webui_jobs_total`. A failure is counted once, at the script's return, even

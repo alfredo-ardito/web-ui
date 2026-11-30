@@ -34,7 +34,7 @@
 - **Links**: всегда `{{ langPath $.Lang "/path" }}`
 - **Sub-templates с чужими данными**: `{{ template "name" withContext $ data }}`
 - **Job messages**: `i18n.Service` пробрасывается через `Jobs` → скрипты, `s.t("key")`
-- **Не переводим**: brand names (Vault, Discover, Stremio), technical terms, legal pages
+- **Не переводим**: brand names (Discover, Stremio), technical terms, legal pages
 - **Русский**: "Смотрите" вместо "Стримьте", "Вклад" вместо "Залог"
 
 ## This fork (branch `simplify`)
@@ -43,7 +43,7 @@ Single-user, self-hosted build. The Discover app lives on the home page; there i
 
 ## Documentation
 
-- **Before starting work, check the `docs/` directory** — it contains technical specs, DB schemas, business logic, API specs, and edge cases for major features (e.g., `docs/vault.md`).
+- **Before starting work, check the `docs/` directory** — it contains technical specs, DB schemas, business logic, API specs, and edge cases for major features (e.g., `docs/discover.md`).
 - **After completing any task, update the relevant docs** — document new methods, services, DB tables, and changed functionality. Documentation updates are mandatory.
 
 ## Build & Toolchain
@@ -88,7 +88,7 @@ All handlers must follow two-level separation:
 - **Level 1 (HTTP layer)**: Extracts params from `gin.Context`, calls Level 2, handles HTTP responses.
 - **Level 2 (Business logic)**: Pure functions, no `gin.Context` dependency, returns values and errors.
 - **Auth**: Use `auth.HasAuth` middleware via `r.Group().Use(auth.HasAuth)` — don't check auth manually in handlers.
-- **Reference**: `handlers/vault/handler.go`
+- **Reference**: `handlers/discover_watchlist/handler.go`
 
 ### Middleware chain and its dependencies (`serve.go`)
 
@@ -126,7 +126,7 @@ Rules:
 - Hidden form with `data-async-target` pointing to container `id` and `data-async-push-state="false"`.
 - Use `requestSubmit()` instead of `submit()`.
 - Call `document.querySelector("#component-id").reload()` for direct reload.
-- **Reference**: `templates/partials/vault/button.html`, `templates/partials/library/button.html`
+- **Reference**: `templates/partials/library/button.html`
 
 #### When JavaScript Is OK
 
@@ -172,16 +172,16 @@ The project uses a custom design system on top of DaisyUI (night theme). All tok
 **Button variants** — each has a designated context, do NOT mix:
 | Variant | Use for | Do NOT use for |
 |---------|---------|----------------|
-| `btn-pink` | Homepage & tools page CTAs | Profile, vault, auth, support form |
-| `btn-soft` | Profile, auth & support form actions | Homepage CTAs, vault/library |
+| `btn-pink` | Homepage CTAs | Profile, auth |
+| `btn-soft` | Profile and auth actions | Homepage CTAs, library |
 | `btn-soft-cyan` | Secondary actions in cyan (info, tools, content) | Primary actions, profile/auth |
-| `btn-accent` | Vault, library actions | Homepage, profile, auth forms |
+| `btn-accent` | Library actions | Homepage, profile, auth forms |
 | `btn-ghost border border-w-line` | Outlined ghost (nav, downloads, secondary) | Primary actions |
 | `btn-ghost` (no border) | Tertiary actions (demo, delete, logout) | Primary actions |
 
 **Focus color** — context-dependent:
 - `focus:border-w-pink` — profile & auth page inputs
-- `focus:border-w-cyan` — support form & tools page inputs
+- `focus:border-w-cyan` — other inputs
 
 **Badge color** — matches section theme:
 - Pink (`bg-w-pink/10 text-w-pinkL`) — features, profile
@@ -240,7 +240,7 @@ The project uses a custom design system on top of DaisyUI (night theme). All tok
     - `debug=slow_download` — cap-modal (`IsRateLimited=true`, fake 5/10/15 Mbps, rate=5M). Useful because under grace=ON this branch is otherwise unreachable for free users.
     - `debug=slow_download_bt` — BT-slow variant (`IsRateLimited=false`, 1/10/15 Mbps).
     - `debug=no_peers` — no_peers modal, "dead swarm" variant, with the real tier from claims.
-    - `debug=no_peers_refused` — the same modal when a private tracker turned the seeder away: its own words, no Vault offer, no retry.
+    - `debug=no_peers_refused` — the same modal when a private tracker turned the seeder away: its own words, no retry.
     - `debug=no_peers_slow` / `debug=no_peers_timeout` — the two remaining variants of the same modal (peers exist but crawl; hard warm-up deadline), with sample counters.
     - **Magnet failure card (dev-only)** — open `/magnet:?xt=urn:btih:<40 hex>&debug=magnet_dead|magnet_dead_long|magnet_invalid|magnet_private`: the load job plays an 8 s countdown and renders `load/errors/magnet` (dead: retry for 10 minutes via `magnet-wait=long`; `_long`: the ten-minute attempt failed; `invalid`: broken link, no retry; `private`: rest-api's 422 for a private torrent's magnet without a tracker, no countdown, an upload of the .torrent instead of a retry). Inert under release.
     - `debug=swarm_demo` — plays the warm-up status line for ~16 s (silent-swarm countdown, then the percent of the warm-up range) and ends in the slow variant. No network involved.

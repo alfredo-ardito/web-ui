@@ -38,17 +38,14 @@ breaks consumers.
   "stremio_addon_urls": [...],
   "stremio_settings": { ... } | omitted,
   "user_settings": { ... } | omitted,
-  "embed_domains": [...],
-  "user_subtitles": [...],
   "access_tokens": [...],
-  "private_trackers": [...],
-  "vault": { ... } | omitted
+  "private_trackers": [...]
 }
 ```
 
 Empty collections are emitted as `[]` (not omitted) so consumers can detect
 "feature exists, user has nothing" vs "feature not in this schema version".
-Optional sub-objects (`stremio_settings`, `user_settings`, `vault`) are
+Optional sub-objects (`stremio_settings`, `user_settings`) are
 omitted entirely when the user has never used the feature.
 
 ## Sources
@@ -66,20 +63,15 @@ omitted entirely when the user has never used the feature.
 | `stremio_addon_urls`  | `models.GetAllUserStremioAddonUrls`                                |
 | `stremio_settings`    | `models.GetUserStremioSettings`                                    |
 | `user_settings`       | `models.GetUserSettings`                                           |
-| `embed_domains`       | `models.GetUserDomains`                                            |
-| `user_subtitles`      | `models.ListAllUserSubtitles`                                      |
 | `access_tokens`       | `models.ListUserAccessTokens`                                      |
 | `private_trackers`    | rest-api `GET /internal/private-trackers/{uid}` (`api.ListPrivateTrackers`, web-ui's internal claims; uid = `api.GenerateSessionIDFromUser`), called by `Handler.export` after `Build`: `{resource_id, hosts, source, created_at, updated_at}` |
-| `vault.balance`       | `vault.GetUserVP`                                                  |
-| `vault.pledges`       | `vault.GetUserPledges`                                             |
-| `vault.transactions`  | `vault.ListUserTxLogs`                                             |
 
 ## Credentials
 
 The export includes secrets the user supplied or that we issued back to them:
 
 - `access_tokens[].token` — Webtor-issued tokens that compose the Stremio
-  addon URL and the WebDAV URL the user already sees on the profile page.
+  addon URL the user already sees on the profile page.
 
 The export is delivered over an authenticated session and the user can see
 the same values in-app, so the file does not reveal anything the user
@@ -99,11 +91,11 @@ fact about the account than an explicit language choice.
 
 - Private tracker URLs and the keys (passkeys) in them — encrypted in
   torrent-store and never rendered back; `private_trackers[].hosts` instead.
-- `ai_enrich.query` — global title-normalisation cache, not user-keyed.
-- AI recommendation quota counters — ephemeral Redis state that rolls over
-  daily (`services/recommendations/quota.go`). Not "data we hold about the
-  user" in the GDPR sense.
-- `speedtest_result` — session-keyed, not user-keyed.
+- `ai_enrich.query` — global title-normalisation cache, not user-keyed (kept
+  in the database, no longer written).
+- Tables of features this fork removed (`embed_domain`, `user_subtitle`, the
+  Vault schema, notifications, release subscriptions): their rows are kept in
+  the database but are no longer exported, because nothing reads them.
 - Shared metadata tables (`movie_metadata`, `series_metadata`,
   `torrent_resource`, …) — public catalog data, not personal. The export
   references them by id so the user can rejoin against any future schema.

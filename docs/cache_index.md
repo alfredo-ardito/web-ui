@@ -4,9 +4,9 @@
 files start at once**. It is what puts the bolt on the Stremio addon's streams
 (`EnrichStream`) and, since 2026-09-21, the "Instant" chip on Discover's.
 
-"Cached" for the Webtor backend means: the file is complete in a **seeder** or
-stored in the **Vault**. rest-api reports exactly that as `Meta.Cache` (a
-`?done=true` probe of our own storage); it does not say which of the two.
+"Cached" for the Webtor backend means: the file is complete in a **seeder**.
+rest-api reports exactly that as `Meta.Cache` (a `?done=true` probe of our own
+storage).
 
 ## Who writes it
 
@@ -15,17 +15,13 @@ stored in the **Vault**. rest-api reports exactly that as `Meta.Cache` (a
 | `probe` (1) | anything that asked the backend and got "cached": `link_resolver.ResolveLink` (Stremio, library), and every **stream and download job on the site** (`jobs/scripts/cache_note.go`) | the same question answered "no" (removes **every** source for that file), or age | `CACHE_INDEX_EXPIRE`, 12 h |
 | `seeder` (2) | NATS `resource.cached` from the seeder — the file became complete on its disk | NATS `resource.uncached` from the seeder (piece eviction) or its disk cleaner (whole torrent), or age | `CACHE_INDEX_SEEDER_EXPIRE`, 7 d |
 
-A whole torrent in the Vault is not in this table at all: readers take it from
-`vault.resource.vaulted` (`CacheIndex.Lookup`).
-
 ### Why the source is part of the key (migration 73)
 
 `source` is a `smallint`; the dictionary is `models.CacheSource` (numbers are
 never reused, and start at 1 because go-pg drops zero values from an insert).
 
-One shared row would let a cleaner's "gone from my disk" erase the knowledge
-that the same file is in the Vault — per-file Vault storage is known to the
-index only through `probe`. So an event can remove only what an event wrote
+One shared row would let a cleaner's "gone from my disk" erase what an
+earlier "cached" answer from the backend recorded. So an event can remove only what an event wrote
 (`UnmarkFromSeeder`), and only a fresh "no" from the backend itself removes
 everything (`Unmark`). Test: `models/cache_index_sql_test.go`.
 

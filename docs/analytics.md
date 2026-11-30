@@ -67,9 +67,7 @@ A magnet page is sent as its bare path — `/magnet:` (also `/ru/magnet:`, and
 the browser's `magnet:` handler, which encodes the whole magnet into the
 path), `/ext/magnet` — as the page and as the next page's referrer: its
 address is the magnet, and a private tracker's passkey is part of a tracker
-URL. The report confirmation page (`/support/confirm?t=…`) goes the same
-way: its token confirms the report (`docs/support.md`). Every other page
-keeps its query. Before 2026-11 these rows carried the whole magnet. See
+URL. Every other page keeps its query. Before 2026-11 these rows carried the whole magnet. See
 `docs/private_torrent_logs.md`.
 
 The magnet card's own events carry no link either: `magnet-failed-shown`
@@ -101,15 +99,6 @@ data and no tracker:
 
 `TestPrivateRefusalPartialRenders` pins both; `lib/privateRefusal.test.js`
 pins the full-load order.
-
-The Save to Vault modal counts its own refusals of a private pledge, the same
-way (`data-umami-impression`, `app/private_refusal.js`):
-
-- `vault-private-refused-shown` `{code, reason}`: `{code: private_torrent,
-  reason: no_record}` when a pledge came back refused because the user never
-  added the torrent with their own tracker. The warning shown above the Store
-  button of a private torrent is not counted. `TestPledgeModalPrivate` pins
-  both.
 
 ## On every event and identify call
 

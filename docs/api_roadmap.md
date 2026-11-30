@@ -18,10 +18,11 @@ The original "Now" block went out in one release, together with the Swagger
 reference on its own host (`api.webtor.io`), key prefill for logged-in
 readers, CORS for browser callers and 429 documentation on every endpoint:
 
-1. **Pledge transfer status** — `GET /vault/pledges/{resource_id}`.
-2. **`types` export selection** with upstream's exact semantics (and
+1. **`types` export selection** with upstream's exact semantics (and
    rest-api's spec corrected to document it).
-3. **Per-key rate limit** — 429 + `Retry-After`, `rate_limited` error code.
+2. **Per-key rate limit** — 429 + `Retry-After`, `rate_limited` error code.
+
+(A pledge transfer status endpoint shipped here too; it went away with Vault.)
 
 ## Shipped (2026-08-09)
 
@@ -29,26 +30,9 @@ readers, CORS for browser callers and 429 documentation on every endpoint:
 shaped), confirmation page at `/device`, per-device keys with revocation from
 the profile. See [api.md](api.md#device-authorization).
 
-## Now (next up)
-
-### Completion callbacks
-
-An optional `callback_url` on a pledge: one POST when the transfer finishes or
-fails, following the Standard Webhooks spec. The internal event already
-exists; this forwards it.
-
 ## Original "Now" notes (kept for context)
 
-### 1. Pledge transfer status — `GET /vault/pledges/{resource_id}`
-
-The biggest observability gap: between "pledged" and "vaulted" an API client is
-blind. The web UI shows live progress over a session-bound SSE stream that a
-machine client cannot use (CSRF token in the query, session cookie). The
-storage backend already tracks state and byte-level progress; this endpoint
-exposes it — `status`, `progress`, `stored_size` / `total_size` — per pledge,
-under the same key auth as everything else.
-
-### 2. One export-selection parameter that works everywhere
+### 1. One export-selection parameter that works everywhere
 
 `/export` here reads `output`; rest-api's code reads `types` (a CSV list) while
 its published spec *documents* `output` — so the "swap the base URL and it
@@ -56,7 +40,7 @@ works" promise breaks in both directions. Fix: this API accepts `types` with
 upstream's exact semantics, rest-api's spec is corrected to document `types`,
 its undocumented auth parameters, and `/speedtest`.
 
-### 3. Per-key request rate limit
+### 2. Per-key request rate limit
 
 Traffic through the streaming chain is already limited by tier claims; requests
 to the API itself are not limited at all. A leaked key or a runaway loop in an
@@ -89,4 +73,4 @@ code.
 - **A server-side transcode farm.** On-the-fly HLS is the right architecture;
   services that built transcode farms have been retiring them.
 - **A filesystem-shaped API surface.** Rejected once already (see
-  [api.md](api.md)); WebDAV and S3 are the filesystem views.
+  [api.md](api.md)).

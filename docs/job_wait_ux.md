@@ -94,7 +94,7 @@ the fold on 768-844 px tall screens. Nothing moved the page toward it.
 
 - `#log-<item>` sits right under the button row (`partials/file.html`), the footnote
   after it. It is closed explicitly: it was `<div … />`, which HTML does not
-  self-close -- #file was left open, #list was parsed into it, and the Vault and rating
+  self-close -- #file was left open, #list was parsed into it, and the rating
   modals into #content, so picking a file wiped them.
 - `reveal(el)` scrolls as little as possible: nothing when `el` is wholly between what
   is fixed at the top (`stickyBottom`) and the window's bottom; otherwise its bottom to
@@ -173,12 +173,12 @@ suffix "(37%)". Now:
   a click it says "Tick the box to continue" (`data-label-interactive` on
   `#turnstile-action`) and stops spinning: the wait is the viewer's then.
 - Every log on the site looks like this one (owner, 2026-10-18): Download/Watch and the
-  TAR/ZIP dialog, the magnet load on the home page and in Discover's stream modal, the
-  crypto payment wait, sign-in, the login-link check and sign-out. Their hosts render
+  TAR/ZIP dialog, the magnet load on the home page and in Discover's stream modal,
+  sign-in, the login-link check and sign-out. Their hosts render
   `partials/job_log.html`; `StreamModal.jsx` draws the same markup (a test in
   `lib/progressStage.test.js` compares the classes), a retry in the modal swaps in the
   server's. Their words were rewritten as stages too ("Getting the torrent from peers",
-  "Checking the payment", "Logging out"; provider and network errors no longer
+  "Logging out"; provider and network errors no longer
   lowercased). A job's `info` line -- "we don't have this torrent yet", "still waiting,
   you can close this page" -- is a note under the line (`.info-summary`, the line stays);
   a card or verdict takes it away with the line.

@@ -18,9 +18,8 @@ import (
 // The status's label stays the one source when it is there
 // (lib/player/buffering-label.js capLock prefers it); this is its stand-in
 // until it is, rendered with the same words: the same keys and the same
-// number (statusview.RateLabel, CapLine), the plan's offer in stream_video.html, which renders
-// it on the <video> as data-cap-card-* (only with something faster on sale:
-// Sells). The line with what the file needs is the element's
+// number (statusview.RateLabel, CapLine); stream_video.html renders it on the
+// <video> as data-cap-card-* (only with something faster on sale: Sells). The line with what the file needs is the element's
 // data-status-stall-sub, as for the status's label.
 type CapCard struct {
 	// Rate is the viewer's cap as the lock says it (statusview.RateLabel,

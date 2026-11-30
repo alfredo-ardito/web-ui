@@ -8,9 +8,7 @@ Auth model: the section is rendered for signed-in visitors only (`handlers/index
 
 Pure frontend feature — no Go backend changes needed for browsing. All catalog and search fetches happen directly from the browser to addon URLs. Addon management uses Go backend endpoints.
 
-Streams from all sources are deduped by infohash before rendering (`dedupeStreamsByHash` in `lib/discover/stream.js`). Sources are merged in a fixed order — addons first, indexers after — so the surviving copy is the one carrying a `fileIdx`; the sources that also returned the same torrent are listed on that row as `+ <name>` chips, because "did my indexer find this?" is the question the list is read for.
-
-**One exception: Torznab indexers.** They cannot be fetched from the browser — Jackett and Prowlarr send no CORS headers, and a self-hosted indexer on plain `http` is blocked as mixed content from this `https` page anyway. So the stream modal posts to `POST /discover/torznab/streams` and merges the server's answer into the streams it fetched itself. The indexers appear as one extra row in the per-source fetch progress list. See [torznab.md](./torznab.md).
+Streams from all sources are deduped by infohash before rendering (`dedupeStreamsByHash` in `lib/discover/stream.js`). Sources are merged in a fixed order — addons first — so the surviving copy is the one carrying a `fileIdx`; the sources that also returned the same torrent are listed on that row as `+ <name>` chips.
 
 The UI is built with **Preact** (lightweight React alternative) using hooks (`useReducer`, `useState`, `useMemo`, `useEffect`, `useCallback`). State is managed via a single reducer for predictable updates. The API client and utility modules remain plain JS.
 
@@ -40,15 +38,9 @@ The UI is built with **Preact** (lightweight React alternative) using hooks (`us
 - `assets/src/js/lib/discover/components/AddonHealthChip.jsx` — page-level addon health surface (warning chip + per-addon status drawer + retry)
 - `assets/src/js/lib/discover/manifestCache.js` — `localStorage` fallback for manifests, used to render disabled catalogs from currently-unreachable addons
 - `assets/src/js/lib/discover/addonsApi.js` — fetch wrapper around `/stremio/addon-url/:id/refresh-snapshot` (lazy backfill + profile refresh)
-- `assets/src/js/lib/discover/torznabClient.js` — fetch wrapper around `POST /discover/torznab/streams` (+ `hasIndexers()`, which skips the round-trip when the user has none)
-- `handlers/discover/torznab.go` — Go handler for the server-side indexer stream fetch
 - `migrations/52_add_addon_manifest_snapshot.up.sql` — snapshot columns on `stremio_addon_url`
 - `assets/src/js/lib/discover/prefs.js` — localStorage persistence for user selections
 - `assets/src/js/lib/discover/genres.js` — addon genre names → the shared genre slugs and labels, and a catalog's genre / year filter (see «Genre and year filter»)
-- `assets/src/js/lib/discover/aiClient.js` — thin fetch wrapper for `/discover/ai/*` endpoints (AI recommendations)
-- `assets/src/js/lib/discover/components/ai/` — AI recommendations UI: `AISection.jsx`, `AIChipsRow.jsx`, `AIQueryInput.jsx`, `AIRecsGrid.jsx`, `AIRecCard.jsx`
-- `handlers/discover_ai/handler.go` — Go handler for AI recommendations (chips, recommend, refine)
-- `services/recommendations/` — Claude-backed recommendation pipeline: prompt, context, resolver, quota, cache
 - `assets/src/js/lib/discover/watchlistClient.js` — fetch wrapper for `/discover/watchlist/*` endpoints (add/remove/list)
 - `handlers/discover_watchlist/handler.go` — Go handler for the watchlist (GET/POST/DELETE)
 - `models/movie_watchlist.go`, `models/series_watchlist.go` — DB models, joined with `*_metadata` for the list view
@@ -57,9 +49,9 @@ The UI is built with **Preact** (lightweight React alternative) using hooks (`us
 - `handlers/discover/localize.go` — Go handler bridging catalog ids to the enrichment localization pipeline
 - `assets/src/js/lib/discover/reviewsClient.js` — fetch wrapper for `POST /discover/reviews` (single-id, per-id session cache)
 - `assets/src/js/lib/discover/components/Reviews.jsx` — `useReviews` hook + `ReviewsList` (content of the Reviews tab in the stream modal)
-- `assets/src/js/lib/discover/components/ExpandableText.jsx` — inline "…"-expandable clamped text (modal description, AI rec plots, review bodies)
+- `assets/src/js/lib/discover/components/ExpandableText.jsx` — inline "…"-expandable clamped text (modal description, review bodies)
 - `assets/src/js/lib/textClamp.js` — shared cut-search math (`findTextCut`/`trimTextCut`/`CLAMP_LINE_HEIGHT`) used by ExpandableText and the vanilla plot clamp in `app/resource/get.js`
-- `assets/src/js/lib/discover/components/StarIcon.jsx` — shared filled rating star (grid cards, modal header, rate buttons, AI badges, review ratings)
+- `assets/src/js/lib/discover/components/StarIcon.jsx` — shared filled rating star (grid cards, modal header, rate buttons, review ratings)
 - `assets/src/js/lib/discover/ids.js` — `bareImdbTitleID` guard shared by localizeClient and reviewsClient (client mirror of the server-side id checks)
 - `handlers/discover/reviews.go` — Go handler bridging the modal's title id to the `ReviewsProvider` enrichment capability
 - `assets/src/js/lib/discover/creditsClient.js`, `handlers/discover/credits.go` — `POST /discover/credits` and its client (same shape and cache rules as reviews); see «Credits (TMDB)»
@@ -162,7 +154,7 @@ The stream modal shows TMDB community reviews for the open title, when they exis
 3. `reviewsClient.js` POSTs `/discover/reviews` (single id — no batching, only the modal needs reviews) and caches the verdict per id for the page lifetime; non-OK / network failures are not cached, so the next modal open retries
 4. `handlers/discover/reviews.go` (auth-gated) calls `Enricher.ReviewsByID`. Contract: 200 with a (possibly empty) `reviews` array is a definitive, cacheable verdict; 502 means the pipeline couldn't check
 5. `Enricher.ReviewsByID` walks the mapper chain via the `ReviewsProvider` capability (today: TMDB only) through the shared `walkByID` helper: the cached `Reviews` call first; a `DirectMapper.MapByID` + retry only when the id isn't in `tmdb.info` yet. TMDB keeps reviews in an in-memory lazymap (1h expire, capacity 1000, no DB table — reviews are display-only), capped at 5 per title, each body truncated to 2000 runes. Reviews containing links (`https?://` or `www.`-prefixed — `reviewHasLink` in `services/enrich/tmdb.go`) are dropped as self-promotion/spam; bare domains are deliberately kept (false-positive prone)
-6. Switching to the reviews tab fires the `discover-reviews-expand` Umami event. Review bodies — like the modal description, AI rec plots and the resource-page plot — clamp to N lines with a clickable inline `…` at the cut point that expands the full text; an inline `↑` at the end of the expanded text collapses it back. The cut index is binary-searched against the height budget: `ExpandableText.jsx` (measures on an invisible clone) in Preact surfaces, an equivalent vanilla snippet in `app/resource/get.js` on the resource page
+6. Switching to the reviews tab fires the `discover-reviews-expand` Umami event. Review bodies — like the modal description and the resource-page plot — clamp to N lines with a clickable inline `…` at the cut point that expands the full text; an inline `↑` at the end of the expanded text collapses it back. The cut index is binary-searched against the height budget: `ExpandableText.jsx` (measures on an invisible clone) in Preact surfaces, an equivalent vanilla snippet in `app/resource/get.js` on the resource page
 
 ### Properties
 
@@ -186,7 +178,7 @@ Directors, creators (series) and the top-billed cast under the description — i
    - Reading a NULL row — `Localize` from the DB, or credits — queues a background refresh of it, and so does credits finding no row at all. The request itself serves what is there and never waits. `locRefresher`, owned by the TMDB mapper, is in-process and per pod: a queue of 256 and 2 workers, started on the first enqueue (a CLI command that never queues runs none, and nothing waits for them on exit). Enqueue never blocks: a full queue drops the key, and the next credits read queues it again (`Localize` serves the key from its 10-minute in-memory cache); a key queued or in flight is not queued twice, so a library page of 200 old rows costs one call per row. A job is one `GetLocalizedDetails` with a 10 s timeout, upserted over the row (title and plot too), or `MarkLocalizedEmpty`; once a row is written, `Localize`'s in-memory copy of that key is dropped. A failure is logged at Warn with `tmdb_id` and `lang`, leaves the row as it was and drops nothing
    - `Credits` takes the page language (`CachedCredits` on the resource page, `CreditsByID` in Discover, both from `i18n.GetLang`). English reads nothing more, and neither does a title whose English credits have nobody to rename (none stored, `MarkNoCredits`, adult), which queues nothing either. Any other language reads `tmdb.localized` for the row's tmdb id and type (`pt` → `pt-BR`, `tmdbLang`), DB only (credits never call TMDB; see above for the page's own `Localize`), and lays the names over the English ones by person id. A person the row lacks keeps the English name, so one Latin name can stand among Cyrillic ones. People are told apart by person id (two people may share a name, more so once localized), by name for an entry without one; on English pages too, so two different people with the same name both show, where the second was dropped before. The response shapes are unchanged
    - `/discover/credits` runs `LocalizeByID` for the id before `CreditsByID` (a no-op in English, result unused), so a modal opened before the grid's `/discover/localize` finished shares that call through `locCache` and reads the row with names. That call is capped at 3 s (`availabilityTimeout`; the TMDB client has no timeout of its own) — past it the modal gets English names. While TMDB is failing, an id it cannot resolve costs two find calls per request (one walk in `LocalizeByID`, one in `CreditsByID`). Discover's client keeps a title's credits for the page lifetime, so names refreshed in the background (a NULL row) show from the next page load
-   - The AI subtitle glossary (`streamprefs.CastNames`) and recommendations still read the English names off `tmdb.info`
+   - The AI subtitle glossary (`streamprefs.CastNames`) still reads the English names off `tmdb.info`
 
 ## Search
 
@@ -411,11 +403,11 @@ Both wizard steps display a disclaimer: all addon sources and addons are third-p
 
 ## Watchlist
 
-The watchlist is the discover-level "save for later" surface. It is intentionally distinct from `library` (which tracks downloaded torrents) and `vault` (long-term hosting pledges) — watchlist entries are intent-only, IMDB-keyed, with no torrent attached.
+The watchlist is the discover-level "save for later" surface. It is intentionally distinct from `library` (which tracks downloaded torrents) — watchlist entries are intent-only, IMDB-keyed, with no torrent attached.
 
 ### Surface
 
-- A heart icon sits in the bottom-right of every IMDB card across catalog grids, search results, AI recommendations, and inside the stream modal. Click toggles add / remove, optimistically updating the UI and showing a success toast.
+- A heart icon sits in the bottom-right of every IMDB card across catalog grids, search results, and inside the stream modal. Click toggles add / remove, optimistically updating the UI and showing a success toast.
 - A two-button switcher `[Catalog | Watchlist]` in the sticky tab bar (anchored next to the type tabs on the same row) flips between the catalog grid and the saved-list grid. The switcher is hidden during search — search always queries Cinemeta + addon catalogs, never the local list, and starting a search exits watchlist mode.
 - Inside the watchlist view, the regular `SearchTabs` component is reused for the `All / Movies / Series` segment with live counts. The `CatalogSelector` is hidden in this mode.
 - An empty Watchlist view shows a hint to bookmark cards from any other surface.
@@ -429,7 +421,7 @@ The active mode is reflected in the URL so back/forward navigation works:
 - No `watchlist` param — Catalog view (default)
 - `?tab=reviews` — reviews tab active inside an open stream modal (absent = streams tab); cleared on modal close
 - `?genre=Action` / `?genre=2025` — the selected catalog's genre or year (see «Genre and year filter»); absent = the catalog's default (all genres, or the newest year), which is never written; left out in search and watchlist mode
-- `?catalog-base=<addon key>&catalog-id=top` — the selected catalog. The addon is named by key, never by its URL: a configured addon keeps the user's credentials in its path (`https://host/<debrid config>/manifest.json`), and the page URL reaches Umami (url and referrer), the access log and the login `return-url`. The key is a short FNV-1a hash of the addon URL (`urlKey`), `cinemeta` for Cinemeta whether built in or the user's own row (`StremioClient.addonKey`, `CINEMETA_KEY` in `client.js`): it needs nothing but the URL, so it works for an addon the wizard installed minutes ago and in a link from another user with the same addon, and 32 bits reveal nothing of the credentials in the URL. A link from before the keys, with the addon's URL as `catalog-base`, still opens its catalog (`StremioClient.namesAddon`), and the URL sync then writes the key over it with `replaceState`
+- `?catalog-base=<addon key>&catalog-id=top` — the selected catalog. The addon is named by key, never by its URL: a configured addon keeps the user's credentials in its path (`https://host/<config>/manifest.json`), and the page URL reaches Umami (url and referrer), the access log and the login `return-url`. The key is a short FNV-1a hash of the addon URL (`urlKey`), `cinemeta` for Cinemeta whether built in or the user's own row (`StremioClient.addonKey`, `CINEMETA_KEY` in `client.js`): it needs nothing but the URL, so it works for an addon the wizard installed minutes ago and in a link from another user with the same addon, and 32 bits reveal nothing of the credentials in the URL. A link from before the keys, with the addon's URL as `catalog-base`, still opens its catalog (`StremioClient.namesAddon`), and the URL sync then writes the key over it with `replaceState`
 
 The Preact app pushes a history entry on each switcher click and listens to `popstate` so the user can navigate between catalog → watchlist → modal → catalog with the browser controls. Direct links to `/discover?watchlist=1` open the Watchlist view immediately and lazy-load items on first paint.
 
@@ -444,11 +436,7 @@ Two parallel tables, symmetric to `movie_status` / `series_status`:
 
 There is no FK on `movie_metadata` / `series_metadata`: a user can bookmark before metadata is cached. The handler triggers `Enricher.LookupByVideoID` + `UpsertXxxMetadata` on insert so the next list call has a full card.
 
-`source` records the entry point (`ai`, `search`, `catalog`, `streamy`) — used as a future signal for the recommendation engine and to measure CTR per surface.
-
-### AI cross-feed
-
-The watchlist is fed into the AI Discover prompt alongside the rated-history block: see `services/recommendations/context.go` (`UserContextBuilder.Build` calls `ListUserWatchlist`) and the "Watchlist as taste signal" section in `docs/ai_recommendations.md`. Claude uses it both as a strong taste hint and as an exclusion list, and the `isAlreadyKnown` post-filter drops any Claude-leaked duplicate (matched against `FilterMovieWatchlistVideoIDs` / `FilterSeriesWatchlistVideoIDs`). A user with no watch history but a populated watchlist now gets Claude-generated chips instead of the static cold-start set.
+`source` records the entry point (`search`, `catalog`, `streamy`) — used to measure CTR per surface.
 
 ### Free-tier limit
 
@@ -478,7 +466,6 @@ Events tracked:
 - `watchlist-mode-changed` — Catalog | Watchlist switcher flipped (`mode`: `'catalog'`|`'watchlist'`)
 - `watchlist-added` — heart icon clicked on a card not yet in the list (`id`, `source`)
 - `watchlist-removed` — heart icon clicked on a card already in the list (`id`, `source`)
-- `ai-watchlist-toggled` — heart icon clicked on an AI recommendation card (`id`, `on`)
 - `stream-from-watchlist` — a card was clicked while the Watchlist view was active (no params; bare counter so the conversion ratio is `count(stream-from-watchlist) / count(watchlist-added)`)
 - `discover-reviews-expand` — TMDB reviews section expanded in the stream modal (`id`); the gate metric for investing further in reviews (translation, more sources)
 - `discover-4k-toggle-attempt` / `-enabled` / `-disabled` / `-cancelled` — the 4K switch (no fields; names unchanged)

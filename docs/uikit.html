@@ -31,6 +31,7 @@
     <span class="font-logo text-2xl gradient-text">webtor</span>
     <h1 class="text-4xl font-extrabold tracking-tight mt-4 mb-2">UIKit Reference</h1>
     <p class="text-w-sub text-lg">Design tokens, components, and patterns for the Webtor web-ui project.</p>
+    <p class="text-w-muted text-sm mt-2">This fork removed the Vault, sales offers, embeds and several marketing pages (see CLAUDE.md, &ldquo;This fork&rdquo;); mock-ups of them that remain below (slow-download, no-peers and upgrade cards) are history, not live UI.</p>
     <p class="text-w-muted text-sm mt-2">Open this file in a browser after running <code class="text-w-cyan">npm run build</code>. Loads <code class="text-w-cyan">assets/dist/style.css</code>.</p>
   </div>
 
@@ -1802,183 +1803,6 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
   <hr class="uikit-divider">
 
   <!-- =========================================================
-       16. VAULT PROGRESS ROW
-       ========================================================= -->
-  <div class="uikit-section" id="vault-progress">
-    <h2>16. Vault Progress Row</h2>
-    <p class="desc">
-      Live progress visualisation in the My Vault dashboard table. For resources that are
-      <code>Funded &amp;&amp; !Vaulted &amp;&amp; !Expired</code> (server-side <code>ShowProgress</code>,
-      same predicate as the <code>LoadingCount</code> stat), the row opens the status stream
-      (<code>/:resource_id/status</code> (<code>/ru/&lt;hash&gt;/status</code> in Russian; no <code>/resources</code> prefix) without <code>session=1</code>, see <code>handlers/resource/status.go</code>)
-      and shows three signals: a <strong>pulsing lightning icon</strong> in the leftmost cell (gentle opacity heartbeat,
-      signals "process is running"), a <strong>row-wide background fill</strong> that grows left-to-right with the
-      actual <code>progress</code>, with the percent riding its edge, and the <strong>status badge</strong>.
-    </p>
-    <div class="uikit-rule">
-      <strong>The status cell is the transfer status's badge (&sect;21), not a copy of it.</strong> Every pill on the
-      page is the one element <code>templates/partials/status/badge.html</code> renders &mdash; the resource page's badge
-      while nothing moves &mdash; with the same classes, tones, icons (<code>#tx-b-*</code>) and size. A live row's badge
-      is what the server sends on each message (<code>badge</code>: <code>View.Badge</code> of the same status built with no
-      viewer, every state included: <code>vault_missing</code>, <code>missing_idle</code>, <code>checking</code>&hellip;), drawn
-      into the same nodes by the one renderer <code>assets/src/js/lib/statusBadge.js</code>. The Vault page's own
-      pills &mdash; a pledge's "Saved" (tone <code>vault</code>, layers) and "Expiring" (tone <code>pink</code>, clock),
-      the status guide's two &mdash; are the same element made in the template with <code>statusBadge tone icon label</code>.
-      On <code>vaulted</code> the live row takes the page's word ("Saved", <code>data-vault-saved-label</code>) for the
-      server's ("Vaulted"), so it ends as a finished row is drawn. No colour or icon table lives in the page's JS.
-      The badge never wraps: what does not fit the column ends in an ellipsis, and its words carry their whole
-      text as a <code>title</code> (label and swarm, as they read) &mdash; on a phone's <code>w-36</code> column 12 of the
-      dashboard's 14 states are cut ("Ждём сидо&hellip;"), so this is how a mouse user reads them. Before its first
-      message (seconds: the stream waits for the seeder) a live row says statusview's <code>checking</code>, cyan dots
-      and "Checking activity&hellip;" &mdash; a real state at the size of every badge, not an empty pill that jumps when
-      the stream fills it. A message without <code>badge</code> (a server from before it: a rolling deploy, a rollback)
-      leaves the badge as it is, and <code>vaulted</code> still ends as "Saved".
-    </div>
-
-    <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">States</h3>
-    <p class="desc">Static demos drawn with the real classes (the icons come from &sect;21's sprite) &mdash; the lightning icons animate live via the <code>vault-pulse</code> keyframes; the fills are inlined for illustration. Every state on the real page in dev: <code>/vault?debug_status=vaulting&amp;progress=58&amp;peers=12&amp;seeders=0&amp;availability=0.73&amp;debug_missing=holes&amp;wanted_missing=5</code> (the page forwards the transfer status's debug params to each live row's stream).</p>
-
-    <div class="bg-base-300/50 border border-w-line rounded-2xl p-6 mb-6">
-      <div class="bg-base-200/50 rounded-xl overflow-hidden">
-        <table class="table w-full table-fixed text-sm">
-          <colgroup>
-            <col class="w-8">
-            <col>
-            <col class="w-24">
-            <col class="w-36 sm:w-60 md:w-72">
-          </colgroup>
-          <thead>
-            <tr class="border-b border-w-line">
-              <th></th>
-              <th class="text-left text-w-muted text-xs font-semibold tracking-wider uppercase">Name</th>
-              <th class="text-center text-w-muted text-xs font-semibold tracking-wider uppercase">VP</th>
-              <th class="text-center text-w-muted text-xs font-semibold tracking-wider uppercase">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <!-- before the first status message: statusview's "checking" -->
-            <tr class="border-b border-w-line/50 transition-colors" data-vault-progress>
-              <td class="text-center">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4 text-w-pinkL vault-pulse inline-block">
-                  <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
-                </svg>
-              </td>
-              <td class="text-left">
-                <span class="text-w-pinkL truncate block">Sample.Movie.2010.UHD.BluRay.HDR.HEVC.x265-GROUP</span>
-              </td>
-              <td class="text-center text-w-sub">5.00</td>
-              <td class="text-center">
-                <span class="tx-badge badge badge-sm gap-1.5 px-3 py-0.5" data-tone="cyan" data-icon="dots"><svg class="tx-bi" aria-hidden="true"><use href="#tx-b-dots"></use></svg><span class="tx-bdots loading loading-dots loading-xs" aria-hidden="true"></span><span class="badge-text" title="Checking activity…"><span>Checking activity…</span> <span class="tx-bx"></span></span></span>
-              </td>
-            </tr>
-            <!-- vaulting 78%: purple fill, the percent riding its edge -->
-            <tr class="border-b border-w-line/50 transition-colors" data-vault-progress style="background-image: linear-gradient(to right, rgba(108,92,231,0.12) 78%, transparent 78%)">
-              <td class="text-center">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4 text-w-pinkL vault-pulse inline-block">
-                  <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
-                </svg>
-                <span class="vault-progress-pct" style="left:78%">78%</span>
-              </td>
-              <td class="text-left">
-                <span class="text-w-pinkL truncate block">Another.Movie.1999.4K.UHD.BluRay.HDR.HEVC.Atmos</span>
-              </td>
-              <td class="text-center text-w-sub">7.00</td>
-              <td class="text-center">
-                <span class="tx-badge badge badge-sm gap-1.5 px-3 py-0.5" data-tone="vault" data-icon="up" data-pulse><svg class="tx-bi" aria-hidden="true"><use href="#tx-b-up"></use></svg><span class="tx-bdots loading loading-dots loading-xs" aria-hidden="true"></span><span class="badge-text" title="Vaulting 78% (9 seeders)"><span>Vaulting 78%</span> <span class="tx-bx">(9 seeders)</span></span></span>
-              </td>
-            </tr>
-            <!-- vault_missing: peers without the whole file -->
-            <tr class="border-b border-w-line/50 transition-colors" data-vault-progress style="background-image: linear-gradient(to right, rgba(108,92,231,0.12) 58%, transparent 58%)">
-              <td class="text-center">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4 text-w-pinkL vault-pulse inline-block">
-                  <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
-                </svg>
-                <span class="vault-progress-pct" style="left:58%">58%</span>
-              </td>
-              <td class="text-left">
-                <span class="text-w-pinkL truncate block">Third.Movie.2014.PROPER.1080p.BluRay.x264-GROUP</span>
-              </td>
-              <td class="text-center text-w-sub">4.20</td>
-              <td class="text-center">
-                <span class="tx-badge badge badge-sm gap-1.5 px-3 py-0.5" data-tone="vault" data-icon="clock" data-pulse><svg class="tx-bi" aria-hidden="true"><use href="#tx-b-clock"></use></svg><span class="tx-bdots loading loading-dots loading-xs" aria-hidden="true"></span><span class="badge-text" title="Waiting for missing pieces · 58%"><span>Waiting for missing pieces · 58%</span> <span class="tx-bx"></span></span></span>
-              </td>
-            </tr>
-            <!-- vault_failed: amber, retrying (no fill: the row fills only while caching or vaulting) -->
-            <tr class="border-b border-w-line/50 transition-colors" data-vault-progress>
-              <td class="text-center">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4 text-w-pinkL vault-pulse inline-block">
-                  <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
-                </svg>
-              </td>
-              <td class="text-left">
-                <span class="text-w-pinkL truncate block">Fourth.Movie.2016.1080p.BluRay.x264-GROUP</span>
-              </td>
-              <td class="text-center text-w-sub">3.00</td>
-              <td class="text-center">
-                <span class="tx-badge badge badge-sm gap-1.5 px-3 py-0.5" data-tone="warn" data-icon="warn"><svg class="tx-bi" aria-hidden="true"><use href="#tx-b-warn"></use></svg><span class="tx-bdots loading loading-dots loading-xs" aria-hidden="true"></span><span class="badge-text" title="Transfer failed, retrying 37%"><span>Transfer failed, retrying 37%</span> <span class="tx-bx"></span></span></span>
-              </td>
-            </tr>
-            <!-- vaulted: the pledge's "Saved" -- what a live row ends as -->
-            <tr class="border-b border-w-line/50 transition-colors">
-              <td class="text-center">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4 text-w-pinkL inline-block">
-                  <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" />
-                </svg>
-              </td>
-              <td class="text-left">
-                <span class="text-w-pinkL truncate block">Fifth.Movie.2017.1080p.BluRay.x264-GROUP</span>
-              </td>
-              <td class="text-center text-w-sub">6.50</td>
-              <td class="text-center">
-                <span class="tx-badge badge badge-sm gap-1.5 px-3 py-0.5" data-tone="vault" data-icon="vault"><svg class="tx-bi" aria-hidden="true"><use href="#tx-b-vault"></use></svg><span class="tx-bdots loading loading-dots loading-xs" aria-hidden="true"></span><span class="badge-text" title="Saved"><span>Saved</span> <span class="tx-bx"></span></span></span>
-              </td>
-            </tr>
-            <!-- lost its backing: "Expiring", in the pledge's own tone -->
-            <tr class="last:border-b-0 transition-colors">
-              <td class="text-center">
-                
-              </td>
-              <td class="text-left">
-                <span class="text-w-pinkL truncate block">Movie.Title.2024.2160p.WEB-DL.DDP5.1.Atmos</span>
-              </td>
-              <td class="text-center text-w-sub">2.00</td>
-              <td class="text-center">
-                <div class="flex flex-col items-center gap-0.5"><span class="tx-badge badge badge-sm gap-1.5 px-3 py-0.5" data-tone="pink" data-icon="clock"><svg class="tx-bi" aria-hidden="true"><use href="#tx-b-clock"></use></svg><span class="tx-bdots loading loading-dots loading-xs" aria-hidden="true"></span><span class="badge-text" title="Expiring"><span>Expiring</span> <span class="tx-bx"></span></span></span><span class="text-[11px] text-w-sub">5 hours</span></div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Lightning Icon Animation</h3>
-    <p class="desc">Single <code>text-w-pinkL</code> SVG with the <code>vault-pulse</code> class &mdash; gentle opacity pulse (<code>1 &rarr; 0.45 &rarr; 1</code>) on a 1.8s ease-in-out infinite loop. No fill animations / glow &mdash; just a soft heartbeat that signals "process is running". JS removes the class on <code>state == "vaulted"</code> so the icon settles to fully opaque.</p>
-    <div class="uikit-card bg-w-surface mb-6">
-      <pre style="color:#94a3b8;font-size:0.78rem;font-family:monospace;white-space:pre-wrap;line-height:1.55">&lt;svg class="size-4 text-w-pinkL vault-pulse inline-block" data-vault-progress-icon&gt;
-  &lt;path .../&gt;
-&lt;/svg&gt;</pre>
-    </div>
-
-    <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Row Background Fill</h3>
-    <p class="desc">Inline <code>linear-gradient(to right, &lt;tint&gt; &lt;pct&gt;%, transparent &lt;pct&gt;%)</code> on the <code>&lt;tr&gt;</code>. JS swaps the gradient string per SSE message; no CSS transition (gradient interpolation isn't reliable across browsers). Initial SSR value is <strong>0%</strong> so the bar grows from empty &rarr; actual progress instead of collapsing from 100% &rarr; actual. The percent (<code>.vault-progress-pct</code>) rides the fill's edge while <code>caching</code> / <code>vaulting</code>, flipping to its right side below 10%.</p>
-    <div class="uikit-rule">
-      <strong>Tints (intentionally low alpha so the row text stays primary):</strong>
-      <ul class="list-disc list-inside space-y-1 mt-2">
-        <li><code>caching</code> &mdash; <code>rgba(0,206,201,0.10)</code> (w-cyan)</li>
-        <li><code>cached</code> / <code>idle</code> &mdash; <code>rgba(0,206,201,0.06)</code></li>
-        <li><code>vaulting</code> &mdash; <code>rgba(108,92,231,0.12)</code> (w-purple)</li>
-        <li><code>vaulted</code> &mdash; no fill; the stream closes</li>
-      </ul>
-    </div>
-
-    <div class="uikit-note mt-4">
-      <strong>Wiring.</strong> JS module: <code>assets/src/js/app/vault/progress.js</code>. One <code>EventSource</code> per active row pointing at the existing <code>/:resource_id/status</code> endpoint &mdash; no new backend. Inactive rows (Frozen / Expiring / unfunded / vaulted) render statically and don't open SSE. The badge: <code>lib/statusBadge.js</code> (&sect;21). Tests: <code>lib/statusBadge.test.js</code> and <code>lib/vaultProgress.test.js</code>, against fixtures the Go tests generate from the real templates and the real stream.
-    </div>
-  </div>
-
-  <hr class="uikit-divider">
-
-  <!-- =========================================================
        17. DISCOVER WATCHLIST
        ========================================================= -->
   <div class="uikit-section" id="discover-watchlist">
@@ -2469,103 +2293,6 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
   <hr class="uikit-divider">
 
   <!-- =========================================================
-       20. SALES OFFERS
-       ========================================================= -->
-  <div class="uikit-section" id="offers">
-    <h2>20. Sales offers (catalog-driven)</h2>
-    <p class="desc">
-      Every place the app asks for money shows <em>one</em> offer: the promo plan from the storefront
-      catalog (webhook <code>GET /prices</code> &rarr; <code>services/offer</code>). Its speed and Vault
-      come from the tier row the claims are built from, its trial and "this is the plan we sell" from
-      the price row (<code>trial_days</code>, <code>is_promo</code>). Nothing about a tier is written in
-      a template, a locale file or a Go constant &mdash; if the plan changes in the database, every
-      surface below changes with it.
-    </p>
-
-    <div class="uikit-rule mb-6">
-      <strong>Template helpers</strong> (<code>services/offer/helper.go</code>):<br>
-      <code>promoOffer</code> &rarr; the plan or <code>nil</code>: <code>.RateMbps</code> (0 = unlimited),
-      <code>.VaultPoints</code>/<code>.HasVault</code>, <code>.TrialDays</code> (&gt; 0 only when the
-      checkout can actually start it), <code>.URL</code> (direct checkout; empty &rarr; link /donate)<br>
-      <code>hasPlans</code> &rarr; the storefront has something to sell at all<br>
-      <code>downloadPitch $.Lang &lt;bytes&gt; &lt;rateMbps&gt;</code> &rarr; <code>.Size</code>,
-      <code>.Slow</code>, <code>.Fast</code>, <code>.FastRate</code>, or nil when the size or a rate is
-      unknown or the plan is not faster &mdash; any file size gets the clock<br>
-      <code>speedUp &lt;rateMbps&gt;</code> &rarr; how many times faster the plan is, rounded down; 0 under 2&times;<br>
-      <strong>No catalog, no offer.</strong> A deployment without the webhook (self-hosted) shows no
-      upsell anywhere rather than a button to someone else's storefront; in production a webhook
-      outage is invisible because the last good catalog stays in memory.
-    </div>
-
-    <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Anatomy of an upsell button</h3>
-    <div class="flex flex-wrap items-start gap-8 mb-4">
-      <div class="flex flex-col items-center gap-1">
-        <a class="btn btn-sm btn-soft"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4"><path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" /></svg> Download up to 10&times; faster</a>
-        <span class="text-[11px] text-w-muted leading-tight text-center">7 days free &middot; cancel anytime</span>
-      </div>
-      <div class="flex flex-col items-center gap-1">
-        <a class="btn btn-soft"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-4"><path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd" /></svg> Watch without the speed cap</a>
-        <span class="text-[11px] text-w-muted leading-tight text-center">7 days free &middot; cancel anytime</span>
-      </div>
-      <div class="flex flex-col items-center gap-1">
-        <a class="btn btn-sm btn-soft"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg> Save to Vault</a>
-        <span class="text-[11px] text-w-muted leading-tight text-center">7 days free &middot; cancel anytime</span>
-      </div>
-    </div>
-    <div class="uikit-rule mb-6">
-      <strong>The button says what the viewer gets; the line under it says it is free to try.</strong>
-      A button that read "Try free for 7&nbsp;days" named the mechanism, not the result, and nothing linked
-      it to the limit shown next to it. Now: outcome on the button (<code>offer.downloadUpTo</code>,
-      <code>offer.watchUncapped</code>, <code>offer.keepFullSpeed</code>, <code>offer.saveToVault</code>),
-      risk remover under it (<code>offer.trialNote</code> &mdash; "7&nbsp;days free &middot; cancel anytime",
-      only when the plan has a trial the checkout can start). The two objections it answers are the ones
-      we see in support: paying for nothing, and not being able to leave.<br>
-      <strong>Markup</strong>: <code>div.flex.flex-col.items-center.gap-1</code> around the
-      <code>btn btn-soft</code> and a <code>span.text-[11px].text-w-muted.leading-tight.text-center</code>;
-      in a wrapping row it drops to its own line on a phone and stays centred.<br>
-      <strong>Promise only what the plan guarantees</strong>: "up to 10&times;" &mdash; the plan lifts the cap,
-      it cannot make a slow swarm fast. The unqualified "10&times;" is reserved for a file already whole on our
-      side, where the cap is the only brake.
-    </div>
-
-    <table class="w-full text-sm mb-6">
-      <thead><tr class="text-w-muted text-left"><th class="pr-4 py-1">Surface</th><th class="pr-4 py-1">Shown to</th><th class="pr-4 py-1">Says</th><th class="py-1">Umami</th></tr></thead>
-      <tbody class="text-w-sub align-top">
-        <tr><td class="pr-4 py-1">Promo banner (home, resource page)</td><td class="pr-4 py-1">not paying</td><td class="pr-4 py-1"><code>promo.speedTrial</code>: the plan's speed and trial length</td><td class="py-1"><code>promo</code> + <code>target</code></td></tr>
-        <tr><td class="pr-4 py-1">Download ready (&sect;9.11)</td><td class="pr-4 py-1">free</td><td class="pr-4 py-1">the limit, this file's wait, "Download up to 10&times; faster"</td><td class="py-1"><code>donate-download</code>, <code>donate-download-shown</code></td></tr>
-        <tr><td class="pr-4 py-1">Cap modal (&sect;9.10)</td><td class="pr-4 py-1">free capped / paid capped</td><td class="pr-4 py-1">"Watch without the speed cap" / compare plans</td><td class="py-1"><code>donate-slow-download</code></td></tr>
-        <tr><td class="pr-4 py-1">Transfer status plan box (resource page and its sticky bar, &sect;21)</td><td class="pr-4 py-1">free / paid, only while the plan's cap binds (thp's limiter held the session), only toward a faster plan; a smooth stream gets the fact without a button; never for the swarm, a pause, a stall or Vault; none comes up while the grace popup, the cap modal or the download nudge is on screen (an up one keeps its place, its button down); after the viewer answers the grace popup, a stream over the cap only from its first real stall; once up it stays until its &times; (then none for 24&nbsp;h in this browser) or no seeders / a Vault failure</td><td class="pr-4 py-1">download: "Download speed is capped at 5&nbsp;Mbps" + this file's wait + "Download up to 10&times; faster"; buffering stream: "The video loads slower than it plays" + "Watch without the speed cap"; the trial note under the button. "Without a subscription &mdash; up to 5&nbsp;Mbps", never "your plan"</td><td class="py-1"><code>donate-status-bar</code> (click), <code>donate-status-bar-shown</code> (&ge;50% on screen for 1&nbsp;s), <code>donate-status-bar-dismiss</code> (its &times;) &mdash; props <code>ctx</code>, <code>location</code>, <code>auth</code>, <code>state</code>, <code>tier</code>, <code>target</code></td></tr>
-        <tr><td class="pr-4 py-1">Player's buffering label (the lock, and the card it opens in a modal dialog; docs/player.md &ldquo;Buffering label&rdquo;)</td><td class="pr-4 py-1">free / paid, whenever the server says the viewer is held at the plan's cap with the stream box due (&sect;21: the pink fact, something faster on sale), on every wait the player shows its pill for &mdash; a stall, a seek, the next file starting; not inside the grace window by movie time, not while the grace popup is up or on its way; from the viewer's answer to the grace popup on, at every wait at once (the stream job's card, <code>data-cap-card-*</code>, until the status's word comes &mdash; its label, or another cause it names for the wait: the swarm, no seeders, missing pieces, nothing flowing; not for a file that fits the cap); never in an embed</td><td class="pr-4 py-1">the pill &ldquo;Buffering | [lock] 5&nbsp;Mbps &rsaquo;&rdquo;, dark in every state (hover and open only a touch lighter, no pink fill; &ge;4.5:1 on a white frame); the card is the stream box itself (<code>.tx-pbox</code>, its own words) with the player's own link <code>/trial?from=player-label</code>, in a native <code>&lt;dialog class="modal"&gt;</code> opened with <code>showModal()</code> (centred, never clipped by the player, over fullscreen), closed only by the viewer (&times;, Esc, a click beside it, its button) &mdash; the page's, not the player's: it stays over the next file's player</td><td class="py-1"><code>player-label-lock-shown</code>, <code>donate-player-label-shown</code>, <code>donate-player-label</code> (<code>source</code>: <code>status</code> | <code>grace-answer</code>)</td></tr>
-        <tr><td class="pr-4 py-1">Grace popup (player)</td><td class="pr-4 py-1">free, after the grace window</td><td class="pr-4 py-1">"Keep watching at full speed"</td><td class="py-1"><code>donate-grace</code>, <code>grace-continue-slow</code></td></tr>
-        <tr><td class="pr-4 py-1">No peers, dead swarm (&sect;9.12)</td><td class="pr-4 py-1">free, plan includes Vault</td><td class="pr-4 py-1">"Save to Vault" &mdash; never Mbps</td><td class="py-1"><code>donate-no-peers</code></td></tr>
-        <tr><td class="pr-4 py-1">/donate tier cards</td><td class="pr-4 py-1">everyone</td><td class="pr-4 py-1">speed and Vault per tier; trial plaque and RECOMMENDED on the promo plan; "then $5/month, cancel anytime"</td><td class="py-1"><code>donate-trial-plaque</code>, <code>donate-patreon-join</code></td></tr>
-        <tr><td class="pr-4 py-1">/speedtest plan list</td><td class="pr-4 py-1">everyone</td><td class="pr-4 py-1">tiers and caps from the catalog (free included); hidden without one</td><td class="py-1"><code>donate-speedtest</code></td></tr>
-      </tbody>
-    </table>
-
-    <div class="uikit-note">
-      <strong>The button is the plan's checkout, not /donate.</strong> A trial the provider can start is
-      one click from the moment the cap hurts; <code>/donate</code> is the fallback when there is no
-      direct checkout. Every CTA carries <code>data-umami-event-target</code> =
-      <code>trial</code>|<code>checkout</code>|<code>donate</code>, so the funnel can be read per step.
-    </div>
-    <div class="uikit-note">
-      <strong>Copy rules.</strong> Quote what the plan grants, never a benefit it does not: the
-      "no ads" line is gone from the cards and the nudge because free accounts have seen no ads since
-      the 2026-06 experiment. Numbers carry a no-break space before the unit ("50&nbsp;Mbps"), and day
-      counts use CLDR plural keys (<code>offer.trialNote</code>, <code>offer.trialCta</code>, <code>donate.patreon.trialBanner</code>, and <code>offer.downloadUpTo</code> for the ratio &mdash; «в 2 раза», «в 10 раз»)
-      because 7 and 1 decline differently in half our locales.
-    </div>
-    <div class="uikit-note">
-      <strong>Icons.</strong> Bolt for anything about speed (nudge, cap modal, grace); the archive box
-      for Vault (no-peers). The icon states which promise the button carries &mdash; a bolt on a dead
-      swarm would be a lie.
-    </div>
-  </div>
-
-  <hr class="uikit-divider">
-
-  <!-- =========================================================
        21. TRANSFER STATUS
        ========================================================= -->
   <div class="uikit-section" id="transfer-status">
@@ -2706,9 +2433,9 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
   <hr class="uikit-divider">
 
   <div class="uikit-section">
-    <h2>23. Remove selected (library, Vault)</h2>
+    <h2>23. Remove selected (library)</h2>
     <p class="desc">
-      One component for both lists: <code>templates/partials/bulk_select.html</code> (the bar) and
+      One component for the library's lists: <code>templates/partials/bulk_select.html</code> (the bar) and
       <code>assets/src/js/app/bulk_select.js</code>. The page wraps its bar and its list in a root with
       <code>group/bulk</code> and <code>data-bulk-confirm</code>, and ends the root with the script (its last script:
       <code>lib/asyncView.js</code> names the view after it). "Select" (outlined ghost, JS-only &mdash; rendered

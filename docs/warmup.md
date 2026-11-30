@@ -53,8 +53,7 @@ fired from 5,000,001 b/s, 0.954 of what the limiter delivers ("5.0 → 5.0" to "
 it now starts at 5,295,309 b/s, where the label turns 5,1. The Umami fields
 `measured_mbps`/`required_mbps` of `slow-download-shown` are in the same unit since then:
 4.6% below the old numbers for the same stream. `TestCapModal_SaysWhatTheStatusSays` and
-`TestCheckCachedRateLimit_TheLimitersMegabit` hold this. The speedtest page is the one place
-that stays 10^6: it measures the viewer's line against Ookla, not a cap.
+`TestCheckCachedRateLimit_TheLimitersMegabit` hold this. (The speed test page that stayed on 10^6 is gone from this fork.)
 
 The new start is a behaviour change, not only a unit fix. The streams between those two
 numbers are in `statusview.FitsMargin`'s band — at the cap as the labels say them, or under
@@ -78,7 +77,7 @@ the current one (no modal where the status is not over the cap, swept from cap/1
 | Path | Trigger | Behaviour |
 |---|---|---|
 | **Long-term cache** | `se.Meta.Cache=true` (rest-api S3 promotion) | Skip `warmUp` entirely. Bandwidth check runs cap-modal branch (plan-cap vs bitrate). |
-| **Seeder fast-path** | `se.Meta.Cache=false` AND (stats first event shows head+tail pieces complete OR seeder vault/cache short-circuits `?warmup` with an empty SSE) | Silent skip — no `j.Skip` line, the job log goes straight to probe/render. Bandwidth check joins the cap-modal branch (same rationale: bottleneck has moved to plan-cap, not peers). |
+| **Seeder fast-path** | `se.Meta.Cache=false` AND (stats first event shows head+tail pieces complete OR seeder cache short-circuits `?warmup` with an empty SSE) | Silent skip — no `j.Skip` line, the job log goes straight to probe/render. Bandwidth check joins the cap-modal branch (same rationale: bottleneck has moved to plan-cap, not peers). |
 | **Full warmup** | Everything else | Open `?warmup` SSE for the head range (`bandwidthTestSize` — 10MB since 2026-09-19, see below — for stream, 1MB for download) and tail range (500KB on stream only) in parallel. Seeder bumps `PiecePriorityHigh` on covered pieces and streams a cumulative downloaded counter; web-ui derives throughput from that. Bandwidth check runs BT-slow branch against the measured speed. |
 
 ## Fast-path probe — inlined in `warmUp`
@@ -204,12 +203,12 @@ this bitrate", and seeder-side throughput is the closest signal. In
 practice the two are equivalent today because the warmup `?download=true`
 URL was unmoderated (no THP rate-limit on the warmup path).
 
-**Vault/cache short-circuit.** The seeder responds with `200 OK` and an
+**Cache short-circuit.** The seeder responds with `200 OK` and an
 empty SSE body when `availableWithoutTorrent(...)` is true (file fully
-served from local file-cache or vault), then closes. `web-ui` detects this
+served from the local file-cache), then closes. `web-ui` detects this
 as "head SSE closed with zero `data:` events" and treats the result as
 `cached=true`, routing the bandwidth check through the cap-modal branch —
-same outcome as a stats-probe hit, just for the broader vault/cache case
+same outcome as a stats-probe hit, just for the broader cache case
 the piece-array probe can't see.
 
 **Why not drop the stats-probe now that `?warmup` reports completion?**
@@ -280,7 +279,7 @@ at the same number of jobs.
 
 | Reason | Trigger | Modal |
 |---|---|---|
-| `dead` | `WARMUP_NO_PEERS_TIMEOUT_SEC` with 0 bytes and 0 peers (stats seen) | "no active seeders" + Vault / another torrent |
+| `dead` | `WARMUP_NO_PEERS_TIMEOUT_SEC` with 0 bytes and 0 peers (stats seen) | "no active seeders" + another torrent |
 | `refused` | the same as `dead`, and the last stats event said `tracker_refused`: the torrent is private and the latest announce to every tracker failed | "this private tracker isn't letting us through" + the viewer's own client. No Vault offer (it could not reach the swarm either), no "Try again" (the tracker would answer the same). Nothing about an account: torrent-store keeps the first uploader's .torrent, so the refused passkey may be someone else's, and the tracker's own text is never shown for the same reason |
 | `slow` | `WARMUP_SLOW_PEERS_TIMEOUT_SEC` with &lt; 1 MiB | "peers are there, but crawling" — the swarm sets the pace, not the plan |
 | `timeout` | hard `WARMUP_TIMEOUT_MIN` before the measurement window, or a bare context deadline | "still not enough data" |
@@ -316,7 +315,7 @@ line with `debug=swarm_demo` (see CLAUDE.md, Debugging).
   playback, no need to optimise.
 - **Very small files** — head+tail can overlap; `piecesCoverRange` clamps the
   tail start at `headPieces` so overlapping ranges still validate correctly.
-- **`?warmup` empty SSE response** — seeder vault/local-cache hit; web-ui
+- **`?warmup` empty SSE response** — seeder local-cache hit; web-ui
   treats this identically to a probe hit (`cached=true`, cap-modal branch).
 - **`?warmup` tail failure** — best-effort; logged and ignored. The head
   range still drives the throughput measurement and the watchdog.

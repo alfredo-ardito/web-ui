@@ -3,7 +3,7 @@
 > Зонтичный документ по онбордингу — [onboarding.md](./onboarding.md): данные
 > по активации, чеклист на главной, метрики. Здесь — только пустые состояния.
 
-Пустые состояния (Library / Vault) — один из носителей онбординга, наряду с
+Пустое состояние Library — один из носителей онбординга, наряду с
 чеклистом на главной. Причина выбора — они не требуют инфраструктуры: таргетинг
 бесплатный
 (экран видит ровно тот, у кого фича не активирована), состояние исчезает само
@@ -14,12 +14,10 @@
 | Экран | Файл | Что показывает |
 |---|---|---|
 | Library пустая | `templates/views/library/index.html` | «Browse torrents» + **«Watch on TV via Stremio»** → `/profile#stremio` |
-| Vault пустой | `templates/views/vault/index.html` | «Open a torrent» → `/` |
 
-Ключи: `library.watchOnTv`, `library.watchOnTvHint`, `vault.dashboard.emptyCTA`
-— во всех 11 локалях.
+Ключи: `library.watchOnTv`, `library.watchOnTvHint` — во всех локалях.
 
-Umami-события: `library-empty-connect-stremio`, `vault-empty-open-torrent`.
+Umami-событие: `library-empty-connect-stremio`.
 
 ## Почему Discover сюда не входит
 
@@ -46,9 +44,6 @@ Umami-события: `library-empty-connect-stremio`, `vault-empty-open-torrent
 - При этом Stremio отсутствует в навигации и на главной; единственный вход —
   блок в `/profile` (до этих правок — четвёртый по счёту).
 
-Прочие фичи (WebDAV — 238 пользователей за всё время, embed-домены — 88) в
-онбординг сознательно не выносятся.
-
 ## Терминология — важно не путать
 
 Два разных объекта, оба исторически назывались «Stremio addons»:
@@ -65,9 +60,6 @@ Umami-события: `library-empty-connect-stremio`, `vault-empty-open-torrent
 
 ## Ограничения текущей реализации
 
-- **Пустой Vault видит только платный тир.** Ветка `{{ else if .Data.IsFree }}`
-  показывает free-пользователям upsell на донат, поэтому добавленная CTA
-  достаётся лишь платным с пустым Vault — узкая аудитория.
 - Ссылки с якорем `#stremio` идут **без** `data-async-target`: async-навигация
   подменяет `#main`, не обрабатывая фрагмент.
 - Пустые состояния видит только тот, кто до них дошёл. Основная потеря воронки
@@ -83,14 +75,13 @@ Umami-события: `library-empty-connect-stremio`, `vault-empty-open-torrent
   под ней `How to connect` слева и `Install in Stremio` справа;
 - в ту же строку `join` добавлена кнопка-иконка ротации токена (круговая
   стрелка, `btn-square`), с `title`/`aria-label` из `profile.stremio.regenerate`;
-- порядок секций в `templates/views/profile/get.html` пересобран: tier → vault →
-  Stremio → Integrations (WebDAV, embed-домены) → Preferences (контент для
-  взрослых). Раньше блок Stremio был четвёртым, после tier / vault /
-  adult-настроек; теперь идёт сразу за vault, а Preferences ушли в самый низ.
+- порядок секций в `templates/views/profile/get.html` пересобран: Stremio идёт
+  первым, Preferences (контент для взрослых) — в самом низу. Раньше блок Stremio
+  был четвёртым.
 
 Ротация деструктивна, поэтому submit формы обёрнут в
 `onsubmit="return confirm(... | json)"` — тот же паттерн, что у удаления
-embed-домена и аккаунта. Копирование в этой же форме — `type="button"`, чтобы
+аддона и аккаунта. Копирование в этой же форме — `type="button"`, чтобы
 submit оставался только за ротацией. Без JS подтверждение пропускается; это
 допустимая деградация, так как действие восстановимо (перевыпуск ссылки и
 переустановка аддона), а не потеря данных.
@@ -98,30 +89,16 @@ submit оставался только за ротацией. Без JS подт
 `profile.stremio.addonUrl` больше не заголовок блока — ключ переиспользован как
 `aria-label` поля с URL, у которого раньше не было метки.
 
-Та же ротация добавлена в блок WebDAV (`profile.webdav.regenerate*`,
-`POST /webdav/url/regenerate`) — общий код `models.RegenerateAccessToken`,
-отличается только предупреждение: там речь о переподключении смонтированного
-диска. Подробности в `docs/webdav.md`.
-
 Шаг «Generate» **сохранён намеренно** — см. `docs/stremio.md`: это сигнал
 намерения, и на `access_token` со scope `stremio:read` держится вся метрика
 подключений. Автовыдача превратила бы её в «открыл профиль».
 
 `handlers/profile/handler.go` теперь редиректит анонима на
-`/login?return-url=<path>` вместо голого `/login`, иначе переход по CTA с
-tool-страницы терял контекст. Фрагмент `#stremio` до сервера не доходит, поэтому
+`/login?return-url=<path>` вместо голого `/login`, иначе переход по CTA
+терял контекст. Фрагмент `#stremio` до сервера не доходит, поэтому
 `/profile#stremio` не переживает логин. Решение: ссылки для возможно-анонимных
 посетителей ведут на `GET /stremio/configure` — он прогоняет через логин и
-приземляет на `/profile#stremio` (якорь едет в Location-заголовке). Так с
-2026-09-01 работает `stremio_cta`.
-
-## CTA на tool-странице
-
-`templates/partials/stremio_cta.html` — по образцу `discover_cta`, ключи
-`tool.stremioCta.*`, событие `stremio-cta-click`. Используется на страницах
-`/webtor-stremio-addon` и `/debrid-alternative` (2026-10-17). На `/stremio-addons-online` его ставить нельзя: та
-страница обещает «Stremio без установки приложения». Подробности и данные —
-[seo_stremio_pages.md](./seo_stremio_pages.md).
+приземляет на `/profile#stremio` (якорь едет в Location-заголовке).
 
 ## Не сделано (следующие шаги)
 
@@ -138,9 +115,8 @@ tool-страницы терял контекст. Фрагмент `#stremio` �
 отсутствии данных, поэтому всё проверялось standalone-рендером по всем 11
 локалям — парсинг, резолв каждого ключа, наличие/отсутствие строк в выводе:
 
-- `library` (пустая), `vault` (платный пустой), `vault` (free upsell);
+- `library` (пустая);
 - `profile/stremio` в обеих ветках — без токена и с токеном;
-- `stremio_cta`;
 - `views/profile/get.html` — порядок блоков после перестановки.
 
 Ротация токена проверена на реальной схеме в транзакции с `ROLLBACK`: два

@@ -1,5 +1,10 @@
 # Player (`assets/src/js/lib/player/`)
 
+> **This fork:** the embed player, the plan/trial/`/donate` surfaces and the
+> grace-popup offers described below are removed (see "This fork" in
+> `CLAUDE.md`); those passages are kept as history. The controls, the track
+> picker, the buffering label and the stream flow still apply.
+
 Preact player for the stream action (`views/action/stream_video.html`, `stream_audio.html`) and
 the embed. This file covers the viewer-facing controls; subtitles and AI translation live in
 `docs/subtitle_translate.md`, the track picker in `docs/uikit.html` §19.
@@ -55,7 +60,7 @@ waiting single that turns out not to be half of a double is delivered late, not 
 space / `k` play-pause · ←/→ ∓15 s · ↑/↓ volume · `f` fullscreen · `m` mute · `<`/`>` speed ·
 `g`/`h` subtitles earlier/later. Speed and delay keys answer with a toast (`.wt-player-toast`) —
 they have no other face. The same toast, held 6 s instead of 1.2, says that the subtitles on
-screen failed to load (`watchSubtitleLoads`, `docs/user-subtitles.md`); with the subtitles dialog
+screen failed to load (`watchSubtitleLoads`); with the subtitles dialog
 open the sentence is a line in the dialog instead. While the grace popup is up, Play (space/`k`,
 the big button, a click on the picture, the headset) is its answer "continue" — below.
 
@@ -241,8 +246,7 @@ first real stall) do not change — they are the block's, not the label's.
 where there is a grace window, outside an embed, with a cap in the claims and something faster on
 sale): `data-cap-card-rate` (the cap as the lock says it, `statusview.RateLabel` — the status's own
 function), `-title` (`resource.status.streamStallTitle`), `-cta` (`offer.watchUncapped`), `-url` (the
-promo plan through `trialURL … "player-label"`, else its checkout, else `/donate` — as the status's
-`plan.player.url`), `-target`, `-note` (`offer.trialNote`, with a trial only), `-sub` (the cap alone,
+plan's link — none in this fork, which has no plan catalog), `-target`, `-note` (`offer.trialNote`, with a trial only), `-sub` (the cap alone,
 `statusview.CapLine`) and the props `-auth`/`-tier`. Its line is the element's `data-status-stall-sub`
 when the job knows what the file needs — the very line the status's label takes — and `-sub`
 otherwise. Everything goes through `html/template`'s attribute escaping; the player takes the link
@@ -251,10 +255,8 @@ every language and offer state and compares it with the status's own stream box 
 (`statusview.Build`); it also writes the `__fixtures__/cap-card-video.html` the wiring tests run on.
 
 **One source of truth.** The card has no copy of its own: its title, line, button label and note are
-the stream box's, and its link is the server's `plan.player.url` — the stream box's destination
-through the player's own `/trial` surface, `offer.FromPlayerLabel` (`/trial?from=player-label`; a
-checkout or `/donate` link is the box's own), built in `services/statusview` next to the box's
-`status-bar` link, so the two count apart in `webui_trial_shortlink_total{from}`. `plan.player.rate`
+the stream box's, and its link is the server's `plan.player.url` (none in this fork: there is no
+plan catalog, `/trial` or `/donate`). `plan.player.rate`
 is the lock's number (`speed()`, a no-break space before the unit). Events: `player-label-lock-shown`
 (the lock drawn, once per player and set of props), `donate-player-label-shown` (the card opened: on
 screen because the viewer asked), `donate-player-label` (its button, Umami's own click), with the

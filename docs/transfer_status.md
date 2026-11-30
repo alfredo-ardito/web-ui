@@ -508,11 +508,9 @@ under the piece bar.
   10.0 s after the last event at the cap;
   `TestStatusStream_PlanBurstShowsTheFactOnly`).
 - **The plan box** (`tier`, `cached_tier`; only once due,
-  above) follows the cap modal's targets and only points to a faster plan: a free viewer gets the
-  promo plan when it is faster than their cap — its trial via
-  `/trial?from=status-bar`, else its checkout, else `/donate`; a paying one
-  `/donate` only when a faster plan is on sale (`offer.Service.FasterOnSale`).
-  No catalog — no button. The server cannot tell a stream from a download, so
+  above) follows the cap modal's targets and only points to a faster plan. This fork
+  has no plan catalog (no `/trial`, no `/donate`), so the box has no button or
+  link; the rules for when it is due still apply. The server cannot tell a stream from a download, so
   it sends both variants and the page picks (`present`): its player buffering
   → the stream box, with the player's `data-status-stall-sub` (what the
   stream needs, from the stream job) preferred; playing a file the stream job knows

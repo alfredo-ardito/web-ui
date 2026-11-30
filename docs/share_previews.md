@@ -1,14 +1,14 @@
-# Share previews, the embed creative and llms.txt
+# Share previews
 
 What a link to webtor.io looks like when it is pasted into a chat or a social
-network, and what the site says about itself to crawlers that read `llms.txt`.
+network.
 
 ## Which image a page shares
 
 | Page | `og:image` | `twitter:card` | Where |
 |---|---|---|---|
-| Homepage, the 20 tool pages | `/og-card.png` (brand card) | `summary_large_image` | `templates/views/index.html` block `og` → partial `og_card` |
-| Every other page on the main layout (`/about`, `/donate`, legal, profile…) | `/og-card.png` | `summary_large_image` | `templates/layouts/main.html` block `og` (default) → partial `og_card` |
+| Homepage | `/og-card.png` (brand card) | `summary_large_image` | `templates/views/index.html` block `og` → partial `og_card` |
+| Every other page on the main layout (profile, library…) | `/og-card.png` | `summary_large_image` | `templates/layouts/main.html` block `og` (default) → partial `og_card` |
 | Resource page (`/<hash>`) | `/lib/poster/<resource_id>/og.jpg` (1200×630, `services/poster_resolver`) | `summary_large_image` | `templates/views/resource/get.html` block `og` |
 
 **The `twitter:card` tag belongs inside the `og` block, next to the image it
@@ -57,16 +57,13 @@ of them until the page is re-scraped by hand. A redrawn card should get a new
 file name, with the partial and the test pointing at it; overwriting
 `og-card.png` in place leaves old previews in circulation.
 
-## The embed creative: `pub/webtor.jpg`
+## The default creative: `pub/webtor.jpg`
 
 1280×720 JPEG: white Georgia Pro Black on black, "Watch this and / other
-torrents at / webtor.io", the domain larger and underlined. Two users:
-
-- the self-promotion slot of the embed player — the deployment-provided
-  `templates/partials/extend.html` (`embed_ads`) points at `/pub/webtor.jpg`;
-- the artwork of last resort for a resource page's share card: when a resource
-  has neither a poster nor a thumbnail, `services/poster_resolver` renders this
-  file into the 1200×630 canvas (`defaultOGBannerPath`).
+torrents at / webtor.io", the domain larger and underlined. It is the artwork
+of last resort for a resource page's share card: when a resource has neither a
+poster nor a thumbnail, `services/poster_resolver` renders this file into the
+1200×630 canvas (`defaultOGBannerPath`).
 
 The rendered canvas is cached on S3, and nothing expires it. Its key carries a
 digest of the file (`poster/default-<sha256[:8]>/og.jpg`, `bannerCacheID`), so
@@ -82,34 +79,10 @@ language, the ingress affinity cookie), static files included, and the CDN
 does not cache such a response. Files under `pub/` are therefore cached only
 when the first request after expiry came from a browser that already had the
 cookies: on 2026-09-23 `/pub/webtor.jpg` and the favicons were edge hits,
-while `/webtor.jpg`, `/llms.txt` and `/pub/Sintel.jpg` bypassed the edge on
+while `/webtor.jpg` bypassed the edge on
 every request — and `/og-card.png`, fetched mostly by crawlers without
 cookies, will too. Harmless at their volume (one static file per preview
 fetch), but a changed image can still be served from an edge copy until it
 expires: purge `/pub/webtor.jpg` and `/webtor.jpg` after replacing the
 creative.
 
-## `pub/llms.txt`
-
-Served at `/llms.txt` (plain text, `noindex` like any page not in the
-sitemap). It is what language models read as the site's own description, so it
-follows the same rules as the site copy:
-
-- Webtor plays, streams and downloads the torrents and magnet links users
-  bring; it does not find or index content, and keeps torrent data only in a
-  temporary cache or in the Vault of a paying user. Discover is a metadata
-  catalogue, and its streams come from the user's own Stremio addons and
-  Torznab indexers.
-- No "instantly": a stream starts once the swarm has delivered enough of the
-  file, and a torrent nobody seeds does not play.
-- Limits are named: the speed of each plan, what a paid plan adds, that
-  Webtor sees which torrents a user opens even though the user's IP does not
-  join the swarm.
-
-The plan numbers are copied from the live catalog (`webhook GET /prices`,
-shown on `/donate`) with the date next to them. The file is static, so a
-change in the catalog or in `handlers/common/tools.go` means editing it too:
-`handlers/static/pub_test.go` (`TestLLMsTxtKeepsToTheFacts`) fails when a tool
-page is missing from it or when a banned phrase ("instantly", "search for
-movies", "/library", "no ads") comes back. The numbers themselves are not
-checked against the catalog.

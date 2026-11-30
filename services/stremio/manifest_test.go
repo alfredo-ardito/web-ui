@@ -40,8 +40,8 @@ func TestManifest_GetManifest(t *testing.T) {
 		t.Errorf("Expected ID 'org.stremio.webtor.io', got '%s'", response.Id)
 	}
 
-	if response.Version != "0.1.0" {
-		t.Errorf("Expected Version '0.1.0', got '%s'", response.Version)
+	if response.Version != "0.1.1" {
+		t.Errorf("Expected Version '0.1.1', got '%s'", response.Version)
 	}
 
 	if response.Name != "Webtor.io" {
@@ -172,19 +172,16 @@ func TestManifest_CatalogIDConstant(t *testing.T) {
 // TestManifestDescriptionKeepsToTheFacts: a stream starts once the swarm
 // has delivered enough of the file, which takes from seconds to minutes, so
 // the addon card must not promise an instant start. Nor may it quote the
-// site's free cap: streams through Webtor's servers need a paid plan here.
+// site's free cap, and it must not claim a paid plan: this fork has none.
 func TestManifestDescriptionKeepsToTheFacts(t *testing.T) {
 	m, err := NewManifest("https://webtor.io", nil, false).GetManifest(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	d := strings.ToLower(m.Description)
-	for _, banned := range []string{"instant", "no downloading", "just click and play", "mbit/s", "free plan"} {
+	for _, banned := range []string{"instant", "no downloading", "just click and play", "mbit/s", "free plan", "paid"} {
 		if strings.Contains(d, banned) {
 			t.Errorf("description says %q: %q", banned, d)
 		}
-	}
-	if !strings.Contains(d, "needs a paid webtor plan") {
-		t.Errorf("description should say that playing through Webtor needs a paid plan: %q", d)
 	}
 }

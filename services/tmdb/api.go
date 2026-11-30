@@ -221,8 +221,7 @@ func (api *Api) GetDetails(ctx context.Context, tmdbID int, tmdbType TmdbType) (
 	u, _ := url.Parse(fmt.Sprintf("%s/3/%s/%d", api.url, tmdbType, tmdbID))
 	q := u.Query()
 	// Append credits so the metadata JSONB includes cast and crew —
-	// needed by the AI recommendations prompt to match actor/director
-	// queries against fresh releases that postdate Claude's training data.
+	// kept for matching actor/director queries against fresh releases.
 	q.Set("append_to_response", "credits")
 	u.RawQuery = q.Encode()
 

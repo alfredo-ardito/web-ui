@@ -156,7 +156,6 @@ export const initialState = {
     // re-renders the current displayItems as a timeline of upcoming/recent
     // episodes (see CalendarView). Hydrated from prefs in INIT_SUCCESS.
     viewMode: 'grid',
-    // AI recommendations slice
 };
 
 export function discoverReducer(state, action) {

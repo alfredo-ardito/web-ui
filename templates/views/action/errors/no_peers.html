@@ -1,10 +1,10 @@
 {{ define "main" }}
 {{ $isFree := eq .Data.TierName "free" }}
 {{/* Four different situations used to share one screen. Reason (see
-     NoPeersError) picks the words: a dead swarm asks for Vault/another
+     NoPeersError) picks the words: a dead swarm asks for another
      torrent; a slow swarm says the pace is the swarm's, not the plan's; a
      hard timeout says nothing is known yet; a private tracker that turned us
-     away may have seeders, but Vault could not reach them either and a retry
+     away may have seeders, but a retry from here would be refused too, and
      meets the same answer, so that one offers neither. Own: the refusal
      answered the user's own key (ownKeyRefused), so the card says so, with
      every usual reason and none of the tracker's own words (they may repeat

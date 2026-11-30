@@ -81,9 +81,8 @@ func NewLangDisplayIn(uiLang, tag string) LangDisplay {
 }
 
 // LangDisplay exposes NewLangDisplay to Go HTML templates. Registered
-// globally via template.Manager.WithHelper (serve.go), so the uploads
-// partial — rendered by the user_subtitle builder, which does not carry
-// handlers/action.Helper — can call it too.
+// globally via template.Manager.WithHelper (serve.go), so a partial rendered by a builder that does not carry
+// handlers/action.Helper can call it too.
 //
 // Template usage: {{ $d := langDisplay .SrcLang }}{{ $d.Flag }} {{ $d.Name }}
 func (s *Helper) LangDisplay(tag string) LangDisplay {

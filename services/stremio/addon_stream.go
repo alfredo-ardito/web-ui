@@ -97,7 +97,7 @@ func (s *AddonStream) fetchStreams(ctx context.Context, addonURL, contentType, c
 }
 
 // addonHost is an addon URL as logs and errors may carry it: scheme and host.
-// A third-party addon keeps its configuration, debrid keys included, in the
+// A third-party addon keeps its configuration, keys included, in the
 // path or query (https://host/<config>/manifest.json), which
 // helpers.RedactURL cannot tell from an ordinary path.
 func addonHost(s string) string {

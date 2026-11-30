@@ -40,9 +40,9 @@ export function extractFileIdx(stream) {
 // that also had it on the survivor.
 //
 // The same torrent commonly comes back from a Stremio addon and from a
-// Torznab indexer at once. Showing it twice is noise, and the copy to keep
-// is the first one passed in — callers order addons before indexers because
-// an addon result carries a file index the indexer cannot know. But dropping
+// second source at once. Showing it twice is noise, and the copy to keep
+// is the first one passed in — callers order addons first because an addon
+// result carries a file index other sources cannot know. But dropping
 // the duplicate silently loses something the user cares about: whether their
 // own indexer found the release at all. So the survivor carries `alsoFrom`,
 // and the row renders it.

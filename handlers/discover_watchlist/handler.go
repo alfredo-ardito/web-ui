@@ -54,7 +54,6 @@ const FreeTierWatchlistLimit = 200
 // Sources accepted by POST /discover/watchlist. Validated server-side so
 // analytics queries on the `source` column don't get polluted by typos.
 var validSources = map[string]struct{}{
-	"ai":      {}, // AI recommendations card
 	"search":  {}, // search results grid
 	"catalog": {}, // catalog browse grid
 	"streamy": {}, // stream-pick modal

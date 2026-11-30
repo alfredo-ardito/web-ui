@@ -22,7 +22,7 @@ const userSettingsContextKey = "web.user_settings"
 //
 // It is resolved lazily: the middleware only stores a closure, and the query
 // runs the first time a template actually asks. The middleware is global, so
-// without that every poster image, Stremio addon poll and WebDAV request from
+// without that every poster image and Stremio addon poll from
 // a signed-in user would pay for a checklist nobody is rendering.
 const (
 	onboardingResolverKey = "web.onboarding_resolver"

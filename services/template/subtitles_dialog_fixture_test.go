@@ -318,7 +318,6 @@ func renderSubtitlesDialog(t *testing.T) string {
 		Title:               "Movie",
 		MediaProbe:          &mp,
 		OpenSubtitles:       os6,
-		EIURL:               "http://ei.example.com",
 		VideoStreamUserData: &models.VideoStreamUserData{ResourceID: "res", ItemID: "item"},
 		Settings:            &models.StreamSettings{},
 		ExternalData:        &models.ExternalData{},

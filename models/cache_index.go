@@ -167,8 +167,8 @@ func GetCachedFiles(ctx context.Context, db *pg.DB, resourceIDs []string, backen
 // when fileIdx is set, every file of the resource when it is nil (the whole
 // torrent left the cache at once). CacheSourceAny means every source -- the
 // backend itself was asked and said no; a named one removes only what that
-// source wrote, so the seeder losing a file cannot erase what is known of the
-// Vault.
+// source wrote, so the seeder losing a file cannot erase what another source
+// recorded.
 func UnmarkCached(ctx context.Context, db *pg.DB, backendType StreamingBackendType, source CacheSource, resourceID string, fileIdx *int) error {
 	q := db.Model((*CacheIndex)(nil)).
 		Context(ctx).

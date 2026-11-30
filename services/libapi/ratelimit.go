@@ -109,7 +109,7 @@ type RateLimiter struct {
 }
 
 // NewRateLimiter returns nil when the limit is disabled — callers treat a nil
-// limiter as "no limiting", same convention as the vault service.
+// limiter as "no limiting", the usual convention.
 func NewRateLimiter(c *cli.Context) *RateLimiter {
 	return NewRateLimiterWith(c.Float64(apiRateLimitFlag), c.Int(apiRateBurstFlag))
 }

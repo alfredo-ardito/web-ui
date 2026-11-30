@@ -20,8 +20,7 @@ import (
 // and following a redirect discards even the path constraint.
 //
 // So the rule lives where it can see the address actually dialled, and
-// redirects are not followed. This mirrors services/torznab, which has done
-// it this way all along; the shared predicate is in services/egress.
+// redirects are not followed. The shared predicate is in services/egress.
 func NewClient(c *cli.Context) *http.Client {
 	transport := &http.Transport{
 		TLSClientConfig: &tls.Config{InsecureSkipVerify: false},
@@ -35,8 +34,7 @@ func NewClient(c *cli.Context) *http.Client {
 	}
 
 	// Configure proxy if provided. With a proxy the dialer only ever sees
-	// the proxy's address, so the egress decision moves to the proxy — the
-	// same trade-off Torznab makes.
+	// the proxy's address, so the egress decision moves to the proxy.
 	proxyURL := c.String(StremioProxyFlag)
 	if proxyURL != "" {
 		if parsedURL, err := url.Parse(proxyURL); err == nil {

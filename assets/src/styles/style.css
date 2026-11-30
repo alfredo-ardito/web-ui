@@ -241,8 +241,7 @@ html {
   @apply animate-pulse;
 }
 /* The swarm, "(14 seeders)", a step back from the words: at 0.85 it reads
-   at 4.5:1 or more in every tone that carries it (5.2:1 at worst, Vault's
-   purple on the card); 0.7 read 4.0-4.5:1. lib/statusMarkup.test.js. */
+   at 4.5:1 or more in every tone that carries it (5.2:1 at worst); 0.7 read 4.0-4.5:1. lib/statusMarkup.test.js. */
 .tx-bx {
   opacity: 0.85;
 }
@@ -939,83 +938,6 @@ html {
   animation: popin 200ms;
 }
 
-@property --promo-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@utility promo {
-  @apply p-4 pr-8 mb-6 w-full max-w-[680px] mx-auto block text-center text-white relative z-10;
-  font-size: 0.9375rem;
-  border-radius: var(--rounded-box, 1rem);
-  position: relative;
-  overflow: hidden;
-  background: #0a0a14;
-  isolation: isolate;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    border-radius: var(--rounded-box, 1rem);
-    background: conic-gradient(
-      from var(--promo-angle),
-      #e84393, #6c5ce7, #00cec9, #fdcb6e, #e84393
-    );
-    animation: promo-spin 3s linear infinite;
-    z-index: -2;
-  }
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 2px;
-    border-radius: calc(var(--rounded-box, 1rem) - 2px);
-    background: #0a0a14;
-    z-index: -1;
-  }
-}
-
-@keyframes promo-spin {
-  to { --promo-angle: 360deg; }
-}
-
-/* Animated rainbow border only — promo's frame without its banner sizing.
-   For small inline callouts (e.g. the Silver free-trial plaque on /donate). */
-@utility promo-outline {
-  @apply relative block text-center text-white;
-  border-radius: var(--rounded-box, 1rem);
-  overflow: hidden;
-  background: #0a0a14;
-  isolation: isolate;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    border-radius: var(--rounded-box, 1rem);
-    background: conic-gradient(
-      from var(--promo-angle),
-      #e84393, #6c5ce7, #00cec9, #fdcb6e, #e84393
-    );
-    animation: promo-spin 3s linear infinite;
-    z-index: -2;
-  }
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 2px;
-    border-radius: calc(var(--rounded-box, 1rem) - 2px);
-    background: #0a0a14;
-    z-index: -1;
-  }
-}
-
-/* Promo close button */
-
-/* Compact promo for inner pages */
 
 @utility progress-alert {
   @apply shadow-lg py-4 rounded-box popin;
@@ -1779,7 +1701,7 @@ input:-webkit-autofill:focus {
 
 /* ===== Track picker chips (player audio/subtitle modal) =====
    One place for the chip look, because three renderers write it: the
-   stream_video.html dialog, the user_subtitles_view partial, and
+   stream_video.html dialog, and
    assets/src/js/lib/player/track-picker.js, which toggles the active
    state on selection. The JS only ever adds or removes
    .track-chip-active / .lang-chip-active — no utility strings in
@@ -2131,12 +2053,6 @@ html.wt-focus body {
 
 /* trigger tailwind rescan */
 
-/* The in-app notification feed prints a stored message fragment as markup
-   (see handlers/notifications.Item). The fragment is authored for email, so
-   it carries bare <p>, <a> and <ul> that Tailwind's preflight strips of all
-   styling -- links in particular would otherwise be indistinguishable from
-   the text around them. This gives those elements back just enough to read
-   as a message in a list row, without a full prose stylesheet. */
 /* Inputs and selects inside a DaisyUI .join row: w-full on the field plus
    flex-shrink:0 on the buttons made the row wider than its card on phones
    (input min-content ≈ 20ch), and an unclipped card pushes the document past
@@ -2147,22 +2063,3 @@ html.wt-focus body {
   min-width: 0;
 }
 
-.notification-body {
-  p {
-    @apply my-1;
-    &:first-child { @apply mt-0; }
-    &:last-child { @apply mb-0; }
-  }
-  a {
-    @apply link link-hover text-w-pinkL break-all;
-  }
-  ul {
-    @apply list-disc pl-5 my-1;
-  }
-  h3 {
-    @apply font-semibold text-base-content mt-3 mb-1;
-  }
-  strong, b {
-    @apply font-semibold text-base-content;
-  }
-}

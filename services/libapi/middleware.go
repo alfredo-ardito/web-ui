@@ -22,7 +22,7 @@ const (
 // RegisterAPIKeyMiddleware bridges the API key to the existing access-token
 // chain by putting it into the token query param that services/access_token
 // reads. Everything downstream — auth.UserContext, claims, web.Context — then
-// works exactly as it does for WebDAV and S3, with no API-specific plumbing.
+// works exactly as for any other token, with no API-specific plumbing.
 //
 // It MUST be registered before services/access_token's own middleware: that one
 // is global, so by the time a group middleware could run, the user would already

@@ -1,5 +1,5 @@
 // Shared behaviour of the profile's drag-and-drop settings lists — Stremio
-// addon URLs and Torznab indexers.
+// addon URLs.
 //
 // Both render the same shape: a sortable list of rows, a per-row delete that
 // only stages the removal (the form submit is what applies it), a per-row

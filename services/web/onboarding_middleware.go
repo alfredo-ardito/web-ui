@@ -15,8 +15,8 @@ import (
 // on every page, not only on the home page where the full card lives.
 //
 // It registers a resolver and does no work itself. That is deliberate: this is
-// mounted globally, so it also runs for poster images, Stremio addon polls,
-// WebDAV and every other non-HTML route. Querying here would mean one
+// mounted globally, so it also runs for poster images, Stremio addon polls
+// and every other non-HTML route. Querying here would mean one
 // checklist lookup per thumbnail on a library page. The query happens only if
 // something renders Context.Onboarding, which in practice means a page with a
 // navbar.

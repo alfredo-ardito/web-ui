@@ -313,9 +313,8 @@ func humanizeBytes(n int64) string {
 	}
 	units := []string{"KB", "MB", "GB", "TB", "PB"}
 	div, exp := int64(unit), 0
-	// Bounded by the unit table rather than by the value: sizes now also
-	// arrive from Torznab feeds, which are free to report an exabyte, and
-	// walking past "PB" would index off the end.
+	// Bounded by the unit table rather than by the value: sizes can
+	// come from feeds that are free to report an exabyte, and walking past "PB" would index off the end.
 	for v := n / unit; v >= unit && exp < len(units)-1; v /= unit {
 		div *= unit
 		exp++

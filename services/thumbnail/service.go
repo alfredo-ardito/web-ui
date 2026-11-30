@@ -685,8 +685,7 @@ func (s *Service) putObject(ctx context.Context, hash, format string, data []byt
 }
 
 // advisoryLock — FNV-fold the hex hash into a bigint and take a
-// per-transaction lock. Mirrors the user_subtitle pattern; collisions
-// are harmless (they only serialise unrelated content).
+// per-transaction lock. Collisions are harmless (they only serialise unrelated content).
 func advisoryLock(ctx context.Context, tx *pg.Tx, hash string) error {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(hash))

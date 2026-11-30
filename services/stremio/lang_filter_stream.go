@@ -10,7 +10,7 @@ import (
 
 // libraryBingeGroupPrefix marks streams produced by the user's own Library
 // service (see services/stremio/library.go). Library streams represent
-// torrents the user has already added to their Vault and must bypass the
+// torrents the user has already added to their library and must bypass the
 // language filter — the user has already opted in to those titles.
 const libraryBingeGroupPrefix = "webtorio|"
 

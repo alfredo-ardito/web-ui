@@ -93,8 +93,8 @@ func (s *Service) PreferredContentLang(ctx context.Context, user *auth.User, pic
 var ErrUnknownLanguage = errors.New("unknown language")
 
 // SetPreferredLang stores an account's preferred language -- the profile's
-// own setting, the one Stremio and the release subscriptions read too, not
-// a second one for the player. "" clears it (the browser decides again).
+// own setting, the one Stremio reads too, not a second one for the
+// player. "" clears it (the browser decides again).
 func (s *Service) SetPreferredLang(ctx context.Context, user *auth.User, code string) error {
 	if code != "" && stremio.LanguageByCode(code) == nil {
 		return ErrUnknownLanguage

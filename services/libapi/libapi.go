@@ -32,8 +32,7 @@ const (
 	Version = "v1"
 
 	// TokenName is the access_token row the API key lives in; Scope* are what
-	// it is issued with. Same row shape as the S3 and WebDAV credentials, so
-	// issuing and rotating reuse access_token.Generate / Regenerate untouched.
+	// it is issued with. Issuing and rotating reuse access_token.Generate / Regenerate untouched.
 	TokenName  = "api"
 	ScopeRead  = "api:read"
 	ScopeWrite = "api:write"

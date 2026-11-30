@@ -28,9 +28,9 @@ import {
 } from './track-picker.js';
 
 // Ensure a <track> with id=<trackID> exists inside <video>. The server
-// pre-wraps user-subtitle URLs through /ext/ with the correct auth
+// pre-wraps subtitle URLs through /ext/ with the correct auth
 // (subdomain/path/query baked in by torrent-http-proxy) and returns
-// them in data-src. For subs uploaded after the initial render, the
+// them in data-src. For a track added after the initial render, the
 // <video> has no matching <track> yet — create one on first click.
 // ensureTrackElement creates the <track> for a side-loaded subtitle the
 // first time it is selected. The server renders only the default track:

@@ -206,7 +206,7 @@ export class StremioClient {
 
     // addonKey is how the page URL names an addon (?catalog-base=), never by
     // its URL: a configured addon keeps the user's credentials in its path
-    // (https://host/<debrid config>/manifest.json), and the page URL reaches
+    // (https://host/<config>/manifest.json), and the page URL reaches
     // Umami, the access log and the login return-url. The key is urlKey of
     // the URL, Cinemeta's is CINEMETA_KEY; null when there is no URL.
     addonKey(baseUrl) {

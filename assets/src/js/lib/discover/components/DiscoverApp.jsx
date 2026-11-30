@@ -1330,22 +1330,18 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         }
     }, [state.watchlistFilterEnabled, state.watchlistItemsLoaded, loadWatchlistItems]);
 
-    // handleToggleWatchlist accepts a Cinemeta-shape item ({id, type, name,
-    // poster, ...}) OR an AI shape ({video_id, title, poster, type, ...})
-    // and normalises before calling the server. Both shapes flow through
-    // the same code path because catalog + AI cards use the same toggle
-    // affordance.
+    // handleToggleWatchlist takes a Cinemeta-shape item ({id, type, name,
+    // poster, ...}) and normalises it before calling the server.
     const handleToggleWatchlist = useCallback(async (rawItem) => {
         if (!rawItem) return;
-        const videoId = rawItem.id || rawItem.video_id;
+        const videoId = rawItem.id;
         if (!videoId || !videoId.startsWith('tt')) return;
         const type = rawItem.type || state.selectedType || 'movie';
         if (type !== 'movie' && type !== 'series') return;
 
         const inList = state.watchlistIds.has(videoId);
-        // Determine source bucket for analytics: AI cards have video_id,
-        // catalog/search cards have id.
-        const source = rawItem.video_id ? 'ai' : (state.isSearchMode ? 'search' : 'catalog');
+        // Source bucket for analytics.
+        const source = state.isSearchMode ? 'search' : 'catalog';
 
         // Toast text always comes from the server response — server-side
         // i18n.T(c, key) keeps the locale aligned with the page even when
@@ -1368,7 +1364,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
             const item = {
                 id: videoId,
                 type,
-                name: rawItem.name || rawItem.title || '',
+                name: rawItem.name || '',
                 year: rawItem.year,
                 poster: rawItem.poster || `/lib/${type}/poster/${videoId}/500.jpg`,
                 imdbRating: rawItem.imdbRating != null ? rawItem.imdbRating : (rawItem.rating || undefined),

@@ -368,8 +368,7 @@ func (s *Helper) Printf(format string, args ...any) string {
 
 // Duration is d in the viewer's language, in its two largest units: "45 min",
 // "13 h 20 min", "24 h", "6 d 23 h". The units are the download ETA's
-// (offer.eta.*): abbreviated, so no plural forms, short enough for the Vault
-// table's narrow column on a phone. Every space in it is a no-break one, the
+// (offer.eta.*): abbreviated, so no plural forms, short enough for a narrow column on a phone. Every space in it is a no-break one, the
 // one between its parts too: the strings keep a plain space there (the
 // download ETA may wrap between them), and a phone broke "13 h / 20 min",
 // the one number a frozen pledge's line is there to say. Rounded up to the
@@ -508,7 +507,7 @@ type HrefLang struct {
 
 // CtxData wraps arbitrary template data with the full web.Context.
 // Used to pass context to sub-templates that receive non-Context data
-// (e.g. ButtonItem, VaultButton) without polluting their structs.
+// (e.g. ButtonItem) without polluting their structs.
 //
 // Template usage: {{ template "button" withContext $ (makeFileDownload $ .) }}
 // In sub-template: {{ t .Ctx.Lang .Data.Name }}, {{ .Ctx.User | hasAuth }}, etc.

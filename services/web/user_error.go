@@ -137,9 +137,6 @@ func ClassifyError(err error) string {
 	case strings.Contains(msg, "already exists"):
 		return "error.already_exists"
 
-	case strings.Contains(msg, "frozen"):
-		return "error.pledge_frozen"
-
 	case strings.Contains(msg, "unauthorized"):
 		return "error.unauthorized"
 
@@ -272,8 +269,7 @@ func ErrArgsOf(err error) *ErrArgs {
 func StatusForErrKey(key string) int {
 	switch key {
 	case "error.forbidden", "error.access_denied",
-		"error.private_sign_in", "error.private_no_record", "error.private.unavailable",
-		"error.vault_private_no_record":
+		"error.private_sign_in", "error.private_no_record", "error.private.unavailable":
 		return http.StatusForbidden
 	case "error.private_needs_account", "error.private_no_tracker", "error.private_magnet",
 		"error.private_tracker_refused":

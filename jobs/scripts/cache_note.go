@@ -20,7 +20,7 @@ const cacheNoteTimeout = 5 * time.Second
 
 // noteCache tells the cache index what rest-api has just said about the file:
 // every stream and download start on the site already asks ("is it complete in
-// the seeder or in Vault", Meta.Cache), and until 2026-09 the answer was used
+// the seeder", Meta.Cache), and until 2026-09 the answer was used
 // for the warm-up decision and thrown away -- the index heard only from links
 // resolved for Stremio, 13 entries against 10k site starts a week.
 //

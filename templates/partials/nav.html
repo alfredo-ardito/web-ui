@@ -85,9 +85,9 @@
             </div>
         </div>
         {{ end }}
-        {{/* Below lg the bar keeps only the high-frequency controls: loupe,
-             Donate and the burger. Language, Discover, Library, Vault and
-             Profile/Login move into the burger panel — seven equal-weight
+        {{/* Below lg the bar keeps only the high-frequency controls: loupe
+             and the burger. Language, Library and
+             Profile/Login move into the burger panel — equal-weight
              icons overflowed a 375px viewport and gave no hierarchy at all. */}}
         <div class="dropdown dropdown-end hidden lg:block">
             <label tabindex="0" class="btn btn-ghost btn-sm border border-w-line text-w-sub hover:border-w-cyan hover:text-base-content cursor-pointer uppercase text-xs tracking-wide px-2 sm:px-3" aria-label="Language">
@@ -143,7 +143,7 @@
         {{ end }}
         {{/* Mobile burger (below lg): the overflow home for everything the
              narrow bar dropped. Rows carry icon + label — icon-only nav for
-             occasional destinations (Vault, Discover) is mystery meat. For
+             occasional destinations (Library) is mystery meat. For
              anonymous visitors this is also the only mobile route to the
              marketing anchors, which navbar-center hides below xl.
 

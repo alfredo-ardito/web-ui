@@ -389,8 +389,8 @@ func (s *TMDB) ensureByTmdbID(ctx context.Context, db *pg.DB, tmdbID int, ttype 
 }
 
 // RefreshPopular implements PopularProvider. It calls TMDB discover to
-// fetch popular recent movies and upserts each one into tmdb.info so the
-// AI recommendations prompt can query them by year + rating.
+// fetch popular recent movies and upserts each one into tmdb.info so they
+// can be queried by year + rating.
 //
 // By default existing entries are skipped (idempotent, fast). When force
 // is true, every discovered film is re-fetched from TMDB and upserted —

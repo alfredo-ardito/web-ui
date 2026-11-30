@@ -128,8 +128,8 @@ func (s *AccessToken) RegisterHandler(r *gin.Engine) {
 		// /profile/delete. The S3 access key id is the same value, and by
 		// S3's own model an access key id is not a secret.
 		//
-		// Scope is checked per-surface (at.HasScope in handlers/webdav and
-		// handlers/stremio, the equivalent in handlers/s3 and handlers/api);
+		// Scope is checked per-surface (at.HasScope in handlers/stremio, the equivalent in
+		// handlers/api);
 		// what this gate adds is that everything NOT in that list gets no
 		// identity from a token at all. New routes are therefore closed by
 		// default, which is the direction a mistake should fall.

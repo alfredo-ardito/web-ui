@@ -6,9 +6,8 @@ import (
 )
 
 // This file is the one place a release name becomes a resolution bucket.
-// Three Go call sites (PreferredStream's grouping, the enrich stream's
-// vault-first sort, the subscription poller's preference filter) and the
-// Discover client (streamPrefs.js resolutionOf) all speak the profile's
+// Two Go call sites (PreferredStream's grouping, the enrich stream's
+// library-first sort) and the Discover client (streamPrefs.js resolutionOf) all speak the profile's
 // vocabulary — 4k / 1080p / 720p / other — and they have to agree: the note
 // Discover renders next to a stream and the filter the poller applies to
 // the same release must reach the same verdict. Before this helper existed

@@ -42,9 +42,8 @@ func (c *CompositeStream) GetName() string {
 }
 
 // GetTimeout reports the largest budget any inner service needs. Composites
-// nest — the Torznab composite is itself one service of the outer composite —
-// so without this the outer 5s would cut off the very indexers the inner one
-// grants 12s to.
+// nest, so without this an outer budget would cut off a service the inner
+// composite grants more time to.
 func (c *CompositeStream) GetTimeout() time.Duration {
 	var max time.Duration
 	for _, svc := range c.services {

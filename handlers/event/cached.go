@@ -33,7 +33,7 @@ type resourceCacheMsg struct {
 type cacheIndexer interface {
 	MarkFromSeeder(ctx context.Context, resourceID string, fileIdx int) error
 	// UnmarkFromSeeder, not Unmark: the sender knows its own disk and nothing
-	// of the Vault, so its "gone" may only take back its own "here".
+	// of other sources, so its "gone" may only take back its own "here".
 	UnmarkFromSeeder(ctx context.Context, resourceID string, fileIdx *int) error
 }
 

@@ -226,8 +226,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     // carry cues in absolute movie time, while a transcoder session that
     // starts mid-movie (resume, seek) exposes a timeline that begins at
     // zero. Shift the cues by the session offset — and re-shift tracks that
-    // finish loading later ('load' doesn't bubble, so listen in capture;
-    // this also covers tracks added mid-session from the My Subtitles tab).
+    // finish loading later ('load' doesn't bubble, so listen in capture).
     // Not only for sessions since 2026-09-20: the viewer's subtitle delay
     // (below) shifts the same cues, and a direct stream has offset 0.
     useEffect(() => {

@@ -22,8 +22,7 @@ import (
 // exercise -- steer viewers to what is already here instead of spreading them
 // over forty releases of the same film (owner, 2026-09-21).
 //
-// It answers from our own index only (cache_index + vaulted resources): two
-// indexed queries, no torrent is touched, nothing is asked of the seeders.
+// It answers from our own index only (cache_index): indexed queries, no torrent is touched, nothing is asked of the seeders.
 
 // maxAvailabilityItems bounds one request. A busy title returns 100-200
 // streams over all addons; more than this is not a stream list.

@@ -66,8 +66,7 @@ func New(c *cli.Context, pg *cs.PG) *CacheIndex {
 }
 
 // MarkAsCached records that the backend, asked just now, has the file
-// (resourceID, fileIdx). For Webtor the answer covers the seeder and the Vault
-// alike, which is why it is kept apart from what the seeder reports itself.
+// (resourceID, fileIdx). It is kept apart from what the seeder reports itself.
 func (s *CacheIndex) MarkAsCached(ctx context.Context, backendType models.StreamingBackendType, resourceID string, fileIdx int) error {
 	return s.mark(ctx, backendType, models.CacheSourceProbe, resourceID, fileIdx)
 }
@@ -110,7 +109,7 @@ func (s *CacheIndex) Unmark(ctx context.Context, backendType models.StreamingBac
 
 // UnmarkFromSeeder records that the file left the seeder's disk; a nil fileIdx
 // means the whole torrent did. It takes back only what the seeder reported:
-// the same file may be in the Vault, and the seeder does not know.
+// another source may still have the same file, and the seeder does not know.
 func (s *CacheIndex) UnmarkFromSeeder(ctx context.Context, resourceID string, fileIdx *int) error {
 	return s.unmark(ctx, models.StreamingBackendTypeWebtor, models.CacheSourceSeeder, resourceID, fileIdx)
 }

@@ -17,7 +17,7 @@ import (
 
 // LogUpload writes one line when torrent is a private .torrent: who uploaded
 // it (auth.LogHash, "anon" without an account), its infohash, its trackers
-// and the door it came through (site, embed, api, webdav, s3). Anything that
+// and the door it came through (site, api). Anything that
 // is not a private torrent -- a public one, a magnet, junk -- is no line: the
 // upload's own path reports a bad file, not this one.
 //

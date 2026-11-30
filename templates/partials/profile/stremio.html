@@ -51,8 +51,7 @@
             </div>
             {{/* One form so the URL, copy and rotate share a single join row.
                  Copy is type="button" (clipboard only), submit is the rotation —
-                 destructive, hence the confirm, same pattern as embed domains
-                 and addon deletion. Without JS the confirm is skipped, which is
+                 destructive, hence the confirm, same pattern as addon deletion. Without JS the confirm is skipped, which is
                  an acceptable degradation: rotation is recoverable. */}}
             <form method="post" enctype="multipart/form-data" data-async-push-state="false" action="{{ langPath .Ctx.Lang "/stremio/url/regenerate" }}" data-async-target="#stremio"
                   onsubmit="return confirm({{ t .Ctx.Lang "profile.stremio.regenerateWarning" | json }})" class="join w-full">

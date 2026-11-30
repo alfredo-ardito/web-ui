@@ -41,15 +41,9 @@ type StreamContent struct {
 	// Prefer the played file's basename (without extension) when one
 	// is present, otherwise the torrent name. Computed server-side so
 	// the player JS doesn't have to scrape document.title.
-	Title         string
-	MediaProbe    *api.MediaProbe
-	OpenSubtitles []api.OpenSubtitleTrack
-	// EIURL is the ExportItem "stream" URL — the torrent-http-proxy
-	// origin carrying whatever auth the cluster embeds (subdomain,
-	// path, query). Handed to the upload form as a hidden field so the
-	// async re-render can wrap newly uploaded user subtitles through
-	// /ext/ with the same credentials as the initial render.
-	EIURL               string
+	Title               string
+	MediaProbe          *api.MediaProbe
+	OpenSubtitles       []api.OpenSubtitleTrack
 	VideoStreamUserData *models.VideoStreamUserData
 	// CreditsAt is where the closing credits begin, in seconds, as the
 	// container's chapters say it (credits.go); 0 when they do not.
@@ -753,7 +747,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	fullMeasureSize := halfCapped(bandwidthTestSize, fileSize)
 	downloadURL := exportResponse.ExportItems["download"].URL
 
-	// Step 1: Torrent warmup (skip for cached/vault content; also skipped on
+	// Step 1: Torrent warmup (skip for cached content; also skipped on
 	// forceSlow — the user already accepted slow playback, so we save the warmup
 	// budget and let the transcoder pull cold instead).
 	//
@@ -961,7 +955,6 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	}
 	// What plays after this file (next_item.go).
 	sc.Next = s.resolveNextItem(ctx, c.ApiClaims, resourceID, sc.Item)
-	sc.EIURL = se.URL
 	if exportResponse.Source.MediaFormat == ra.Video {
 		if subtitles, ok := exportResponse.ExportItems["subtitles"]; ok {
 			// debug=no-os (dev-only, see handlers/action): skip the
@@ -1522,7 +1515,7 @@ func (s *ActionScript) warmUp(ctx context.Context, j *job.Job, m string, su stri
 				// 404, etc). Not fatal — the transcoder/HTTP path will pull
 				// the head cold; the watchdog still surfaces no_peers if the
 				// torrent is actually dead. Just record that we couldn't open
-				// so we don't mis-classify "no events" as a vault/cache hit.
+				// so we don't mis-classify "no events" as a cache hit.
 				log.WithError(werr).Warn("warmup head failed")
 				headOpenErr.Store(true)
 				return
@@ -1603,21 +1596,21 @@ func (s *ActionScript) warmUp(ctx context.Context, j *job.Job, m string, su stri
 		return 0, false, snapshot(reason)
 	}
 
-	// Vault/cache fast-path: the seeder short-circuits ?warmup with a
-	// 200 + empty SSE body when the file is fully available via vault or
+	// Cache fast-path: the seeder short-circuits ?warmup with a
+	// 200 + empty SSE body when the file is fully available in its
 	// local file-cache (see web_seeder.serveWarmup). We detect that as
 	// "head SSE opened cleanly and closed without emitting any data event"
 	// and treat the content as cached — the bandwidth check then routes
 	// through the cap-modal branch (plan-cap vs bitrate) instead of the
 	// BT-slow branch that needs a measured downloadSpeed we never got.
 	// headOpenErr is the discriminator: zero events from an SSE that never
-	// opened is just an upstream failure, not a vault hit.
+	// opened is just an upstream failure, not a cache hit.
 	if limitStart > 0 && su != "" && !headEventsReceived.Load() && !headOpenErr.Load() && warmupCtx.Err() == nil {
 		cached = true
 		log.WithField("file_size", size).
 			WithField("head_bytes", limitStart).
 			WithField("tail_bytes", limitEnd).
-			Info("seeder vault/cache hit: empty warmup SSE")
+			Info("seeder cache hit: empty warmup SSE")
 		return
 	}
 

@@ -7,7 +7,7 @@ const (
 	StremioProxyFlag     = "stremio-addon-proxy"
 
 	// StremioAllowPrivateNetworkFlag lifts the private-address ban on the
-	// addon fetch. Same shape and same reasoning as the Torznab flag: a
+	// addon fetch. A
 	// self-hoster may legitimately run an addon on their LAN, but on a
 	// shared deployment a user-supplied addon URL pointing inward is SSRF.
 	StremioAllowPrivateNetworkFlag = "stremio-addon-allow-private-network"

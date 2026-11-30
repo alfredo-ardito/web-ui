@@ -23,8 +23,7 @@ function levelOf(track) {
 // readAllTracks is every item the picker renders, the "None" entry
 // included. `[data-provider]` is the trait every chip shares: tracks live
 // in #subtitle-tracks and the "None" entry is the "Off" chip at the head
-// of that row (templates/views/action/stream_video.html), with the uploads
-// rendered into the same flat row by the user_subtitles_view partial.
+// of that row (templates/views/action/stream_video.html).
 export function readAllTracks(modal) {
     if (!modal) return [];
     return Array.from(modal.querySelectorAll('.subtitle[data-provider]')).map(trackData);

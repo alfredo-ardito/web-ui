@@ -327,9 +327,6 @@ func TestClassifyPrivateError(t *testing.T) {
 			t.Errorf("%s: status %d, want %d", tc.key, got, tc.status)
 		}
 	}
-	if got := StatusForErrKey("error.vault_private_no_record"); got != 403 {
-		t.Errorf("error.vault_private_no_record: status %d, want 403", got)
-	}
 }
 
 // rest-api's English text of a private refusal names "access is forbidden",

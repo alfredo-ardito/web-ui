@@ -73,7 +73,7 @@ func TestSortVaultFirstByResolution(t *testing.T) {
 		{Name: "[WT]\nMovie.2024.720p", Cached: false},
 		{Name: "[⚡WT]\nMovie.2024.720p", Cached: true},
 	}
-	sortVaultFirstByResolution(streams)
+	sortLibraryFirstByResolution(streams)
 
 	// 1080p bucket: cached must be first, but the two non-cached entries
 	// keep their relative order.

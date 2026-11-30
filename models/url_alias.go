@@ -24,8 +24,7 @@ var alphaNum = []byte("abcdefghijklmnopqrstuvwxyz0123456789")
 //
 // It was 6, which is ~31 bits, and that is not enough for what these codes
 // actually are. A /s/<code> is a capability URL: it fronts /token/<token>/…,
-// so resolving one either serves the owner's WebDAV tree in place or
-// 301-redirects with their raw access token in the Location header. The
+// so resolving one 301-redirects with their raw access token in the Location header. The
 // resolving endpoint is anonymous, has no rate limit, and answers 404 or 301
 // — a clean oracle — so the work to hit *somebody's* alias is 2^31 divided by
 // the number of live aliases, not 2^31.

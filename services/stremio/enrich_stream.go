@@ -108,14 +108,14 @@ func (s *EnrichStream) GetStreams(ctx context.Context, contentType, contentID st
 	}
 
 	// Within each resolution bucket put cached (⚡) entries first so users
-	// see Vault hits at the top without disturbing the global resolution
+	// see cached hits at the top without disturbing the global resolution
 	// order set by PreferredStream.
-	sortVaultFirstByResolution(finalStreams)
+	sortLibraryFirstByResolution(finalStreams)
 
 	return &StreamsResponse{Streams: finalStreams}, nil
 }
 
-// sortVaultFirstByResolution stable-sorts each resolution group so library
+// sortLibraryFirstByResolution stable-sorts each resolution group so library
 // streams come first, then cached (⚡) items, preserving every other relative
 // order.
 //
@@ -126,7 +126,7 @@ func (s *EnrichStream) GetStreams(ctx context.Context, contentType, contentID st
 // cached addon overtake a *non-cached* library stream — re-inverting the
 // priority PreferredStream established. Library origin is the primary key so
 // the user's own torrents stay on top regardless of cache state.
-func sortVaultFirstByResolution(streams []StreamItem) {
+func sortLibraryFirstByResolution(streams []StreamItem) {
 	if len(streams) < 2 {
 		return
 	}

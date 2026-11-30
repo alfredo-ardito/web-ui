@@ -47,8 +47,7 @@ type Export struct {
 	PendingDeviceAuth []DeviceAuthItem `json:"pending_device_auth"`
 	// PrivateTrackers are the account's private tracker records. rest-api
 	// holds them, not this database, so the export handler fills the field
-	// after Build. The tracker URLs and keys stay out, as the Torznab key
-	// does (TorznabIndexerItem.HasAPIKey).
+	// after Build. The tracker URLs and keys stay out.
 	PrivateTrackers []api.PrivateTrackerRecord `json:"private_trackers"` // always an array; hosts only, no URLs
 }
 
@@ -141,7 +140,7 @@ type StremioSettings struct {
 	UpdatedAt            time.Time                  `json:"updated_at"`
 }
 
-// AccessTokenItem describes one Webtor-issued access token (Stremio, WebDAV).
+// AccessTokenItem describes one Webtor-issued access token (Stremio).
 // The raw token value is included so users can re-create their addon URLs;
 // the export is delivered over an authenticated session.
 type AccessTokenItem struct {

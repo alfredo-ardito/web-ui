@@ -1,10 +1,9 @@
 // Package egress holds the one rule for outbound HTTP that carries a
 // destination chosen by a user.
 //
-// It exists because the rule was written once, correctly, for Torznab
-// indexers and then not applied to the two other places that fetch a
-// user-supplied URL — the Stremio addon validator and the embed job's
-// torrentUrl. Both reached cluster-internal services and the link-local
+// It exists because the rule was once written for one fetcher and not applied
+// to the other place that fetches a user-supplied URL — the Stremio addon
+// validator. That one reached cluster-internal services and the link-local
 // metadata address. Keeping one implementation, rather than a second copy
 // that drifts, is the point of this package.
 //

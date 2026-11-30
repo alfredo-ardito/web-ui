@@ -458,7 +458,7 @@ type Resource struct {
 
 // LookupResource is GetResource with the private flag: nil, nil on 404,
 // ErrForbidden on 403. A private resource comes back as it is, for web-ui's
-// own readers (posters, Vault) to treat as private. Where private torrents
+// own readers (posters) to treat as private. Where private torrents
 // are not available, rest-api's private_torrent refusal is private_unavailable:
 // it names the instance's one account, and neither signing in nor an upload
 // here would change it.
@@ -478,7 +478,7 @@ func (s *Api) LookupResource(ctx context.Context, c *Claims, infohash string) (e
 
 // errResourceNotFound carries rest-api's 404 out of resourcesCache, which
 // keeps only successes: a cached miss would keep a hash stored a moment later
-// unknown for the whole minute (an API client stores, then pledges).
+// unknown for the whole minute (an API client stores, then adds to its library).
 var errResourceNotFound = errors.New("resource not found")
 
 // cacheKey starts the key of a minute cache with the caller's class: rest-api
@@ -615,7 +615,7 @@ func (s *Api) readable(ctx context.Context, infohash string) error {
 // StoreResource stores a .torrent or a magnet. Where private torrents are not
 // available, a private .torrent is refused before rest-api sees it, and a
 // magnet whose resource comes back private is refused instead of returned:
-// every door that stores (site, JSON API, WebDAV/S3, Stremio) comes through
+// every door that stores (site, JSON API, Stremio) comes through
 // here.
 func (s *Api) StoreResource(ctx context.Context, c *Claims, resource []byte) (e *ra.ResourceResponse, err error) {
 	if !s.PrivateAvailable() && private_torrent.IsPrivate(resource) {

@@ -49,8 +49,8 @@ const streamingKey = "webui.metrics.streaming"
 // the held-open routes are kept out of the histogram altogether.
 var durationBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30}
 
-// knownMethods bounds the method label: the standard verbs plus the WebDAV
-// set the /webdav and /s3 mounts accept.
+// knownMethods bounds the method label: the standard verbs plus the extra
+// ones some clients send.
 var knownMethods = map[string]bool{
 	http.MethodGet: true, http.MethodHead: true, http.MethodPost: true, http.MethodPut: true,
 	http.MethodPatch: true, http.MethodDelete: true, http.MethodOptions: true, http.MethodTrace: true,

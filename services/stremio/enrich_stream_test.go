@@ -39,7 +39,7 @@ func TestSortVaultFirstByResolution_LibraryBeatsCachedAddon(t *testing.T) {
 		addon("addon-cached 1080p", true),
 		addon("addon-plain 1080p", false),
 	}
-	sortVaultFirstByResolution(streams)
+	sortLibraryFirstByResolution(streams)
 	assertOrder(t, streams, []string{"lib 1080p", "addon-cached 1080p", "addon-plain 1080p"})
 }
 
@@ -49,7 +49,7 @@ func TestSortVaultFirstByResolution_CachedFirstWithinTier(t *testing.T) {
 		addon("addon-plain 720p", false),
 		addon("addon-cached 720p", true),
 	}
-	sortVaultFirstByResolution(streams)
+	sortLibraryFirstByResolution(streams)
 	assertOrder(t, streams, []string{"addon-cached 720p", "addon-plain 720p"})
 }
 
@@ -60,7 +60,7 @@ func TestSortVaultFirstByResolution_NoCrossBucketMove(t *testing.T) {
 		addon("addon 1080p", false),
 		lib("lib 720p", false),
 	}
-	sortVaultFirstByResolution(streams)
+	sortLibraryFirstByResolution(streams)
 	// Different resolutions → each is its own singleton bucket → no movement.
 	assertOrder(t, streams, []string{"addon 1080p", "lib 720p"})
 }

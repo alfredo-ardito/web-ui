@@ -597,7 +597,6 @@ func (s *Handler) viewEnv(c *gin.Context, claims *api.Claims) *viewEnv {
 // comparing with the last message, so a second that would look the same
 // sends nothing -- and, since it ticks every second, the one second the
 // swarm's hold runs out does send the badge.
-//
 func (e *viewEnv) present(st *TorrentStatus, viewer, last statusview.Viewer, sizeBytes int64, bitrateMbps float64, now time.Time) {
 	if st.PiecesTotal > 0 {
 		st.PiecesLabel = i18n.TranslateWithLocalizerPlural(e.loc, "resource.status.pieces", st.PiecesTotal, map[string]any{"Done": st.PiecesDone, "Total": st.PiecesTotal})

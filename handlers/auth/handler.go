@@ -25,13 +25,13 @@ import (
 type LoginData struct {
 	Instruction string
 	// Card is non-nil when Instruction is one of the values that maps to a
-	// rich contextual sign-in card (vault/library/discover). The template
+	// rich contextual sign-in card (library). The template
 	// just renders the keys — all routing logic lives here in the handler.
 	Card *LoginCard
 }
 
 // LoginCard carries i18n keys for the contextual info card on /login. The
-// concrete copy is owned by the locales (e.g. vault.signInCard.intro), the
+// concrete copy is owned by the locales (e.g. library.signInCard.intro), the
 // handler only decides which set of keys applies to the current `from` value.
 type LoginCard struct {
 	NoteKey     string

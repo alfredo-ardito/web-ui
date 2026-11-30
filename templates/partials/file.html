@@ -62,7 +62,7 @@
          what renders here into view (lib/stickyStatus.js reveal). Closed
          explicitly: it was written `<div … />`, which HTML does not
          self-close -- the card's own </div> closed it, #file was left open,
-         #list was parsed into #file and the Vault and rating modals into
+         #list was parsed into #file and the rating modal into
          #content, so picking a file (a #content swap) wiped those modals.
          Empty before a press, its margin collapses into the footnote's. */}}
     <div id="log-{{ .Item.ID }}" class="mt-3" data-async-layout="{{`{{ template "main" . }}`}}"></div>

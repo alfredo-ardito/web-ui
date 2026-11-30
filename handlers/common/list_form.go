@@ -2,8 +2,7 @@ package common
 
 import "strings"
 
-// The profile has several drag-and-drop settings lists — Stremio addon URLs,
-// Torznab indexers — that all submit the same three hidden fields: a
+// The profile has drag-and-drop settings lists — Stremio addon URLs — that submit the same three hidden fields: a
 // comma-separated list of deleted ids, a comma-separated order, and one
 // checkbox per row. The parsing of those fields lives here so the handlers
 // only carry what differs between them.

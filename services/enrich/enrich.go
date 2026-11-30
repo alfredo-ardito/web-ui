@@ -1165,7 +1165,7 @@ func (s *Enricher) ResolveVideoRef(ctx context.Context, resourceID string, pathS
 //
 // Unlike Enrich, this lookup does not persist anything against a torrent
 // resource — it is intended for flows that only have text identifiers (e.g.
-// AI recommendations, manual search). Individual mappers may still cache
+// manual search). Individual mappers may still cache
 // results in their own tables, which later benefits regular torrent
 // enrichment.
 //

@@ -51,7 +51,7 @@ func (s *PreferredStream) GetStreams(ctx context.Context, contentType, contentID
 //
 // Library streams bypass the filter entirely for the same reason
 // LangFilterStream exempts them (see isLibraryStream): the user already
-// added these exact torrents to their Vault, so we must not hide them on a
+// added these exact torrents to their library, so we must not hide them on a
 // resolution preference. Dropping them here also broke Stremio
 // binge-watching — resolution is parsed per-episode from the file name, so an
 // episode whose name carries no resolution token (→ "other", which the user

@@ -14,9 +14,9 @@ type StreamsService interface {
 }
 
 // TimeoutedService is an optional StreamsService extension for sources that
-// need a budget other than the CompositeStream default. Torznab indexers do:
-// a Jackett endpoint fans out to every tracker it has configured before it
-// answers, which regularly outlasts the 5s a Stremio addon gets.
+// need a budget other than the CompositeStream default. A source that fans
+// out to several back ends before it answers can outlast the 5s a Stremio
+// addon gets.
 type TimeoutedService interface {
 	// GetTimeout returns the per-request budget for this service. A
 	// non-positive value means "use the default".

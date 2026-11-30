@@ -275,7 +275,7 @@ func (s *Handler) update(c *gin.Context) {
 // updateAddonUrls applies the three things the list form can change:
 // deletions, per-addon enable state and priority order. isEnabled is passed
 // in so this stays free of gin.Context, and the form-field parsing is shared
-// with the Torznab indexer list, which submits the same shape.
+// (handlers/common).
 func (s *Handler) updateAddonUrls(ctx context.Context, deletedAddonsStr, addonOrder string, isEnabled func(uuid.UUID) bool, user *auth.User) error {
 	db := s.pg.Get()
 	if db == nil {

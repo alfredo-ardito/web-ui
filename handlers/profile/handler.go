@@ -127,8 +127,7 @@ func (s *Handler) getStremioAddonURL(c *gin.Context) (string, error) {
 	}
 	url := fmt.Sprintf("/%s/%s/stremio/", common.AccessTokenParamName, at.Token)
 
-	// proxy=true, as docs/stremio.md has always required and as the WebDAV
-	// sibling below already does. With proxy=false the alias answered every
+	// proxy=true, as docs/stremio.md has always required. With proxy=false the alias answered every
 	// request with a 301 whose Location contained the raw access token, which
 	// the Stremio client then stored and replayed on each call — putting an
 	// account credential into a third-party app's config, its logs and every
@@ -155,7 +154,7 @@ type DeviceItem struct {
 	CreatedAt time.Time
 }
 
-// getDevices lists the device-flow keys. The account's own "api", WebDAV and
+// getDevices lists the device-flow keys. The account's own "api" and
 // Stremio tokens are filtered out by prefix — they have their own sections.
 func (s *Handler) getDevices(c *gin.Context) ([]DeviceItem, error) {
 	db := s.pg.Get()

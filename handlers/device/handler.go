@@ -60,7 +60,7 @@ func RegisterHandler(r *gin.Engine, tm *template.Manager[*web.Context], pg *cs.P
 
 // revoke deletes one device key from the profile's device list. The prefix
 // check is the whole security story: without it this form could delete the
-// account's "api", "webdav" or Stremio tokens by name.
+// account's "api" or Stremio tokens by name.
 func (s *Handler) revoke(c *gin.Context) {
 	u := auth.GetUserFromContext(c)
 	if u == nil || !u.HasAuth() {

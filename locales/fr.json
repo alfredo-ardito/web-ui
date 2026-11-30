@@ -429,6 +429,10 @@
     "player.exitFullscreen": "Quitter le plein écran",
     "player.stretch": "Étirer à la largeur de la fenêtre",
     "player.normalWidth": "Revenir à la largeur de la page",
+    "player.pip": "Image dans l’image (avec sous-titres)",
+    "player.pipExit": "Retour à la page",
+    "player.subtitlePosition": "Position des sous-titres",
+    "player.subtitlePositionDefault": "Par défaut",
     "common.backToTop": "Haut de page",
     "player.subtitlesAndAudio": "Sous-titres et audio",
     "player.speed": "Vitesse de lecture",
@@ -783,5 +787,9 @@
     "langSuggest.stay": "Rester en anglais",
     "nav.notifications": "Notifications",
     "notifications.title": "Notifications",
-    "toast.passwordSet": "Mot de passe administrateur défini"
+    "toast.passwordSet": "Mot de passe administrateur défini",
+    "profile.subtitlePosition.title": "Position des sous-titres",
+    "profile.subtitlePosition.desc": "Où les sous-titres apparaissent sur l’image. Enregistrée dans ce navigateur ; modifiable aussi dans le menu ⋮ du lecteur.",
+    "profile.subtitlePosition.sample": "Sous-titre d’exemple",
+    "profile.subtitlePosition.reset": "Position par défaut"
 }

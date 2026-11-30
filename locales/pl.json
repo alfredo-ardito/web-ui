@@ -447,6 +447,10 @@
     "player.exitFullscreen": "Wyjdź z pełnego ekranu",
     "player.stretch": "Rozciągnij na szerokość okna",
     "player.normalWidth": "Wróć do szerokości strony",
+    "player.pip": "Obraz w obrazie (z napisami)",
+    "player.pipExit": "Wróć na stronę",
+    "player.subtitlePosition": "Położenie napisów",
+    "player.subtitlePositionDefault": "Domyślne",
     "common.backToTop": "Do góry",
     "player.subtitlesAndAudio": "Napisy i audio",
     "player.speed": "Prędkość odtwarzania",
@@ -803,5 +807,9 @@
     "langSuggest.stay": "Zostań przy angielskim",
     "nav.notifications": "Powiadomienia",
     "notifications.title": "Powiadomienia",
-    "toast.passwordSet": "Hasło administratora ustawione"
+    "toast.passwordSet": "Hasło administratora ustawione",
+    "profile.subtitlePosition.title": "Położenie napisów",
+    "profile.subtitlePosition.desc": "Gdzie napisy pojawiają się na obrazie. Zapisywane w tej przeglądarce; zmienisz je też w menu ⋮ odtwarzacza.",
+    "profile.subtitlePosition.sample": "Przykładowy napis",
+    "profile.subtitlePosition.reset": "Położenie domyślne"
 }

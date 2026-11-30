@@ -2,6 +2,7 @@ import { useState, useRef } from 'preact/hooks';
 import { MoreIcon } from './icons';
 import { HAS_POPOVER, useAnchoredPopover } from './useAnchoredPopover';
 import { t } from './i18n';
+import { MIN_POS, MAX_POS, SHOWN_DEFAULT } from './subtitle-position';
 
 /**
  * The "more" menu (three dots): settings that are about the player rather than about this moment
@@ -13,7 +14,7 @@ import { t } from './i18n';
  * catches (Dolby Vision without its metadata, HDR on an SDR screen) restarts
  * the file converted on our side. Each row only where it applies.
  */
-export function SettingsControl({ autoplayNext, onToggleAutoplayNext, onCompatMode = null }) {
+export function SettingsControl({ autoplayNext, onToggleAutoplayNext, onCompatMode = null, subPos = null, onSubPos = null }) {
     const [open, setOpen] = useState(false);
     const rootRef = useRef(null);
     const btnRef = useRef(null);
@@ -33,6 +34,18 @@ export function SettingsControl({ autoplayNext, onToggleAutoplayNext, onCompatMo
                         <span>{t('player.autoplayNext')}</span>
                         <input type="checkbox" role="switch" class="toggle toggle-soft toggle-sm" checked={autoplayNext} onChange={onToggleAutoplayNext} />
                     </label>
+                )}
+                {onSubPos && (
+                    <div class="wt-player-menu-row wt-player-menu-row--range">
+                        <div class="wt-player-menu-rowhead">
+                            <span>{t('player.subtitlePosition')}</span>
+                            {subPos !== null && (
+                                <button type="button" class="wt-player-menu-reset" onClick={() => onSubPos(null)}>{t('player.subtitlePositionDefault')}</button>
+                            )}
+                        </div>
+                        <input type="range" min={MIN_POS} max={MAX_POS} step="1" value={subPos === null ? SHOWN_DEFAULT : subPos}
+                            aria-label={t('player.subtitlePosition')} onInput={(e) => onSubPos(Number(e.currentTarget.value))} />
+                    </div>
                 )}
                 {onCompatMode && (
                     <button type="button" role="menuitem" class="wt-player-menu-row wt-player-menu-row--compat"

@@ -31,6 +31,8 @@ export function ProgressBar({ currentTime, duration, buffered, onSeek, disabled 
         setDragging(true);
         setDragX(pos);
 
+        // The player may live in a picture-in-picture window: its own document.
+        const doc = (e.currentTarget && e.currentTarget.ownerDocument) || document;
         function handleMove(e) {
             const pos = getPositionFromEvent(e);
             setDragX(pos);
@@ -41,11 +43,11 @@ export function ProgressBar({ currentTime, duration, buffered, onSeek, disabled 
             setDragging(false);
             setHovering(false);
             if (onSeek && duration > 0) onSeek(pos * duration);
-            document.removeEventListener('pointermove', handleMove);
-            document.removeEventListener('pointerup', handleUp);
+            doc.removeEventListener('pointermove', handleMove);
+            doc.removeEventListener('pointerup', handleUp);
         }
-        document.addEventListener('pointermove', handleMove);
-        document.addEventListener('pointerup', handleUp);
+        doc.addEventListener('pointermove', handleMove);
+        doc.addEventListener('pointerup', handleUp);
     }, [duration, onSeek, getPositionFromEvent, disabled]);
 
     const handleMouseMove = useCallback((e) => {

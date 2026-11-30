@@ -30,6 +30,8 @@ export function VolumeControl({ volume, muted, onVolumeChange, onToggleMute }) {
         setDragging(true);
         setDragX(pos);
 
+        // The player may live in a picture-in-picture window: its own document.
+        const doc = (e.currentTarget && e.currentTarget.ownerDocument) || document;
         function handleMove(e) {
             const pos = getPos(e);
             setDragX(pos);
@@ -39,11 +41,11 @@ export function VolumeControl({ volume, muted, onVolumeChange, onToggleMute }) {
             const pos = getPos(e);
             setDragging(false);
             onVolumeChange(pos);
-            document.removeEventListener('pointermove', handleMove);
-            document.removeEventListener('pointerup', handleUp);
+            doc.removeEventListener('pointermove', handleMove);
+            doc.removeEventListener('pointerup', handleUp);
         }
-        document.addEventListener('pointermove', handleMove);
-        document.addEventListener('pointerup', handleUp);
+        doc.addEventListener('pointermove', handleMove);
+        doc.addEventListener('pointerup', handleUp);
     }, [onVolumeChange, getPos]);
 
     const handleMouseMove = useCallback((e) => {

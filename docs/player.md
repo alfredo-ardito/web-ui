@@ -2113,3 +2113,11 @@ before any result arrives; a viewer seek during background recovery replaces the
 a second failed seek retains its new target; a direct seek on pause updates the clock.
 `background-restart.test.js` and `stream-restart.test.js` cover the matching manual-retry behavior
 and an old buffer that continues advancing after the new seek.
+
+## Picture-in-picture with subtitles
+
+The browser's own PiP shows the bare `<video>`; the cues it draws are left on the page. Where the Document Picture-in-Picture API exists (Chromium), the control bar has a PiP button (`lib/player/doc-pip.js`) that moves the whole player container (video, cues, controls) into a small always-on-top window, with the page's stylesheets copied in, and moves it back on `pagehide`. While it is away the page keeps its height, the fullscreen and stretch buttons are hidden, keys pressed in the window are forwarded to the page's handler, and the progress and volume drags listen on their own document. The video's native PiP is disabled (`disablePictureInPicture`) there so only this one is offered. Firefox and Safari have no such API: no button, the native PiP stays.
+
+## Subtitle position
+
+The viewer sets where the subtitles sit: 0–40 % of the picture's height from its bottom edge (`lib/player/subtitle-position.js`). Stored per browser in the player prefs (`wt-player-prefs`, field `subPos`; null = the player's own place, 5rem). Two places write it: the "Subtitle position" slider in the player's ⋮ menu (`SettingsControl.jsx`, video only) and the card in the profile's Preferences (`partials/profile/subtitle_position.html`, `app/profile/subtitle_position.js`); they tell each other by the `wt-subpos-changed` window event and `storage`. The player sets `--wt-sub-bottom` on `.wt-player` (so it follows the player into the PiP window); `player.css` uses it for `video::-webkit-media-text-track-display`, never lower than 5rem while the control bar shows (`.wt-player--controls-visible`). Chromium only: other engines ignore that pseudo-element, so the setting has no effect there.

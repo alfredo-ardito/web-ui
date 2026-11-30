@@ -447,6 +447,10 @@
     "player.exitFullscreen": "Ukončit celou obrazovku",
     "player.stretch": "Roztáhnout na šířku okna",
     "player.normalWidth": "Zpět na šířku stránky",
+    "player.pip": "Obraz v obraze (s titulky)",
+    "player.pipExit": "Zpět na stránku",
+    "player.subtitlePosition": "Poloha titulků",
+    "player.subtitlePositionDefault": "Výchozí",
     "common.backToTop": "Zpět nahoru",
     "player.subtitlesAndAudio": "Titulky a audio",
     "player.speed": "Rychlost přehrávání",
@@ -803,5 +807,9 @@
     "langSuggest.stay": "Zůstat v angličtině",
     "nav.notifications": "Oznámení",
     "notifications.title": "Oznámení",
-    "toast.passwordSet": "Heslo správce nastaveno"
+    "toast.passwordSet": "Heslo správce nastaveno",
+    "profile.subtitlePosition.title": "Poloha titulků",
+    "profile.subtitlePosition.desc": "Kde se titulky zobrazují v obraze. Ukládá se v tomto prohlížeči; změnit ji lze i v nabídce ⋮ přehrávače.",
+    "profile.subtitlePosition.sample": "Ukázkový titulek",
+    "profile.subtitlePosition.reset": "Výchozí poloha"
 }

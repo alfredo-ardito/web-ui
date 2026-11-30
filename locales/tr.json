@@ -429,6 +429,10 @@
     "player.exitFullscreen": "Tam ekrandan çık",
     "player.stretch": "Pencere genişliğine uzat",
     "player.normalWidth": "Sayfa genişliğine dön",
+    "player.pip": "Resim içinde resim (altyazılı)",
+    "player.pipExit": "Sayfaya dön",
+    "player.subtitlePosition": "Altyazı konumu",
+    "player.subtitlePositionDefault": "Varsayılan",
     "common.backToTop": "Başa dön",
     "player.subtitlesAndAudio": "Altyazı ve ses",
     "player.speed": "Oynatma hızı",
@@ -783,5 +787,9 @@
     "langSuggest.stay": "İngilizce devam et",
     "nav.notifications": "Bildirimler",
     "notifications.title": "Bildirimler",
-    "toast.passwordSet": "Yönetici parolası ayarlandı"
+    "toast.passwordSet": "Yönetici parolası ayarlandı",
+    "profile.subtitlePosition.title": "Altyazı konumu",
+    "profile.subtitlePosition.desc": "Altyazıların görüntüde nerede çıkacağı. Bu tarayıcıda saklanır; oynatıcının ⋮ menüsünden de değiştirilebilir.",
+    "profile.subtitlePosition.sample": "Örnek altyazı",
+    "profile.subtitlePosition.reset": "Varsayılan konum"
 }

@@ -73,6 +73,10 @@
         {{ template "profile/adult_content" (withContext $ .Data.UserSettings) }}
     </div>
 
+    <div id="subtitle-position-section" class="mt-4" data-async-layout="{{`{{ template "profile/subtitle_position" $ }}`}}">
+        {{ template "profile/subtitle_position" $ }}
+    </div>
+
     <div class="text-center mt-12 flex flex-col items-center gap-3">
         <a href="{{ langPath $.Lang "/profile/export" }}" class="btn btn-ghost border border-w-line text-w-sub hover:text-w-text text-sm" data-umami-event="profile-export">
             {{ t $.Lang "profile.exportData" }}

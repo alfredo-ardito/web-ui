@@ -1,0 +1,22 @@
+{{/* Subtitle position: a browser-side preference (localStorage, the player's
+     own prefs; assets/src/js/app/profile/subtitle_position.js), so no form and
+     no server round-trip. The player's ⋮ menu writes the same value. */}}
+{{ define "profile/subtitle_position" }}
+    <div class="w-panel" id="subtitle-position">
+        <h2 class="text-[1.15rem] font-bold tracking-tight mb-4 flex items-center gap-2">
+            <svg class="w-4 h-4 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4"/>
+            </svg>
+            {{ t $.Lang "profile.subtitlePosition.title" }}
+        </h2>
+        <p class="text-xs text-w-muted leading-relaxed mb-4">{{ t $.Lang "profile.subtitlePosition.desc" }}</p>
+        <div class="relative w-full max-w-[420px] aspect-video rounded-lg bg-black overflow-hidden mb-4" aria-hidden="true">
+            <span data-subpos-sample class="absolute left-1/2 -translate-x-1/2 bg-black/70 text-white text-sm px-2 py-0.5 rounded whitespace-nowrap border border-white/10" style="bottom:8%">{{ t $.Lang "profile.subtitlePosition.sample" }}</span>
+        </div>
+        <div class="flex items-center gap-3">
+            <input type="range" min="0" max="40" step="1" value="8" data-subpos-range class="range range-sm flex-1 max-w-[420px]" aria-label="{{ t $.Lang "profile.subtitlePosition.title" }}">
+            <button type="button" data-subpos-reset class="btn btn-ghost btn-sm border border-w-line text-w-sub" hidden>{{ t $.Lang "profile.subtitlePosition.reset" }}</button>
+        </div>
+    </div>
+    {{ "profile/subtitle_position.js" | asset }}
+{{ end }}

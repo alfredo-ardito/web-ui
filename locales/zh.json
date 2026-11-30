@@ -420,6 +420,10 @@
     "player.exitFullscreen": "退出全屏",
     "player.stretch": "拉伸至窗口宽度",
     "player.normalWidth": "恢复页面宽度",
+    "player.pip": "画中画（带字幕）",
+    "player.pipExit": "返回页面",
+    "player.subtitlePosition": "字幕位置",
+    "player.subtitlePositionDefault": "默认",
     "common.backToTop": "返回顶部",
     "player.subtitlesAndAudio": "字幕与音轨",
     "player.speed": "播放速度",
@@ -773,5 +777,9 @@
     "langSuggest.stay": "继续使用当前语言",
     "nav.notifications": "通知",
     "notifications.title": "通知",
-    "toast.passwordSet": "管理员密码已设置"
+    "toast.passwordSet": "管理员密码已设置",
+    "profile.subtitlePosition.title": "字幕位置",
+    "profile.subtitlePosition.desc": "字幕在画面中的显示位置。保存在此浏览器中；也可在播放器的 ⋮ 菜单中更改。",
+    "profile.subtitlePosition.sample": "示例字幕",
+    "profile.subtitlePosition.reset": "默认位置"
 }

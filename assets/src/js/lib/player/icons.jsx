@@ -122,3 +122,12 @@ export function LoadingSpinner() {
         </svg>
     );
 }
+
+// Picture-in-picture: a window with a small one inside, bottom right.
+export function PipIcon() {
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-full h-full">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 5.25h16.5a.75.75 0 0 1 .75.75v12a.75.75 0 0 1-.75.75H3.75A.75.75 0 0 1 3 18V6a.75.75 0 0 1 .75-.75ZM12.75 12h6v4.5h-6z" />
+        </svg>
+    );
+}

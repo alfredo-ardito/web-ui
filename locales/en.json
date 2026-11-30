@@ -498,6 +498,10 @@
     "player.exitFullscreen": "Exit Fullscreen",
     "player.stretch": "Stretch to window width",
     "player.normalWidth": "Back to page width",
+    "player.pip": "Picture in picture (with subtitles)",
+    "player.pipExit": "Back to the page",
+    "player.subtitlePosition": "Subtitle position",
+    "player.subtitlePositionDefault": "Default",
     "common.backToTop": "Back to top",
     "player.subtitlesAndAudio": "Subtitles & Audio",
     "player.speed": "Playback speed",
@@ -864,5 +868,9 @@
     "nav.notifications": "Notifications",
     "@nav.notifications": "aria-label on the top-nav bell icon that links to the notifications page. Not shown as visible text next to the icon.",
     "notifications.title": "Notifications",
-    "toast.passwordSet": "Administrator password set"
+    "toast.passwordSet": "Administrator password set",
+    "profile.subtitlePosition.title": "Subtitle position",
+    "profile.subtitlePosition.desc": "Where subtitles appear on the picture. Kept in this browser; you can also change it in the player's ⋮ menu.",
+    "profile.subtitlePosition.sample": "Sample subtitle",
+    "profile.subtitlePosition.reset": "Default position"
 }

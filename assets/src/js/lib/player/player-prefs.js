@@ -10,8 +10,10 @@ const KEY = 'wt-player-prefs';
 
 export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 // autoplayNext: move on to the next episode / track by itself (next-item.js).
+// subPos: where the subtitles sit, % of the picture's height from the bottom,
+// null = the player's own place (subtitle-position.js).
 // wide: the picture stretched to the window's width (player.css html.wt-wide).
-export const DEFAULTS = { volume: 1, muted: false, rate: 1, autoplayNext: true, wide: false };
+export const DEFAULTS = { volume: 1, muted: false, rate: 1, autoplayNext: true, wide: false, subPos: null };
 
 export function safeStorage() {
     try { return window.localStorage; } catch (e) { return null; }
@@ -32,6 +34,7 @@ export function loadPrefs(storage = safeStorage()) {
     if (typeof raw.muted === 'boolean') out.muted = raw.muted;
     if (typeof raw.autoplayNext === 'boolean') out.autoplayNext = raw.autoplayNext;
     if (typeof raw.wide === 'boolean') out.wide = raw.wide;
+    if (typeof raw.subPos === 'number' && isFinite(raw.subPos)) out.subPos = Math.max(0, Math.min(40, Math.round(raw.subPos)));
     if (RATES.includes(raw.rate)) out.rate = raw.rate;
     return out;
 }

@@ -1,4 +1,4 @@
-import { PlayIcon, PauseIcon, NextIcon, FullscreenIcon, ExitFullscreenIcon, CaptionsIcon, WideIcon, NarrowIcon } from './icons';
+import { PlayIcon, PauseIcon, NextIcon, FullscreenIcon, ExitFullscreenIcon, CaptionsIcon, WideIcon, NarrowIcon, PipIcon } from './icons';
 import { ProgressBar } from './ProgressBar';
 import { TimeDisplay } from './TimeDisplay';
 import { VolumeControl } from './VolumeControl';
@@ -12,7 +12,7 @@ import { t } from './i18n';
  */
 export function Controls({
     playing, currentTime, duration, volume, muted, rate, fullscreen, wide, buffered, seeking,
-    onTogglePlay, onSeek, onVolumeChange, onRateChange, onToggleMute, onToggleFullscreen, onToggleWide,
+    onTogglePlay, onSeek, onVolumeChange, onRateChange, onToggleMute, onToggleFullscreen, onToggleWide, pip, onTogglePip, subPos, onSubPos,
     onCaptionsClick, onNext, nextLabel, nextBusy, autoplayNext, onToggleAutoplayNext,
     onCompatMode, isVideo, features,
 }) {
@@ -74,13 +74,19 @@ export function Controls({
                         </button>
                     )}
 
-                    {features.fullscreen && isVideo && onToggleWide && (
+                    {features.fullscreen && isVideo && onTogglePip && (
+                        <button type="button" class="wt-player-btn wt-player-btn--pip" onClick={onTogglePip} aria-pressed={pip ? 'true' : 'false'} aria-label={pip ? t('player.pipExit') : t('player.pip')} title={pip ? t('player.pipExit') : t('player.pip')}>
+                            <PipIcon />
+                        </button>
+                    )}
+
+                    {features.fullscreen && isVideo && onToggleWide && !pip && (
                         <button type="button" class="wt-player-btn wt-player-btn--wide" onClick={onToggleWide} aria-pressed={wide ? 'true' : 'false'} aria-label={wide ? t('player.normalWidth') : t('player.stretch')} title={wide ? t('player.normalWidth') : t('player.stretch')}>
                             {wide ? <NarrowIcon /> : <WideIcon />}
                         </button>
                     )}
 
-                    {features.fullscreen && isVideo && (
+                    {features.fullscreen && isVideo && !pip && (
                         <button type="button" class="wt-player-btn" onClick={onToggleFullscreen} aria-label={fullscreen ? t('player.exitFullscreen') : t('player.fullscreen')}>
                             {fullscreen ? <ExitFullscreenIcon /> : <FullscreenIcon />}
                         </button>
@@ -91,11 +97,13 @@ export function Controls({
                         the transcoder passes through. Always the LAST thing on
                         the right (owner) -- after fullscreen, where a menu is
                         looked for. Only where it has something to hold. */}
-                    {((onNext && onToggleAutoplayNext) || onCompatMode) && (
+                    {((onNext && onToggleAutoplayNext) || onCompatMode || onSubPos) && (
                         <SettingsControl
                             autoplayNext={autoplayNext}
                             onToggleAutoplayNext={onNext && onToggleAutoplayNext ? onToggleAutoplayNext : null}
-                            onCompatMode={onCompatMode || null} />
+                            onCompatMode={onCompatMode || null}
+                            subPos={subPos}
+                            onSubPos={onSubPos || null} />
                     )}
                 </div>
             </div>

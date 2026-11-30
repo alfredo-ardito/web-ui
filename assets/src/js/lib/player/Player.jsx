@@ -52,6 +52,8 @@ import { readStreamUrl } from './stream-url.js';
 import { createDeadPlayerWatch } from './dead-player.js';
 import { loopGivesUp } from './fragment-loop.js';
 import { createVodGuard, isVodStream, composeGuards } from './vod-guard.js';
+import { supported as pipSupported, open as pipOpen } from './doc-pip';
+import { readPos as readSubPos, writePos as writeSubPos, applyTo as applySubPos, CHANGED as SUBPOS_CHANGED } from './subtitle-position';
 import {
     createRecoveryPolicy, fileKey as restartKey, safeSessionStorage, takeNote, writeNote, restartStream, clearPurgeMarks, markNextStart,
 } from './stream-restart.js';
@@ -1910,6 +1912,48 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         el.classList.toggle('wt-player--controls-visible', controlsVisible);
     }, [state.fullscreen, controlsVisible, containerEl]);
 
+    // Where the subtitles sit (subtitle-position.js): the viewer's own place,
+    // set here or on the profile page.
+    const [subPos, setSubPos] = useState(readSubPos);
+    useEffect(() => {
+        applySubPos(containerEl, subPos);
+    }, [containerEl, subPos]);
+    useEffect(() => {
+        const onChanged = () => setSubPos(readSubPos());
+        window.addEventListener(SUBPOS_CHANGED, onChanged);
+        window.addEventListener('storage', onChanged);
+        return () => {
+            window.removeEventListener(SUBPOS_CHANGED, onChanged);
+            window.removeEventListener('storage', onChanged);
+        };
+    }, []);
+    const changeSubPos = useCallback((v) => { setSubPos(writeSubPos(v)); }, []);
+
+    // Picture-in-picture with the subtitles (doc-pip.js): the whole player
+    // moves into a small window, where the video's own cues keep showing.
+    const [pip, setPip] = useState(false);
+    const pipRef = useRef(null);
+    const canPip = isVideo && showControls && pipSupported();
+    useEffect(() => {
+        // The browser's own PiP shows the film without its subtitles: leave
+        // only ours where ours exists.
+        if (canPip && videoEl) videoEl.disablePictureInPicture = true;
+    }, [canPip, videoEl]);
+    const togglePip = useCallback(async () => {
+        if (pipRef.current) { pipRef.current.close(); return; }
+        const home = containerEl && containerEl.parentNode;
+        if (!home) return;
+        const h = await pipOpen(containerEl, home, { onClose: () => { pipRef.current = null; setPip(false); } });
+        if (!h) return;
+        pipRef.current = h;
+        setPip(true);
+        // Keys pressed in the window act on the player as on the page.
+        h.window.addEventListener('keydown', (e) => {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, bubbles: true, cancelable: true }));
+        });
+    }, [containerEl]);
+    useEffect(() => () => { if (pipRef.current) pipRef.current.close(); }, []);
+
     // Theatre dimming (player.css, html.wt-dimmed): the page around a film
     // goes dark while it plays and its control bar has faded away, and comes
     // back with the bar. Not for audio, not on a touch screen's tap-to-show
@@ -2113,6 +2157,10 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                     onToggleMute={state.toggleMute}
                     onToggleFullscreen={state.toggleFullscreen}
                     onToggleWide={state.toggleWide}
+                    pip={pip}
+                    subPos={subPos}
+                    onSubPos={isVideo ? changeSubPos : null}
+                    onTogglePip={canPip ? togglePip : null}
                     onCaptionsClick={handleCaptionsClick}
                     onNext={next ? () => goNext('button') : null}
                     nextBusy={nextLoading}

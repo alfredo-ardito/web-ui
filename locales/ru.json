@@ -809,5 +809,6 @@
     "profile.subtitlePosition.title": "Положение субтитров",
     "profile.subtitlePosition.desc": "Где субтитры показываются на картинке. Хранится в этом браузере; можно менять и в меню ⋮ плеера.",
     "profile.subtitlePosition.sample": "Пример субтитров",
-    "profile.subtitlePosition.reset": "Положение по умолчанию"
+    "profile.subtitlePosition.reset": "Положение по умолчанию",
+    "common.showPassword": "Показать пароль"
 }

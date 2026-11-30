@@ -870,5 +870,6 @@
     "profile.subtitlePosition.title": "Subtitle position",
     "profile.subtitlePosition.desc": "Where subtitles appear on the picture. Kept in this browser; you can also change it in the player's ⋮ menu.",
     "profile.subtitlePosition.sample": "Sample subtitle",
-    "profile.subtitlePosition.reset": "Default position"
+    "profile.subtitlePosition.reset": "Default position",
+    "common.showPassword": "Show password"
 }

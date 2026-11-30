@@ -809,5 +809,6 @@
     "profile.subtitlePosition.title": "Położenie napisów",
     "profile.subtitlePosition.desc": "Gdzie napisy pojawiają się na obrazie. Zapisywane w tej przeglądarce; zmienisz je też w menu ⋮ odtwarzacza.",
     "profile.subtitlePosition.sample": "Przykładowy napis",
-    "profile.subtitlePosition.reset": "Położenie domyślne"
+    "profile.subtitlePosition.reset": "Położenie domyślne",
+    "common.showPassword": "Pokaż hasło"
 }

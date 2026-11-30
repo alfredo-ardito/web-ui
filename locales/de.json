@@ -789,5 +789,6 @@
     "profile.subtitlePosition.title": "Position der Untertitel",
     "profile.subtitlePosition.desc": "Wo die Untertitel im Bild erscheinen. Wird in diesem Browser gespeichert; änderbar auch im ⋮-Menü des Players.",
     "profile.subtitlePosition.sample": "Beispiel-Untertitel",
-    "profile.subtitlePosition.reset": "Standardposition"
+    "profile.subtitlePosition.reset": "Standardposition",
+    "common.showPassword": "Passwort anzeigen"
 }

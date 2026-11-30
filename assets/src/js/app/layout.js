@@ -2,6 +2,8 @@ import * as adultReveal from '../lib/adultReveal';
 adultReveal.install();
 import * as backToTop from '../lib/backToTop';
 backToTop.install();
+import * as showPassword from '../lib/showPassword';
+showPassword.install();
 
 if (!HTMLFormElement.prototype.requestSubmit) {
     HTMLFormElement.prototype.requestSubmit = function(submitter) {

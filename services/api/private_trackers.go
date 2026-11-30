@@ -36,18 +36,6 @@ func (s *Api) ListPrivateTrackers(ctx context.Context, uid string) ([]PrivateTra
 	return records, nil
 }
 
-// DeletePrivateTrackers deletes every private tracker record of uid, before
-// the account is deleted, and returns how many there were.
-func (s *Api) DeletePrivateTrackers(ctx context.Context, uid string) (int, error) {
-	var res struct {
-		Deleted int `json:"deleted"`
-	}
-	if err := s.privateTrackers(ctx, http.MethodDelete, uid, &res); err != nil {
-		return 0, err
-	}
-	return res.Deleted, nil
-}
-
 // privateTrackers sends method to uid's records with web-ui's own claims and
 // reads a 200 into v. private_unavailable, at any status, is a store without
 // private records: v stays empty. Any other answer, a 404 too, is an error:

@@ -76,30 +76,6 @@ type planMsg struct {
 func (p planMsg) fact() bool { return get(p.m, "view", "segs", 1, "tone") == "plan" }
 func (p planMsg) box() bool  { return get(p.m, "view", "plan", "download", "box") != nil }
 
-// nextMsg reads the next message, failing after d.
-func nextMsg(t *testing.T, msgs <-chan map[string]any, d time.Duration, what string) planMsg {
-	t.Helper()
-	select {
-	case m, open := <-msgs:
-		if !open {
-			t.Fatalf("stream ended before %s", what)
-		}
-		return planMsg{time.Now(), m}
-	case <-time.After(d):
-		t.Fatalf("no message within %v waiting for %s", d, what)
-	}
-	return planMsg{}
-}
-
-// within fails unless got is want ± tol.
-func within(t *testing.T, what string, got, want, tol time.Duration) {
-	t.Helper()
-	t.Logf("%s: %v (want %v ± %v)", what, got.Round(time.Millisecond), want, tol)
-	if got < want-tol || got > want+tol {
-		t.Errorf("%s %v, want %v ± %v", what, got.Round(time.Millisecond), want, tol)
-	}
-}
-
 // planTail is thp's event after the viewer's requests closed: none open,
 // active only on the event that sees the close, the window still holding
 // the bytes and the waiting.

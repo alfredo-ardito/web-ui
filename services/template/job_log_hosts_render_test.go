@@ -24,7 +24,6 @@ func TestJobLogHostsRenderTheStage(t *testing.T) {
 		"has":            (&web.Helper{}).Has,
 	}
 	type actionData struct{ Job interface{} }
-	type payment struct{ InvoiceURL string }
 	hosts := []struct {
 		file, define string
 		data         interface{}

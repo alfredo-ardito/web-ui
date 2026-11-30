@@ -16,8 +16,6 @@ import (
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
-var allLangs = []string{"en", "ru", "es", "de", "fr", "pt", "it", "pl", "tr", "nl", "cs", "zh"}
-
 const intentHash = "08ada5a7a6183aae1e09d831df6748d566095a10"
 
 // helperFuncs registers a helper's methods the way template.Manager.WithHelper
@@ -155,15 +153,6 @@ func TestPrivateResourceHasNoTorrentLink(t *testing.T) {
 		t.Error("the private notice on a public torrent's page")
 	}
 }
-
-// The markup assets/src/js/lib/toolIntent.test.js runs against. Committed,
-// because `npm test` must not need a Go toolchain; generated, because the
-// script presses the page's own download buttons (form.download-dir in #list,
-// form.download in #file) and a hand-written copy of those forms would keep
-// passing after the real ones changed.
-const toolIntentFixtureRegen = `UPDATE_FIXTURES=1 go test ` +
-	`-ldflags '-X google.golang.org/protobuf/reflect/protoregistry.conflictPolicy=ignore' ` +
-	`./handlers/resource/ -run TestToolIntentFixturesAreCurrent`
 
 // The markup assets/src/js/lib/archiveDialog.test.js runs against. Committed,
 // because `npm test` must not need a Go toolchain; generated, because the

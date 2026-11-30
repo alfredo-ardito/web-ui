@@ -633,30 +633,6 @@ func TestStreamVideoRendersTranslateBadgesAndCTA(t *testing.T) {
 // call, and that the ladder marks the upload it should — asserted directly
 // on the helper's output, since the stub swallows the rendered row.
 
-// elementHTML returns the markup of the element whose opening tag starts at
-// `open`, by balancing <div>…</div> from there. Enough for this file: the
-// containers it is asked about hold buttons and forms, never a stray
-// unclosed div, and it answers the one question a substring search cannot —
-// whether an element is INSIDE another or merely after it.
-func elementHTML(html, open string) string {
-	start := strings.Index(html, open)
-	if start < 0 {
-		return ""
-	}
-	depth := 0
-	for i := start; i < len(html); i++ {
-		if strings.HasPrefix(html[i:], "<div") {
-			depth++
-		} else if strings.HasPrefix(html[i:], "</div>") {
-			depth--
-			if depth == 0 {
-				return html[start : i+len("</div>")]
-			}
-		}
-	}
-	return ""
-}
-
 // TestStreamVideoRendersUploadChipsInsideTheTrackRow is the one case that
 // renders the real user_subtitles_view partial inside the dialog instead of
 // stubbing it. It pins the a11y split (ruling R8):

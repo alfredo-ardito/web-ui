@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -209,16 +208,6 @@ func TestSubtitlesDialogFixtureCoversWhatTheWiringTestsNeed(t *testing.T) {
 	if n := strings.Count(html, `class="audio track-chip`); n < 2 {
 		t.Errorf("expected at least two audio chips, got %d", n)
 	}
-}
-
-func localesFS(t *testing.T) fs.FS {
-	t.Helper()
-	root, err := os.OpenRoot("../../locales")
-	if err != nil {
-		t.Fatalf("locales: %v", err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	return root.FS()
 }
 
 // renderSubtitlesDialog renders stream_video.html with the real partial and

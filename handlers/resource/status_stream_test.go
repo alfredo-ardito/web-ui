@@ -193,12 +193,6 @@ func newFakeNode(t *testing.T, events []string, opts ...func(*fakeNode)) *fakeNo
 	return n
 }
 
-func (n *fakeNode) sessionURL() string {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	return n.sessURL
-}
-
 // sessFrameAt is when the i-th of sessFrames went out; zero before it did.
 func (n *fakeNode) sessFrameAt(i int) time.Time {
 	n.mu.Lock()

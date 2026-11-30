@@ -119,8 +119,6 @@ var zero = Viewer{Known: true, CapMbps: 5}
 // yet; boxHeld the box's hold, the cap gone and the viewer still
 // downloading under it.
 var atCap = Viewer{Known: true, Present: true, Mbps: 5, Limited: true, PlanBox: true, CapMbps: 5}
-var capFact = Viewer{Known: true, Present: true, Mbps: 5, Limited: true, CapMbps: 5}
-var boxHeld = Viewer{Known: true, Present: true, Mbps: 2.5, PlanBox: true, CapMbps: 5}
 var stalled = Viewer{Known: true, Present: true, Stalled: true, CapMbps: 5}
 
 // designKeys reads the state keys of a design page.
@@ -1016,6 +1014,3 @@ func TestBuild_PlayingAlternative(t *testing.T) {
 		}
 	}
 }
-
-// eta is gone with the offers: the plan box no longer prices a wait.
-func eta(t *testing.T) string { return "" }

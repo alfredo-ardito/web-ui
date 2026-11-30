@@ -81,7 +81,7 @@ func TestStatusStream_ViewerLeavesWithTheirConnection(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 
 	m := until(t, msgs, 8*time.Second, "the viewer downloading", func(m map[string]any) bool {
 		return get(m, "view", "nodes", 2, "show") == true
@@ -147,7 +147,7 @@ func TestStatusStream_ConnectionGapsUnderTheDebounce(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 
 	m := until(t, msgs, 8*time.Second, "the viewer on the chain", func(m map[string]any) bool {
 		return get(m, "view", "nodes", 2, "show") == true
@@ -240,7 +240,7 @@ func TestStatusStream_PagePlayerHLSViewerIsOnTheChain(t *testing.T) {
 			t.Parallel()
 			ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 			defer cancel()
-			msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+			msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 
 			m := until(t, msgs, 8*time.Second, "the viewer on the chain", func(m map[string]any) bool {
 				return get(m, "view", "nodes", 2, "show") == true

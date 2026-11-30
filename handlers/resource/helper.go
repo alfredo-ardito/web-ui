@@ -10,7 +10,6 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/genre"
 	"github.com/webtor-io/web-ui/services/pagination"
-	"github.com/webtor-io/web-ui/services/statusview"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -162,8 +161,8 @@ func NewHelper(secret string) *Helper {
 }
 
 // StatusToken is the credential a page hands to whatever opens the status
-// stream for resourceID — the badge on the resource page, the progress rows
-// on /vault. Every page that opens the stream must render one: the handler
+// stream for resourceID — the transfer status on the resource page. Every page
+// that opens the stream must render one: the handler
 // refuses the stream without it. Empty when no session secret is configured
 // (the stream then checks nothing, as before).
 func (s *Helper) StatusToken(resourceID string) string {
@@ -175,16 +174,6 @@ func (s *Helper) StatusToken(resourceID string) string {
 		return ""
 	}
 	return tok
-}
-
-// StatusBadge is a status pill the page draws itself, in the transfer
-// status's own badge element (partials/status/badge.html): the Vault page's
-// pledge states ("Saved", "Expiring") and its rows' badge before their first
-// status message. tone and icon are the element's (style.css .tx-badge
-// [data-tone], #tx-b-* in status/badge_symbols). Placed without an id: a
-// page carries many.
-func (s *Helper) StatusBadge(tone, icon, label string) statusview.BadgeEl {
-	return statusview.Badge{Tone: tone, Icon: icon, Label: label}.El("")
 }
 
 // TorrentFileURL is the download link for the resource's .torrent file,

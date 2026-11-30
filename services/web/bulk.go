@@ -7,8 +7,8 @@ import (
 	"github.com/pkg/errors"
 )
 
-// MaxBulkIDs bounds one "remove selected" request (the library and Vault
-// pages, partials/bulk_select.html). Over it the request is refused rather
+// MaxBulkIDs bounds one "remove selected" request (the library's lists,
+// partials/bulk_select.html). Over it the request is refused rather
 // than cut short: removing part of a selection without saying so is worse.
 // app/bulk_select.js mirrors it, so "Select all" stops here and a library
 // larger than this goes in rounds.
@@ -27,8 +27,8 @@ func FormBulkIDs(c *gin.Context) ([]string, error) {
 }
 
 // BulkIDs returns the distinct non-empty values, in the order sent. Distinct,
-// because Vault removes pledge by pledge and the second removal of the same
-// one would fail as "pledge not found".
+// because a removal is made id by id and the second removal of the same one
+// would fail as "not found".
 func BulkIDs(vals []string) ([]string, error) {
 	seen := map[string]struct{}{}
 	var out []string

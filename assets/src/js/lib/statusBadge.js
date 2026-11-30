@@ -1,9 +1,8 @@
 // The status badge's one renderer: the element partials/status/badge.html
 // renders -- the resource page's transfer status while nothing moves
-// (lib/transferStatus.js applyView) and every live row on the Vault page
-// (app/vault/progress.js) -- updated in place from a statusview.Badge the
-// server sends ({ tone, icon, pulse, label, extra }, already localized: the
-// resource page's `view.badge`, the Vault dashboard's `badge`). Tone, icon
+// (lib/transferStatus.js applyView) -- updated in place from a
+// statusview.Badge the server sends ({ tone, icon, pulse, label, extra },
+// already localized: the resource page's `view.badge`). Tone, icon
 // and pulse are the element's attributes (style.css .tx-badge[data-tone],
 // #tx-b-<icon> in the page's sprite), the words its two spans' text and
 // their whole text the words' title (a badge the column cuts can still be

@@ -113,7 +113,6 @@ test('one stream, for the view and the viewer, on the file the page is on', () =
     const u = new URL(source.url, 'https://webtor.io');
     assert.equal(u.pathname, `/ru/${RID}/status`);
     assert.equal(u.searchParams.get('_csrf'), 'csrf-token');
-    assert.equal(u.searchParams.get('session'), '1', 'the view and the viewer\'s own link');
     assert.equal(u.searchParams.get('token'), 'status-token');
     assert.equal(u.searchParams.get('file'), '/Sintel/Sintel.mkv', 'the ETA prices this file');
     assert.equal(u.searchParams.get('debug_status'), 'caching', 'dev preview params ride along');
@@ -305,7 +304,6 @@ test('picking another file reopens the stream on it, once', (t) => {
     const u = new URL(source.url, 'https://webtor.io');
     assert.equal(u.searchParams.get('file'), '/Sintel/Extras/Making-of.mkv');
     assert.equal(u.searchParams.get('token'), 'status-token');
-    assert.equal(u.searchParams.get('session'), '1');
     swap();
     assert.equal(sources.length, 2, 'once per pick');
     window.dispatchEvent(new window.CustomEvent('async', { detail: { target: document.getElementById('torrent-status') } }));

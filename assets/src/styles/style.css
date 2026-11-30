@@ -225,17 +225,6 @@ html {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The Vault table (views/vault/index.html): the words wrap in its status
-   column instead. On a phone the column leaves them 68px -- "Vaulting 64%
-   (9 seeders)" showed 41%, "Transfer failed, retrying" a quarter -- and the
-   title that carried the rest is no help on a touch screen. Hyphenated by
-   the page's lang; a word still wider than the column breaks anywhere
-   rather than runs out of it. */
-#vault-pledges .tx-badge .badge-text {
-  white-space: normal;
-  hyphens: auto;
-  overflow-wrap: anywhere;
-}
 .tx-bi {
   flex: none;
   width: 12px;
@@ -276,12 +265,6 @@ html {
 }
 .tx-badge[data-tone="ok"] {
   @apply bg-green-500/10 border-green-500/30 text-green-400;
-}
-/* Not a transfer state: the Vault page's own "Expiring" (a pledge that lost
-   its backing), drawn with the same element in the pink it always had -- the
-   dashboard's Expiring count is pink too. statusview never sends it. */
-.tx-badge[data-tone="pink"] {
-  @apply bg-w-pink/10 border-w-pink/30 text-w-pinkL;
 }
 
 /* Segments: the arrow towards the viewer, the speed on the line. */
@@ -1225,47 +1208,6 @@ html {
     }
   }
 
-  @keyframes vault-pulse {
-    0%, 100% { opacity: 1; }
-    50%      { opacity: 0.45; }
-  }
-
-  .vault-pulse {
-    animation: vault-pulse 1.8s ease-in-out infinite;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .vault-pulse {
-      animation: none;
-    }
-  }
-
-  /* Progress row hosts an absolutely-positioned percent indicator that rides
-     the right edge of the gradient fill. position:relative on the <tr> makes
-     the indicator escape its host <td> and align to the row width. */
-  tr[data-vault-progress] {
-    position: relative;
-  }
-
-  .vault-progress-pct {
-    position: absolute;
-    bottom: 1px;
-    transform: translateX(-100%);
-    padding: 0 0.4rem;
-    font-size: 0.6rem;
-    font-weight: 500;
-    line-height: 1;
-    color: #a29bfe;
-    pointer-events: none;
-    font-variant-numeric: tabular-nums;
-    transition: left 250ms ease-out;
-  }
-
-  /* Below FLIP_PCT the fill is too narrow to host the indicator on its left
-     side (it would clip past the row's left edge), so it sits to the right of
-     the gradient edge instead. */
-  .vault-progress-pct.vault-progress-pct--right {
-    transform: translateX(0);
-  }
 }
 
 input:-webkit-autofill,
@@ -2162,8 +2104,7 @@ html.wt-focus body {
   color: #fd79a8;
 }
 
-/* Hide empty pledge/library button containers to prevent flex gap */
-#pledge-button:not(:has(*)),
+/* Hide an empty library button container to prevent flex gap */
 #library-button:not(:has(*)) {
   display: none;
 }

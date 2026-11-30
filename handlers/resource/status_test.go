@@ -142,10 +142,9 @@ func TestPieceMap_SmallTorrentAndDiffOnlyStream(t *testing.T) {
 
 // Complete content draws no bar — the badge already says it; the bar exists
 // only while something moves.
-// presented is st as the stream sends it: presented for the resource page
-// (withView) or for a Vault dashboard row.
-func presented(st *TorrentStatus, withView bool) *TorrentStatus {
-	env := &viewEnv{lang: "en", loc: ruLoc().Localizer("en"), tier: "free", withView: withView}
+// presented is st as the stream sends it.
+func presented(st *TorrentStatus) *TorrentStatus {
+	env := &viewEnv{lang: "en", loc: ruLoc().Localizer("en"), tier: "free"}
 	env.present(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, dashT0)
 	return st
 }

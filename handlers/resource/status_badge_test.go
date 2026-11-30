@@ -28,39 +28,26 @@ func badgeTemplates(t *testing.T) *template.Template {
 	return tpl
 }
 
-// The Vault page's own pills (a pledge "Saved", "Expiring", the row's badge
-// before its first message) are the same element in one of its tones; the
-// helper the template makes them with places them without an id -- a row
-// each, an id would repeat.
-func TestStatusBadgeHelper(t *testing.T) {
-	got := NewHelper("s").StatusBadge("vault", "vault", "Сохранён")
-	want := statusview.BadgeEl{Badge: statusview.Badge{Tone: "vault", Icon: "vault", Label: "Сохранён"}}
-	if got != want {
-		t.Errorf("%+v, want %+v", got, want)
-	}
-	html := txRender(t, badgeTemplates(t), "status/badge", got)
-	if strings.Contains(html, " id=") || !strings.Contains(html, `data-tx-badge tabindex="-1" data-tone="vault" data-icon="vault"`) ||
-		!strings.Contains(html, `<use href="#tx-b-vault">`) || !strings.Contains(html, `<span class="badge-text" title="Сохранён"><span data-tx-blabel>Сохранён</span>`) {
-		t.Errorf("rendered:\n%s", html)
-	}
-	// The resource page's badge describes its chain.
-	html = txRender(t, badgeTemplates(t), "status/badge", statusview.Badge{Tone: "cyan", Icon: "dots", Label: "x"}.El("tx-bdesc"))
+// The resource page's badge describes its chain: the words carry the id the
+// chain's aria-describedby points at.
+func TestStatusBadgeDescribesTheChain(t *testing.T) {
+	html := txRender(t, badgeTemplates(t), "status/badge", statusview.Badge{Tone: "cyan", Icon: "dots", Label: "x"}.El("tx-bdesc"))
 	if !strings.Contains(html, `<span class="badge-text" id="tx-bdesc" title="x"><span data-tx-blabel>x</span>`) {
 		t.Errorf("described:\n%s", html)
 	}
 }
 
-// The words never wrap, and a phone's Vault column cuts most states ("Ждём
-// сидо…"): the words carry their whole text -- label and swarm, as they
-// read -- as a title, the one way left to read a cut badge with a mouse.
+// The words never wrap and a narrow row cuts them ("Ждём сидо…"): the words
+// carry their whole text -- label and swarm, as they read -- as a title, the
+// one way left to read a cut badge with a mouse.
 func TestStatusBadgeTitleIsItsWholeText(t *testing.T) {
 	tpl := badgeTemplates(t)
 	for _, c := range []struct {
 		b     statusview.Badge
 		title string
 	}{
-		{statusview.Badge{Tone: "vault", Icon: "up", Pulse: true, Label: "Сохраняется 64%", Extra: "(9 сидов)"}, "Сохраняется 64% (9 сидов)"},
-		{statusview.Badge{Tone: "vault", Icon: "clock", Label: "Ждём сидов"}, "Ждём сидов"},
+		{statusview.Badge{Tone: "cyan", Icon: "down", Pulse: true, Label: "Кэширование 64%", Extra: "(9 сидов)"}, "Кэширование 64% (9 сидов)"},
+		{statusview.Badge{Tone: "err", Icon: "noseed", Label: "Нет сидов"}, "Нет сидов"},
 		{statusview.Badge{Tone: "warn", Icon: "warn", Label: `a "b" & <c>`}, `a &#34;b&#34; &amp; &lt;c&gt;`},
 	} {
 		html := txRender(t, tpl, "status/badge", c.b.El(""))
@@ -93,7 +80,7 @@ func TestStatusStream_DebugPreviewIsInertInRelease(t *testing.T) {
 		t.Fatalf("test mode: the preview not taken: %v", m)
 	}
 	gin.SetMode(gin.ReleaseMode)
-	if m := first(q); m["state"] != "cached" || get(m, "badge", "label") != "Cached" {
+	if m := first(q); m["state"] != "cached" || get(m, "view", "badge", "label") != "Cached" {
 		t.Errorf("release: %v, want the torrent's own status (cached)", m)
 	}
 }

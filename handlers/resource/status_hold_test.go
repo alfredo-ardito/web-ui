@@ -18,7 +18,7 @@ import (
 // it moves again. The hold is the stream's own (viewEnv), so one page's
 // gap is not another's.
 func TestViewEnv_HoldsTheSwarmThroughAGap(t *testing.T) {
-	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free", withView: true}
+	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free"}
 	moving := func() *TorrentStatus {
 		return &TorrentStatus{State: "caching", Progress: 43, Seeders: 14, Rate: txMbps(38), swarmKnown: true}
 	}
@@ -57,7 +57,7 @@ func TestViewEnv_HoldsTheSwarmThroughAGap(t *testing.T) {
 		}
 	}
 	// A second stream starts with nothing held.
-	other := &viewEnv{lang: "ru", loc: env.loc, tier: "free", withView: true}
+	other := &viewEnv{lang: "ru", loc: env.loc, tier: "free"}
 	st := still(true)
 	other.present(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, t0.Add(3*time.Second))
 	if st.View.Mode != statusview.ModeBadge {
@@ -141,7 +141,7 @@ func swarmRun(piece, n int, enter, done func(i int) float64, phase time.Duration
 	loc := i18n.New(os.DirFS("../../locales")).Localizer("ru")
 	atCap := statusview.Viewer{Known: true, Present: true, Mbps: 5, Limited: true, PlanBox: true, CapMbps: 5}
 	t0 := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
-	env := &viewEnv{lang: "ru", loc: loc, tier: "free", withView: true}
+	env := &viewEnv{lang: "ru", loc: loc, tier: "free"}
 	w, _, _ := newTestStatsWatch()
 	w.ch = make(chan api.EventData)
 	var r swarmResult
@@ -248,7 +248,7 @@ func txChain(v *statusview.View) string {
 func TestViewEnv_HoldsTheViewerThroughALostStream(t *testing.T) {
 	for _, jit := range []float64{0, 0.5, 0.999} {
 		ctx := context.Background()
-		env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free", withView: true}
+		env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free"}
 		w, _, clk := newTestWatch(sessionOpen{ch: make(chan api.SessionStatsData)}, sessionOpen{ch: make(chan api.SessionStatsData)})
 		w.jitter = func() float64 { return jit }
 		w.start(ctx, testTarget)
@@ -300,7 +300,7 @@ func TestViewEnv_HoldsTheViewerThroughALostStream(t *testing.T) {
 // not drawn -- at once.
 func TestViewEnv_ViewerHoldEndsWhenNothingIsOnItsWay(t *testing.T) {
 	ctx := context.Background()
-	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free", withView: true}
+	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free"}
 	w, _, _ := newTestWatch(sessionOpen{ch: make(chan api.SessionStatsData)})
 	w.start(ctx, testTarget)
 	w.opened(ctx, recv(t, w))
@@ -325,7 +325,7 @@ func TestViewEnv_ViewerHoldEndsWhenNothingIsOnItsWay(t *testing.T) {
 	if w.reconnecting() {
 		t.Error("given up: nothing on its way")
 	}
-	env2 := &viewEnv{lang: "ru", loc: env.loc, tier: "free", withView: true}
+	env2 := &viewEnv{lang: "ru", loc: env.loc, tier: "free"}
 	env2.hold.Viewer(statusview.Viewer{Known: true, Present: true, Mbps: 24}, false, t0.Add(time.Second))
 	if v := env2.viewer(w, t0.Add(5*time.Second)); v.Known {
 		t.Errorf("given up: drawn %+v", v)
@@ -344,7 +344,7 @@ func TestViewEnv_ViewerHoldEndsWhenNothingIsOnItsWay(t *testing.T) {
 // catch a segment request open.
 func TestViewEnv_PagePlayerKeepsTheViewerAcrossAReopenInAnHLSGap(t *testing.T) {
 	ctx := context.Background()
-	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free", withView: true}
+	env := &viewEnv{lang: "ru", loc: i18n.New(os.DirFS("../../locales")).Localizer("ru"), tier: "free"}
 	w, _, clk := newTestWatch(sessionOpen{ch: make(chan api.SessionStatsData)}, sessionOpen{ch: make(chan api.SessionStatsData)})
 	w.start(ctx, testTarget)
 	w.opened(ctx, recv(t, w))

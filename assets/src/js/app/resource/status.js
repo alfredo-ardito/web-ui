@@ -275,10 +275,7 @@ av(async function() {
     // The file the plan box's download ETA prices: the page's, then the one
     // a file link picks (onSwap).
     let file = inner.dataset.statusFile || '';
-    // session=1: this page draws the chain, so the server builds the view and
-    // follows the viewer's own thp session for it (the Vault dashboard's rows
-    // open the same endpoint without it).
-    const url = () => `${langPrefix}/${resourceId}/status?_csrf=${encodeURIComponent(csrfToken)}&session=1${extra}` +
+    const url = () => `${langPrefix}/${resourceId}/status?_csrf=${encodeURIComponent(csrfToken)}${extra}` +
         (file ? `&file=${encodeURIComponent(file)}` : '');
 
     // Renewing gives nothing (lib/statusStream.js): the status says it is

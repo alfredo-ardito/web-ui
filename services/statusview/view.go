@@ -152,12 +152,10 @@ type Badge struct {
 }
 
 // BadgeEl is a Badge as a page places it: what partials/status/badge.html
-// renders -- the one badge element of the resource page's status block and
-// of every status pill on the Vault page -- and lib/statusBadge.js updates
-// in place. DescID is the id its words take when another element is
-// described by them (the resource page's chain, aria-describedby); "" where
-// nothing is, as on the Vault page, whose rows carry a badge each and an id
-// would repeat.
+// renders -- the badge element of the resource page's status block -- and
+// lib/statusBadge.js updates in place. DescID is the id its words take when
+// another element is described by them (the resource page's chain,
+// aria-describedby); "" where nothing is.
 type BadgeEl struct {
 	Badge
 	DescID string

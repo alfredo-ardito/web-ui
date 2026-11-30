@@ -2629,7 +2629,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
     <div class="uikit-rule">
       <strong>The badge is one element everywhere.</strong> <code>.tx-badge</code> is rendered only by
       <code>templates/partials/status/badge.html</code> (<code>status/badge</code>; its icons <code>status/badge_symbols</code>,
-      inside this block's sprite; <code>status/badge_sprite</code> for a page without it) and updated only by
+      inside this block's sprite) and updated only by
       <code>assets/src/js/lib/statusBadge.js</code>. The resource page's block has it in the chain's row; the Vault page
       (&sect;16) draws every status pill with it &mdash; the live rows from the dashboard stream's <code>badge</code>, the
       pledges' "Saved" / "Expiring" in its <code>vault</code> / <code>pink</code> tones. Tones: <code>muted</code>,

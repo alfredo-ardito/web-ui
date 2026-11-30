@@ -133,7 +133,7 @@ func TestStatusStream_PlanBurstShowsTheFactOnly(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 
 	fact, left := watchNoBox(t, msgs, fmt.Sprintf("a %d s burst", burst))
 	if !fact {
@@ -168,7 +168,7 @@ func TestStatusStream_PlanTailRaisesNoBox(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 
 	fact, left := watchNoBox(t, msgs, "a download that closed before the box")
 	if !fact {
@@ -207,7 +207,7 @@ func TestStatusStream_PlanYoungRingIsNotTheCap(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 
 	drawn := false
 	deadline := time.After(time.Duration(len(frames)+2) * time.Second)

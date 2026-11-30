@@ -62,7 +62,7 @@ func TestStatusStream_AvailabilityEndToEnd(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 
 	// While the stream settles nothing is blamed on the missing pieces:
 	// the first seconds of a swarm that downloads look the same.
@@ -139,7 +139,7 @@ func TestStatusStream_BadgeTenSecondsAfterTheLastPiece(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	start := time.Now()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 	lastPiece := time.Duration(pieces) * time.Second
 	chained := false
 	for {
@@ -207,7 +207,7 @@ func TestStatusStream_CompleteTorrentStaysCachedWhenTheStreamCloses(t *testing.T
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 	until(t, msgs, 5*time.Second, "caching", func(m map[string]any) bool { return m["state"] == "caching" })
 	m := until(t, msgs, 5*time.Second, "cached", func(m map[string]any) bool { return m["state"] == "cached" })
 	if get(m, "view", "key") != statusview.KeyCached || get(m, "view", "badge", "icon") != "check" {
@@ -271,7 +271,7 @@ func TestStatusStream_SeederRolloutMidDownloadReconnects(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	start := time.Now()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 	until(t, msgs, 5*time.Second, "caching", func(m map[string]any) bool { return m["state"] == "caching" })
 	deadline := time.After(12 * time.Second)
 	for {
@@ -316,7 +316,7 @@ func TestStatusStream_FirstMessageWaitsForTheFirstFrame(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 	m := until(t, msgs, 5*time.Second, "the first message", func(map[string]any) bool { return true })
 	if m["state"] != "caching" {
 		t.Errorf("first message: %v %v, want caching", m["state"], get(m, "view", "key"))
@@ -335,7 +335,7 @@ func TestStatusStream_FirstMessageWaitIsCapped(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	start := time.Now()
-	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1")
+	msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok")
 	until(t, msgs, firstStatusWait+2*time.Second, "the first message", func(map[string]any) bool { return true })
 	if at := time.Since(start); at < firstStatusWait-500*time.Millisecond {
 		t.Errorf("first message after %v, before the wait was over", at.Round(time.Millisecond))
@@ -359,7 +359,7 @@ func TestStatusStream_EveryMessageSaysSomethingNew(t *testing.T) {
 			`{"total":%d,"completed":%d,"peers":12,"seeders":4,"live":true,"pieces":[{"position":%d,"complete":true,"priority":0}]}`,
 			n<<20, (40+4*i)<<20, 40+i)})
 	}
-	for _, q := range []string{"&session=1", ""} {
+	for _, q := range []string{"", ""} {
 		t.Run("query"+q, func(t *testing.T) {
 			node := newFakeNode(t, nil, func(f *fakeNode) { f.stats = frames })
 			h := &Handler{api: testAPI(t, node.srv)}

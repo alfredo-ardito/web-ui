@@ -24,8 +24,8 @@ import (
 )
 
 // TorrentStatus represents the current combined status of a torrent. On the
-// wire (the status stream's message) it is only what the page and the Vault
-// dashboard read: state, progress, the piece bar, view or badge, final. The
+// wire (the status stream's message) it is only what the page reads: state,
+// progress, the piece bar and the view. The
 // rest is what the view is built from; sent too, it changed every second
 // with the smoothed rate and defeated the stream's dedup -- half the
 // messages of a moving download said nothing the page draws (2026-10-03).
@@ -71,16 +71,8 @@ type TorrentStatus struct {
 	// View is the transfer status as the resource page draws it — the
 	// chain "swarm ▸ cache ▸ you", the bar's mode, the hint or the plan
 	// box, the details popover — built by services/statusview and already
-	// localized. Only on the resource page's stream (?session=1), which
-	// also follows the viewer's own thp session; the Vault dashboard's rows
-	// read state, progress and Badge.
+	// localized.
 	View *statusview.View `json:"view,omitempty"`
-	// Badge is the view's badge alone, built the same way with no viewer
-	// (present): what the Vault dashboard's rows draw, in the very element
-	// the resource page's badge is (partials/status/badge.html,
-	// lib/statusBadge.js). Only on the dashboard's stream (no ?session=1);
-	// the page's has it in View.
-	Badge *statusview.Badge `json:"badge,omitempty"`
 	// swarmKnown: the seeder reported the swarm (withSwarm); zero seeders
 	// then mean zero, not "not asked".
 	swarmKnown bool
@@ -485,10 +477,6 @@ func (s *Handler) status(c *gin.Context) {
 	claims := api.GetClaimsFromContext(c)
 	// Read before the loop's goroutine starts: it must not touch c.
 	env := s.viewEnv(c, claims)
-	// The chain and the viewer's own link are asked for by the resource
-	// page, which draws them (?session=1); the Vault dashboard's rows open
-	// this stream too and would each hold a thp stream nobody looks at.
-	env.withView = c.Query("session") == "1"
 	// The file the page is on, whose size the download ETA prices; the
 	// whole torrent without one.
 	if f := c.Query("file"); len(f) <= maxFileParam {
@@ -575,9 +563,6 @@ type viewEnv struct {
 	signedIn bool
 	// claimCap is the cap in the viewer's own claims, Mbps; 0 — none.
 	claimCap float64
-	// withView: the resource page's stream — build the view and follow the
-	// viewer's thp session.
-	withView bool
 	file     string
 	// debug: a debugStatus preview — the plan box falls back to a sample
 	// offer on an instance without a catalog, so it can be reviewed.
@@ -613,10 +598,6 @@ func (s *Handler) viewEnv(c *gin.Context, claims *api.Claims) *viewEnv {
 // sends nothing -- and, since it ticks every second, the one second the
 // swarm's hold runs out does send the badge.
 //
-// The Vault dashboard's rows get the view's badge alone (Badge), built from
-// the same status with no viewer: they draw no viewer, and the reading is
-// never followed for them. The swarm's hold is theirs too, so a row does not
-// blink "waiting for missing pieces" in the gaps between a transfer's pieces.
 func (e *viewEnv) present(st *TorrentStatus, viewer, last statusview.Viewer, sizeBytes int64, bitrateMbps float64, now time.Time) {
 	if st.PiecesTotal > 0 {
 		st.PiecesLabel = i18n.TranslateWithLocalizerPlural(e.loc, "resource.status.pieces", st.PiecesTotal, map[string]any{"Done": st.PiecesDone, "Total": st.PiecesTotal})
@@ -627,16 +608,10 @@ func (e *viewEnv) present(st *TorrentStatus, viewer, last statusview.Viewer, siz
 		moving = vt.RateBps
 	}
 	held := e.hold.Swarm(moving, now)
-	if !e.withView {
-		b := e.build(st, statusview.Viewer{}, statusview.Viewer{}, 0, 0, false, held).Badge
-		st.Badge = &b
-	} else {
-		st.View = e.build(st, viewer, last, sizeBytes, bitrateMbps, false, held)
-	}
+	st.View = e.build(st, viewer, last, sizeBytes, bitrateMbps, false, held)
 	// The bar's data goes out exactly where a bar is drawn -- the view's
-	// word (statusview's bar), the one policy. The dashboard's rows draw
-	// none: it was three quarters of their bytes.
-	if st.View == nil || st.View.Bar.Mode != "pieces" {
+	// word (statusview's bar), the one policy.
+	if st.View.Bar.Mode != "pieces" {
 		st.Pieces, st.Active, st.Missing, st.PiecesLabel = "", "", "", ""
 	}
 }
@@ -658,7 +633,7 @@ func (e *viewEnv) last(w *sessionWatch, now time.Time) statusview.Viewer {
 }
 
 // initialView is the view the page renders before its status stream opens:
-// the Vault database's word only (prepareInitialStatus), an idle status read
+// the database's word only (prepareInitialStatus), an idle status read
 // as "not asked yet", the viewer's link not drawn. No reading, so no plan
 // box: the size the ETA would price does not matter yet.
 func (s *Handler) initialView(c *gin.Context, st *TorrentStatus) *statusview.View {
@@ -858,8 +833,8 @@ func debugPieces(pattern string) (fill, active []byte, total int) {
 const firstStatusWait = 3 * time.Second
 
 // statusLoop runs in a background goroutine, computing status updates and sending them to the channel.
-// For the resource page (env.withView) it also follows the viewer's own thp
-// session stream and puts the view on every status.
+// It also follows the viewer's own thp session stream and puts the view on
+// every status.
 func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID string, out chan<- statusMsg, env *viewEnv) {
 	defer close(out)
 
@@ -930,9 +905,7 @@ func (s *Handler) statusLoop(ctx context.Context, claims *api.Claims, resourceID
 			if !sendStatus() {
 				return
 			}
-			if env.withView {
-				sess.start(ctx, res.session)
-			}
+			sess.start(ctx, res.session)
 
 		case r := <-sess.results:
 			sess.opened(ctx, r)

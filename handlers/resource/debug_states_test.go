@@ -72,7 +72,7 @@ func TestDebugStatus_EveryDesignStateIsReachable(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&session=1&"+q)
+			msgs, _, _ := sseStream(ctx, t, srv.URL+"/"+ssHash+"/status?_csrf=tok&"+q)
 			m := until(t, msgs, 3*time.Second, "the preview", func(m map[string]any) bool { return m["view"] != nil })
 			if got := get(m, "view", "key"); got != viewKeyOf(design) {
 				t.Errorf("?%s: view key %v, want %s", q, got, viewKeyOf(design))

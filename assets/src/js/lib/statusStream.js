@@ -1,6 +1,5 @@
 // The life of the status streams a view keeps open (the resource page's one,
-// app/resource/status.js; one per live row of /vault, app/vault/progress.js)
-// -- renewing them when they are refused, giving up out loud when renewing
+// app/resource/status.js) -- renewing them when they are refused, giving up out loud when renewing
 // does not help, letting them go while nobody looks. The streams and what
 // they draw are the view's: it hands over how to open and close them.
 //
@@ -19,7 +18,7 @@
 // rather than freezing (CLAUDE.md: a missing capability is explained).
 //
 // Hidden for HIDDEN_CLOSE_MS (a tab left in the background): close(). The
-// server keeps a stream's loop, its Vault polling and its seeder and proxy
+// server keeps a stream's loop, its seeder and proxy
 // subscriptions for as long as it is open, and streams of an hour or more
 // were 73% of all stream time (3 h of logs, 2026-10-03). Visible again:
 // open() -- or a renewal, where the token it would open with has expired.
@@ -42,7 +41,7 @@ export const TOKEN_TTL_MS = 60 * 60 * 1000;
 // Returns { refused, spoke, stop }: the view calls refused() for a stream
 // the browser has CLOSED, spoke() for every message, stop() in its teardown.
 // Renewing and giving up stop it themselves; refused() after that is a
-// no-op (the other rows' streams of /vault, refused in the same second).
+// no-op.
 export function watchStatusStream(host, { open, close, teardown, dead, doc = document }) {
     host._streamTokenAt = Date.now();
     let retry = null;

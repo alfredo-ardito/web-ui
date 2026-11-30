@@ -1910,6 +1910,16 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         el.classList.toggle('wt-player--controls-visible', controlsVisible);
     }, [state.fullscreen, controlsVisible, containerEl]);
 
+    // Theatre dimming (player.css, html.wt-dimmed): the page around a film
+    // goes dark while it plays and its control bar has faded away, and comes
+    // back with the bar. Not for audio, not on a touch screen's tap-to-show
+    // alone (the bar's own timer is the trigger either way).
+    useEffect(() => {
+        const html = document.documentElement;
+        html.classList.toggle('wt-dimmed', !!(isVideo && showControls && state.playing && !controlsVisible && !state.fullscreen));
+        return () => html.classList.remove('wt-dimmed');
+    }, [isVideo, showControls, state.playing, controlsVisible, state.fullscreen]);
+
     return (
         <>
             {/* Resume prompt — ask user to continue or start over */}

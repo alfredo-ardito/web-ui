@@ -1623,16 +1623,16 @@ html.wt-wide body:not([data-iframe-height]) .wt-player-stage:has(.wt-player--vid
 }
 
 
-/* Theatre dimming (lib/player/dimSurroundings.js): while a film plays and the
-   pointer is off the player, a dark veil covers the page around it. The veil
+/* Theatre dimming (Player.jsx, html.wt-dimmed): while a film plays and the
+   control bar has faded away, a dark veil covers the page around it. The veil
    is the body's ::after, fixed over the window; the stage rises above it. The
-   veil takes no clicks, and the back-to-top button stays above it. */
+   navbar (z 30) stays above the veil, undimmed. The veil takes no clicks. */
 
 body::after {
     content: "";
     position: fixed;
     inset: 0;
-    z-index: 35;
+    z-index: 25;
     background: rgba(0, 0, 0, 0.82);
     opacity: 0;
     pointer-events: none;
@@ -1645,7 +1645,7 @@ html.wt-dimmed body::after {
 
 html.wt-dimmed .wt-player-stage {
     position: relative;
-    z-index: 36;
+    z-index: 26;
 }
 
 @media (prefers-reduced-motion: reduce) {

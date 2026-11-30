@@ -789,5 +789,6 @@
     "profile.subtitlePosition.title": "Posizione dei sottotitoli",
     "profile.subtitlePosition.desc": "Dove compaiono i sottotitoli nell’immagine. Salvata in questo browser; si può cambiare anche dal menu ⋮ del player.",
     "profile.subtitlePosition.sample": "Sottotitolo di esempio",
-    "profile.subtitlePosition.reset": "Posizione predefinita"
+    "profile.subtitlePosition.reset": "Posizione predefinita",
+    "common.showPassword": "Mostra password"
 }

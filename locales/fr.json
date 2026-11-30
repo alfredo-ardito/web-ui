@@ -789,5 +789,6 @@
     "profile.subtitlePosition.title": "Position des sous-titres",
     "profile.subtitlePosition.desc": "Où les sous-titres apparaissent sur l’image. Enregistrée dans ce navigateur ; modifiable aussi dans le menu ⋮ du lecteur.",
     "profile.subtitlePosition.sample": "Sous-titre d’exemple",
-    "profile.subtitlePosition.reset": "Position par défaut"
+    "profile.subtitlePosition.reset": "Position par défaut",
+    "common.showPassword": "Afficher le mot de passe"
 }

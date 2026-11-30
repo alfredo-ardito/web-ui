@@ -809,5 +809,6 @@
     "profile.subtitlePosition.title": "Poloha titulků",
     "profile.subtitlePosition.desc": "Kde se titulky zobrazují v obraze. Ukládá se v tomto prohlížeči; změnit ji lze i v nabídce ⋮ přehrávače.",
     "profile.subtitlePosition.sample": "Ukázkový titulek",
-    "profile.subtitlePosition.reset": "Výchozí poloha"
+    "profile.subtitlePosition.reset": "Výchozí poloha",
+    "common.showPassword": "Zobrazit heslo"
 }

@@ -779,5 +779,6 @@
     "profile.subtitlePosition.title": "字幕位置",
     "profile.subtitlePosition.desc": "字幕在画面中的显示位置。保存在此浏览器中；也可在播放器的 ⋮ 菜单中更改。",
     "profile.subtitlePosition.sample": "示例字幕",
-    "profile.subtitlePosition.reset": "默认位置"
+    "profile.subtitlePosition.reset": "默认位置",
+    "common.showPassword": "显示密码"
 }

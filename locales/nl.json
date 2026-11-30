@@ -789,5 +789,6 @@
     "profile.subtitlePosition.title": "Positie van ondertitels",
     "profile.subtitlePosition.desc": "Waar ondertitels in beeld verschijnen. Wordt in deze browser bewaard; ook te wijzigen in het ⋮-menu van de speler.",
     "profile.subtitlePosition.sample": "Voorbeeldondertitel",
-    "profile.subtitlePosition.reset": "Standaardpositie"
+    "profile.subtitlePosition.reset": "Standaardpositie",
+    "common.showPassword": "Wachtwoord tonen"
 }

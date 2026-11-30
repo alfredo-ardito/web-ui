@@ -789,5 +789,6 @@
     "profile.subtitlePosition.title": "Altyazı konumu",
     "profile.subtitlePosition.desc": "Altyazıların görüntüde nerede çıkacağı. Bu tarayıcıda saklanır; oynatıcının ⋮ menüsünden de değiştirilebilir.",
     "profile.subtitlePosition.sample": "Örnek altyazı",
-    "profile.subtitlePosition.reset": "Varsayılan konum"
+    "profile.subtitlePosition.reset": "Varsayılan konum",
+    "common.showPassword": "Şifreyi göster"
 }

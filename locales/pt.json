@@ -789,5 +789,6 @@
     "profile.subtitlePosition.title": "Posição das legendas",
     "profile.subtitlePosition.desc": "Onde as legendas aparecem na imagem. Guardada neste navegador; também pode ser alterada no menu ⋮ do player.",
     "profile.subtitlePosition.sample": "Legenda de exemplo",
-    "profile.subtitlePosition.reset": "Posição padrão"
+    "profile.subtitlePosition.reset": "Posição padrão",
+    "common.showPassword": "Mostrar senha"
 }

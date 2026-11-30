@@ -53,10 +53,6 @@ type Service struct {
 	client    *http.Client
 }
 
-func New(c *cli.Context) *Service {
-	return newService(c.String(siteKeyFlag), c.String(secretKeyFlag))
-}
-
 // NewAction is the verifier for the invisible widget on job starts; nil
 // when the pair is not configured, and then nothing is checked.
 func NewAction(c *cli.Context) *Service {

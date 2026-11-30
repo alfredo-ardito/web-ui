@@ -188,7 +188,6 @@ func (s *Helper) SeoFriendly(text string) string {
 type Helper struct {
 	assetsHost     string
 	assetsPath     string
-	useAuth        bool
 	domain         string
 	demoMagnet     string
 	demoTorrent    string

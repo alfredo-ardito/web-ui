@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -225,28 +223,4 @@ func (s *EnrichStream) updateStreamName(name string, availability *common.CheckA
 
 var servicesNames = map[models.StreamingBackendType]string{
 	models.StreamingBackendTypeWebtor: "WT",
-}
-
-// parseContentID splits Stremio's content id into its parts: "tt0898266" for
-// a movie, "tt0898266:5:14" for an episode.
-func parseContentID(contentID string) (string, *int, *int) {
-	parts := strings.Split(strings.TrimSpace(contentID), ":")
-	id := strings.TrimSpace(parts[0])
-	if id == "" || !strings.HasPrefix(id, "tt") {
-		// Library items use internal ids ("wt-<uuid>") which no external
-		// indexer can resolve.
-		return "", nil, nil
-	}
-	if len(parts) < 3 {
-		return id, nil, nil
-	}
-	season, err := strconv.Atoi(strings.TrimSpace(parts[1]))
-	if err != nil {
-		return id, nil, nil
-	}
-	episode, err := strconv.Atoi(strings.TrimSpace(parts[2]))
-	if err != nil {
-		return id, nil, nil
-	}
-	return id, &season, &episode
 }

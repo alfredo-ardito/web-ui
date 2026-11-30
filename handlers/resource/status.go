@@ -352,8 +352,6 @@ func (m *pieceMap) apply(ev api.EventData) {
 	}
 }
 
-func (m *pieceMap) known() bool { return len(m.complete) > 0 }
-
 // done counts complete pieces.
 func (m *pieceMap) done() int {
 	n := 0

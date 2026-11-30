@@ -115,32 +115,6 @@ func DeleteSeriesStatusBySource(ctx context.Context, db *pg.DB, userID uuid.UUID
 	return nil
 }
 
-// FilterWatchedSeriesIDs is the series counterpart to FilterWatchedMovieIDs.
-// A series is "watched" only when the user has a series-level row (manual
-// declaration or auto_all_episodes derivation). Partial per-episode progress
-// is not surfaced here — discover's marker means "the title is done".
-func FilterWatchedSeriesIDs(ctx context.Context, db *pg.DB, userID uuid.UUID, videoIDs []string) ([]string, error) {
-	if len(videoIDs) == 0 {
-		return nil, nil
-	}
-	var list []*SeriesStatus
-	err := db.Model(&list).
-		Context(ctx).
-		Column("video_id").
-		Where("user_id = ?", userID).
-		Where("video_id IN (?)", pg.In(videoIDs)).
-		Where("watched = true").
-		Select()
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to filter watched series ids")
-	}
-	out := make([]string, len(list))
-	for i, s := range list {
-		out[i] = s.VideoID
-	}
-	return out, nil
-}
-
 // ListAllSeriesStatuses returns every series_status row for a user, oldest first.
 // Used by the GDPR data-export.
 func ListAllSeriesStatuses(ctx context.Context, db *pg.DB, userID uuid.UUID) ([]*SeriesStatus, error) {

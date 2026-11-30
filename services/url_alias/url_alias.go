@@ -72,16 +72,6 @@ func (s *UrlAlias) resolve(ctx context.Context, url string) (*models.URLAlias, e
 	return au, nil
 }
 
-func (s *UrlAlias) Resolve(ctx context.Context, url string) (*models.URLAlias, error) {
-	target, err := s.codes.Get(url, func() (*models.URLAlias, error) {
-		return s.resolve(ctx, url)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return target, nil
-}
-
 func (s *UrlAlias) RegisterHandler(r *gin.Engine) {
 	gr := r.Group("/s")
 	gr.Use(cors.New(cors.Config{

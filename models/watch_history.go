@@ -480,17 +480,6 @@ func GetWatchedPaths(ctx context.Context, db *pg.DB, userID uuid.UUID, resourceI
 	return result, nil
 }
 
-func DeleteWatchHistory(ctx context.Context, db *pg.DB, userID uuid.UUID, resourceID string, path string) error {
-	_, err := db.Model((*WatchHistory)(nil)).
-		Context(ctx).
-		Where("user_id = ? AND resource_id = ? AND path = ?", userID, resourceID, path).
-		Delete()
-	if err != nil {
-		return errors.Wrap(err, "failed to delete watch history")
-	}
-	return nil
-}
-
 // SetWatchedForMovie flips watch_history.watched for every file a user has
 // played that maps (via movie + movie_metadata enrichment) to the given IMDB
 // video_id. Used by the user_video_status service to keep the per-file

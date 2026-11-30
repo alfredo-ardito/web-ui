@@ -50,22 +50,6 @@ func UpsertEpisodeStatus(ctx context.Context, db *pg.DB, s *EpisodeStatus) error
 	return nil
 }
 
-func GetEpisodeStatus(ctx context.Context, db *pg.DB, userID uuid.UUID, videoID string, season, episode int16) (*EpisodeStatus, error) {
-	var s EpisodeStatus
-	err := db.Model(&s).
-		Context(ctx).
-		Where("user_id = ? AND video_id = ? AND season = ? AND episode = ?", userID, videoID, season, episode).
-		Limit(1).
-		Select()
-	if err != nil {
-		if errors.Is(err, pg.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, errors.Wrap(err, "failed to get episode status")
-	}
-	return &s, nil
-}
-
 func DeleteEpisodeStatus(ctx context.Context, db *pg.DB, userID uuid.UUID, videoID string, season, episode int16) error {
 	_, err := db.Model((*EpisodeStatus)(nil)).
 		Context(ctx).

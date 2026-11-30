@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-
 )
 
 type thCtx struct{}
@@ -52,4 +51,3 @@ func TestWithHelperBoundMethods(t *testing.T) {
 		t.Fatalf("render mismatch:\n got=%q\nwant=%q", got, want)
 	}
 }
-

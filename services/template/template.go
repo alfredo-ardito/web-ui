@@ -126,13 +126,6 @@ type Context struct {
 	Err  error
 }
 
-func NewContext(_ *gin.Context, obj any, err error) any {
-	return &Context{
-		Data: obj,
-		Err:  err,
-	}
-}
-
 // defaultLayoutCacheCap bounds how many distinct request-supplied layout
 // bodies we keep parsed at once.
 //

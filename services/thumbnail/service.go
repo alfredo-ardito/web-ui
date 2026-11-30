@@ -42,12 +42,12 @@ import (
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
-	_ "golang.org/x/image/webp" // register webp decoder
 	cs "github.com/webtor-io/common-services"
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/web-ui/helpers"
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
+	_ "golang.org/x/image/webp" // register webp decoder
 )
 
 const (
@@ -704,11 +704,6 @@ func decodeDimensions(data []byte) (int, int) {
 	}
 	return cfg.Width, cfg.Height
 }
-
-// ContentTypeFor returns the HTTP Content-Type for serving a thumbnail
-// stored in `format`. Exposed so the OG-image handler can pass the
-// correct header when proxying raw thumbnails.
-func ContentTypeFor(format string) string { return contentTypeFor(format) }
 
 func contentTypeFor(format string) string {
 	switch strings.ToLower(format) {

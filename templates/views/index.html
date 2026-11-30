@@ -69,10 +69,6 @@
         </h1>
     </div>
 
-    <p class="relative z-10 text-lg text-w-sub max-w-[560px] mb-12 leading-relaxed">
-        {{ t $.Lang "home.subtitle" }}
-    </p>
-
     {{ if has . "Job" }}
     <div id="log-load" class="w-full max-w-[680px]" data-async-layout="{{`{{ template "load/progress" $ }}`}}">
         {{ template "load/progress" $ }}
@@ -87,13 +83,16 @@
     {{ end }}
 
     <!-- input area: a collapsed accordion, open for a failed submit so its error and the box are together -->
-    <details class="group relative z-10 w-full max-w-[680px] text-left"{{ if $.ErrKey }} open{{ end }}>
+    <details class="group relative z-10 w-full max-w-[680px] text-left mt-3"{{ if $.ErrKey }} open{{ end }}>
         <summary class="flex items-center justify-center gap-2 h-12 px-5 rounded-[14px] border border-w-line bg-base-300 text-w-sub font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:border-w-pink/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-w-pink">
             <svg class="w-5 h-5 shrink-0 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
             <span>{{ t $.Lang "home.openInput" }}</span>
             <svg class="w-4 h-4 shrink-0 text-w-muted transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </summary>
         <div class="pt-5">
+            <p class="text-lg text-w-sub max-w-[560px] mx-auto mb-6 text-center leading-relaxed">
+                {{ t $.Lang "home.subtitle" }}
+            </p>
             <!-- search -->
             <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" class="join w-full" data-async-target="main">
                 <div class="join-item flex items-center bg-base-300 border border-w-line rounded-l-[14px] flex-1 h-12 focus-within:border-w-pink focus-within:shadow-[0_0_40px_rgba(232,67,147,0.12)] transition-all">

@@ -105,8 +105,6 @@
     "profile.administration": "Správa",
     "profile.logout": "Odhlásit",
     "profile.exportData": "Stáhnout moje data",
-    "profile.deleteAccount": "Smazat účet",
-    "profile.deleteConfirm": "Jsi si jistý, že chceš smazat svůj účet? Tuto akci nelze vrátit. Všechna tvoje data, nastavení a integrace budou trvale odstraněny.",
     "profile.stremio.addonUrl": "URL addonu",
     "profile.stremio.copyUrl": "Zkopírovat URL",
     "profile.stremio.howTo": "Jak se připojit ke Stremio?",

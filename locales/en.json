@@ -106,8 +106,6 @@
     "profile.administration": "Administration",
     "profile.logout": "Log out",
     "profile.exportData": "Download my data",
-    "profile.deleteAccount": "Delete Account",
-    "profile.deleteConfirm": "Are you sure you want to delete your account? This action cannot be undone. All your data, settings, and integrations will be permanently removed.",
     "profile.stremio.addonUrl": "Addon URL",
     "profile.stremio.copyUrl": "Copy URL",
     "profile.stremio.howTo": "How to connect to Stremio?",

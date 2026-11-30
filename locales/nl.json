@@ -105,8 +105,6 @@
     "profile.administration": "Beheer",
     "profile.logout": "Uitloggen",
     "profile.exportData": "Mijn gegevens downloaden",
-    "profile.deleteAccount": "Account verwijderen",
-    "profile.deleteConfirm": "Weet je zeker dat je je account wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt. Al je gegevens, instellingen en integraties worden permanent verwijderd.",
     "profile.stremio.addonUrl": "Addon URL",
     "profile.stremio.copyUrl": "URL kopiëren",
     "profile.stremio.howTo": "Hoe verbind ik met Stremio?",

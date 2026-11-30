@@ -81,14 +81,11 @@
         <a href="{{ langPath $.Lang "/profile/export" }}" class="btn btn-ghost border border-w-line text-w-sub hover:text-w-text text-sm" data-umami-event="profile-export">
             {{ t $.Lang "profile.exportData" }}
         </a>
+        {{/* Single-user build: without an administrator password a logout only
+             signs the same visitor straight back in, so it appears once one is set. */}}
+        {{ if not $.OpenInstance }}
         <a href="{{ langPath $.Lang "/logout" }}" class="btn btn-ghost text-w-muted hover:text-error text-sm" data-async-target="main" data-umami-event="logout">{{ t $.Lang "profile.logout" }}</a>
-        <form method="post" action="{{ langPath $.Lang "/profile/delete" }}" data-async-target="main">
-            <button type="submit" class="btn btn-ghost text-w-muted hover:text-error text-xs"
-                data-umami-event="profile-delete"
-                onclick="return confirm('{{ t $.Lang "profile.deleteConfirm" }}')">
-                {{ t $.Lang "profile.deleteAccount" }}
-            </button>
-        </form>
+        {{ end }}
     </div>
   </div>
 </section>

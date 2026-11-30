@@ -105,8 +105,6 @@
     "profile.administration": "管理",
     "profile.logout": "退出登录",
     "profile.exportData": "下载我的数据",
-    "profile.deleteAccount": "删除账号",
-    "profile.deleteConfirm": "确定删除账号？此操作无法撤销，所有数据、设置和集成都将永久删除。",
     "profile.stremio.addonUrl": "插件地址",
     "profile.stremio.copyUrl": "复制地址",
     "profile.stremio.howTo": "如何连接 Stremio？",

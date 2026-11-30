@@ -114,7 +114,6 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, tm *template.Manager[*web.Co
 	r.GET("/profile", h.get)
 	gr := r.Group("/profile")
 	gr.Use(auth.HasAuth)
-	gr.POST("/delete", h.delete)
 	gr.GET("/export", h.export)
 	gr.POST("/settings", h.updateSettings)
 	gr.POST("/password", h.setPassword)
@@ -191,43 +190,6 @@ func (s *Handler) getAPICredentials(c *gin.Context) (*APICredentials, error) {
 		Endpoint: s.apiEndpoint,
 		Key:      at.Token.String(),
 	}, nil
-}
-
-var deleteUser = func(ctx context.Context, db *pg.DB, userID uuid.UUID) error {
-	return models.DeleteUser(ctx, db, userID)
-}
-
-// deletePrivateRecords deletes the private tracker records of the account
-// with site uid through rest-api's internal endpoint.
-var deletePrivateRecords = func(ctx context.Context, a *api.Api, uid string) error {
-	_, err := a.DeletePrivateTrackers(ctx, uid)
-	return err
-}
-
-func (s *Handler) delete(c *gin.Context) {
-	u := auth.GetUserFromContext(c)
-	db := s.pg.Get()
-	ctx := c.Request.Context()
-	// The private tracker records go first, while the session and the account are still there to try again
-	// from: once the row is gone, nothing deletes them. Either failing stops
-	// the deletion. The log names the account by its hash, never by uid.
-	if err := deletePrivateRecords(ctx, s.restAPI, api.GenerateSessionIDFromUser(u)); err != nil {
-		log.WithError(err).WithField("user_hash", auth.LogHash(u.ID)).Warn("account deletion: failed to delete private tracker records")
-		web.RedirectWithError(c, web.NewUserError("error.generic", err))
-		return
-	}
-	// End the session before the row goes: the /logout this redirects to
-	// still carried it, and the auth middleware resolved it by email into a
-	// fresh empty account -- deleting an account recreated it at once.
-	if err := auth.EndSession(c); err != nil {
-		web.RedirectWithError(c, err)
-		return
-	}
-	if err := deleteUser(ctx, db, u.ID); err != nil {
-		web.RedirectWithError(c, err)
-		return
-	}
-	c.Redirect(http.StatusFound, "/logout")
 }
 
 // buildExport is the pure-data level: load the full user record and assemble

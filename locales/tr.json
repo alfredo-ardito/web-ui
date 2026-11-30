@@ -105,8 +105,6 @@
     "profile.administration": "Yönetim",
     "profile.logout": "Çıkış yap",
     "profile.exportData": "Verilerimi indir",
-    "profile.deleteAccount": "Hesabı sil",
-    "profile.deleteConfirm": "Hesabını silmek istediğinden emin misin? Bu işlem geri alınamaz. Tüm verilerin, ayarların ve entegrasyonların kalıcı olarak silinecek.",
     "profile.stremio.addonUrl": "Addon URL'si",
     "profile.stremio.copyUrl": "URL'yi kopyala",
     "profile.stremio.howTo": "Stremio'ya nasıl bağlanılır?",

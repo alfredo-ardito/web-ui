@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
 import { loadPrefs, savePrefs, RATES } from '../player-prefs';
 import { createStallWatch } from '../stall-watch';
+import { install as installDim } from '../dimSurroundings';
 
 
 /**
@@ -237,6 +238,12 @@ export function usePlayerState(videoRef, containerRef, { duration: serverDuratio
             html.classList.remove('wt-wide');
         };
     }, [wide]);
+
+    // Theatre dimming while a film plays (player.css, html.wt-dimmed).
+    useEffect(() => {
+        if (!playing) return undefined;
+        return installDim();
+    }, [playing]);
 
     const toggleWide = useCallback(() => {
         const next = !wideRef.current;

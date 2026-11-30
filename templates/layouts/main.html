@@ -65,6 +65,9 @@
         <div id="footer" data-async-layout="{{`{{ template "footer" . }}`}}">
             {{ template "footer" . }}
         </div>
+        <button type="button" id="back-to-top" class="back-to-top" tabindex="-1" aria-label="{{ t $.Lang "common.backToTop" }}" title="{{ t $.Lang "common.backToTop" }}">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
         <div id="toast-container" class="toast toast-end toast-bottom z-toast" role="status" aria-live="assertive" aria-atomic="false"></div>
         {{/* Target for the navbar activation counter. It lives at body level,
              not inside <nav>: the navbar is backdrop-blur-xl, and a filtered

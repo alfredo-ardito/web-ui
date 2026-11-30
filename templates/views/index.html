@@ -45,25 +45,25 @@
 {{ define "main" }}
 {{ with .Data }}
 <!-- Hero Section -->
-<section class="flex flex-col items-center text-center relative overflow-hidden pt-[120px] pb-16 px-3 sm:px-6">
+<section class="flex flex-col items-center text-center relative overflow-hidden pt-[96px] pb-10 px-3 sm:px-6">
     {{ template "hero_backdrop" }}
 
     <!-- big logo -->
-    <div class="hero-logo font-logo text-[clamp(4rem,10vw,6.5rem)] font-light tracking-tight leading-none mb-7 relative z-10">
+    <div class="hero-logo font-logo text-[clamp(2.75rem,6vw,4rem)] font-light tracking-tight leading-none mb-4 relative z-10">
         <a href="{{ langPath $.Lang "/" }}" data-async-target="main" class="no-underline">
             web<span class="text-w-pink">tor</span>
         </a>
     </div>
 
     <!-- Homepage hero -->
-    <div class="badge badge-lg bg-w-pink/10 border-w-pink/30 text-w-pinkL gap-2 py-3 px-5 mb-8 relative z-10 text-sm font-medium max-sm:text-xs max-sm:py-2 max-sm:px-3 max-sm:h-auto max-sm:whitespace-normal">
+    <div class="badge badge-lg bg-w-pink/10 border-w-pink/30 text-w-pinkL gap-2 py-2 px-4 mb-5 relative z-10 text-sm font-medium max-sm:text-xs max-sm:py-2 max-sm:px-3 max-sm:h-auto max-sm:whitespace-normal">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
         {{ t $.Lang "home.badge" }}
     </div>
 
     <div class="relative w-full flex flex-col items-center">
         {{ template "hero_wave" }}
-        <h1 class="hero-title relative z-10 text-[clamp(2.8rem,6vw,4.5rem)] font-extrabold tracking-tighter leading-[1.1] max-w-[780px] mb-5">
+        <h1 class="hero-title relative z-10 text-[clamp(1.6rem,3.4vw,2.4rem)] font-extrabold tracking-tighter leading-[1.15] max-w-[780px] mb-4">
             <span class="block text-balance">{{ t $.Lang "home.heading" }}</span>
             <span class="block text-balance gradient-text">{{ t $.Lang "home.headingAccent" }}</span>
         </h1>

@@ -498,6 +498,7 @@
     "player.exitFullscreen": "Exit Fullscreen",
     "player.stretch": "Stretch to window width",
     "player.normalWidth": "Back to page width",
+    "common.backToTop": "Back to top",
     "player.subtitlesAndAudio": "Subtitles & Audio",
     "player.speed": "Playback speed",
     "player.settings": "Settings",

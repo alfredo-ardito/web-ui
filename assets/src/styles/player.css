@@ -1621,3 +1621,33 @@ html.wt-wide body:not([data-iframe-height]) .wt-player-stage:has(.wt-player--vid
     border-radius: 0;
     box-shadow: none;
 }
+
+
+/* Theatre dimming (lib/player/dimSurroundings.js): while a film plays and the
+   pointer is off the player, a dark veil covers the page around it. The veil
+   is the body's ::after, fixed over the window; the stage rises above it. The
+   veil takes no clicks, and the back-to-top button stays above it. */
+
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgba(0, 0, 0, 0.82);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+}
+
+html.wt-dimmed body::after {
+    opacity: 1;
+}
+
+html.wt-dimmed .wt-player-stage {
+    position: relative;
+    z-index: 36;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body::after { transition: none; }
+}

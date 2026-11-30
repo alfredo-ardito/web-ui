@@ -81,6 +81,23 @@ export function ExitFullscreenIcon() {
     );
 }
 
+// Stretch to the window's width: arrows out to both sides; the way back, in.
+export function WideIcon() {
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-full h-full">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h18M3 12l3.5-3.5M3 12l3.5 3.5M21 12l-3.5-3.5M21 12l-3.5 3.5M3 5.25v13.5M21 5.25v13.5" />
+        </svg>
+    );
+}
+
+export function NarrowIcon() {
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-full h-full">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h6M9 12 5.5 8.5M9 12l-3.5 3.5M21 12h-6M15 12l3.5-3.5M15 12l3.5 3.5M12 5.25v13.5" />
+        </svg>
+    );
+}
+
 export function CaptionsIcon() {
     return (
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-full h-full">

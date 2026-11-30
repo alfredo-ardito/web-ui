@@ -445,6 +445,8 @@
     "player.seek": "Posun",
     "player.fullscreen": "Celá obrazovka",
     "player.exitFullscreen": "Ukončit celou obrazovku",
+    "player.stretch": "Roztáhnout na šířku okna",
+    "player.normalWidth": "Zpět na šířku stránky",
     "player.subtitlesAndAudio": "Titulky a audio",
     "player.speed": "Rychlost přehrávání",
     "player.settings": "Nastavení",

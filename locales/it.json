@@ -427,6 +427,8 @@
     "player.seek": "Cerca",
     "player.fullscreen": "Schermo intero",
     "player.exitFullscreen": "Esci da schermo intero",
+    "player.stretch": "Estendi alla larghezza della finestra",
+    "player.normalWidth": "Torna alla larghezza della pagina",
     "player.subtitlesAndAudio": "Sottotitoli e audio",
     "player.speed": "Velocità di riproduzione",
     "player.settings": "Impostazioni",

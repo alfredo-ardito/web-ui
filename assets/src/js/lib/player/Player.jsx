@@ -2093,6 +2093,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                     muted={state.muted}
                     rate={state.rate}
                     fullscreen={state.fullscreen}
+                    wide={state.wide}
                     buffered={state.buffered}
                     seeking={sessionSeeking}
                     onTogglePlay={togglePlay}
@@ -2101,6 +2102,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                     onRateChange={(r) => { if (r !== state.rate) track('player-speed', { rate: r, source: 'menu' }); state.setRate(r); }}
                     onToggleMute={state.toggleMute}
                     onToggleFullscreen={state.toggleFullscreen}
+                    onToggleWide={state.toggleWide}
                     onCaptionsClick={handleCaptionsClick}
                     onNext={next ? () => goNext('button') : null}
                     nextBusy={nextLoading}

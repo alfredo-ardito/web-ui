@@ -427,6 +427,8 @@
     "player.seek": "Avançar",
     "player.fullscreen": "Tela cheia",
     "player.exitFullscreen": "Sair da tela cheia",
+    "player.stretch": "Esticar à largura da janela",
+    "player.normalWidth": "Voltar à largura da página",
     "player.subtitlesAndAudio": "Legendas e áudio",
     "player.speed": "Velocidade de reprodução",
     "player.settings": "Configurações",

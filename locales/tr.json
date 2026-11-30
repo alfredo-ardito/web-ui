@@ -427,6 +427,8 @@
     "player.seek": "Ara",
     "player.fullscreen": "Tam ekran",
     "player.exitFullscreen": "Tam ekrandan çık",
+    "player.stretch": "Pencere genişliğine uzat",
+    "player.normalWidth": "Sayfa genişliğine dön",
     "player.subtitlesAndAudio": "Altyazı ve ses",
     "player.speed": "Oynatma hızı",
     "player.settings": "Ayarlar",

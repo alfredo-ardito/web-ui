@@ -1599,3 +1599,25 @@ button.wt-buffering-pill:focus-visible {
    the audio controls, exist only on the main site, where that stylesheet is
    loaded; the embed has no "next". */
 
+
+/* The stretched picture (the control bar's "stretch" button, html.wt-wide,
+   kept per browser): the player's stage leaves the page's column for the
+   window's whole width, as the phone-landscape rule above does, and the film
+   is held to what fits under the navbar so its controls stay on screen --
+   object-fit letterboxes it on the player's black. Not in an embed, and not
+   in fullscreen (the UA's own rules). 100vw counts a classic scrollbar, so the
+   width is the window's less --wt-sbw, which the player sets (usePlayerState). */
+
+html.wt-wide body:not([data-iframe-height]) .wt-player-stage:has(.wt-player--video):not(:fullscreen):not(:-webkit-full-screen) {
+    width: calc(100vw - var(--wt-sbw, 0px));
+    margin-left: calc(50% - (100vw - var(--wt-sbw, 0px)) / 2);
+    margin-right: calc(50% - (100vw - var(--wt-sbw, 0px)) / 2);
+    background: #000;
+}
+
+html.wt-wide body:not([data-iframe-height]) .wt-player-stage:has(.wt-player--video):not(:fullscreen):not(:-webkit-full-screen) .wt-player--video {
+    max-height: calc(100vh - 72px - 1.5rem);
+    max-height: calc(100dvh - 72px - 1.5rem);
+    border-radius: 0;
+    box-shadow: none;
+}

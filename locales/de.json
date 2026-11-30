@@ -427,6 +427,8 @@
     "player.seek": "Suchen",
     "player.fullscreen": "Vollbild",
     "player.exitFullscreen": "Vollbild verlassen",
+    "player.stretch": "Auf Fensterbreite dehnen",
+    "player.normalWidth": "Zurück zur Seitenbreite",
     "player.subtitlesAndAudio": "Untertitel & Audio",
     "player.speed": "Wiedergabegeschwindigkeit",
     "player.settings": "Einstellungen",

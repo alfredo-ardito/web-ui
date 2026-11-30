@@ -427,6 +427,8 @@
     "player.seek": "Zoeken",
     "player.fullscreen": "Volledig scherm",
     "player.exitFullscreen": "Volledig scherm verlaten",
+    "player.stretch": "Uitrekken tot venstrebreedte",
+    "player.normalWidth": "Terug naar paginabreedte",
     "player.subtitlesAndAudio": "Ondertitels & audio",
     "player.speed": "Afspeelsnelheid",
     "player.settings": "Instellingen",

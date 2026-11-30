@@ -21,10 +21,14 @@ export function usePlayerState(videoRef, containerRef, { duration: serverDuratio
     const [volume, setVolumeState] = useState(1);
     const [muted, setMutedState] = useState(false);
     const [rate, setRateState] = useState(1);
+    // The picture stretched to the window's width: a page-wide look, so it is
+    // a class on <html> (player.css) and a choice kept per browser.
+    const [wide, setWide] = useState(() => loadPrefs().wide);
     const [fullscreen, setFullscreen] = useState(() => !!(document.fullscreenElement || document.webkitFullscreenElement));
     const [loading, setLoading] = useState(true);
     const [buffered, setBuffered] = useState(0);
 
+    const wideRef = useRef(wide);
     const rafRef = useRef(null);
     const stalledRef = useRef(false);
     const offsetRef = useRef(seekOffset);
@@ -217,6 +221,30 @@ export function usePlayerState(videoRef, containerRef, { duration: serverDuratio
         video.muted = !video.muted;
     }, [videoRef]);
 
+    useEffect(() => {
+        const html = document.documentElement;
+        html.classList.toggle('wt-wide', wide);
+        if (!wide) return () => html.classList.remove('wt-wide');
+        // 100vw counts a classic scrollbar: the stretch is the window's width
+        // less that (--wt-sbw, player.css), so it neither cuts the picture's
+        // left edge nor scrolls the page sideways.
+        const measure = () => html.style.setProperty('--wt-sbw', `${Math.max(0, window.innerWidth - html.clientWidth)}px`);
+        measure();
+        window.addEventListener('resize', measure);
+        return () => {
+            window.removeEventListener('resize', measure);
+            html.style.removeProperty('--wt-sbw');
+            html.classList.remove('wt-wide');
+        };
+    }, [wide]);
+
+    const toggleWide = useCallback(() => {
+        const next = !wideRef.current;
+        wideRef.current = next;
+        savePrefs({ wide: next });
+        setWide(next);
+    }, []);
+
     const toggleFullscreen = useCallback(() => {
         const container = containerRef.current;
         if (!container) return;
@@ -240,8 +268,8 @@ export function usePlayerState(videoRef, containerRef, { duration: serverDuratio
     }, [containerRef]);
 
     return {
-        playing, currentTime, duration, volume, muted, rate, fullscreen, loading, buffered,
-        togglePlay, seekTo, setVolume, setRate, toggleMute, toggleFullscreen,
+        playing, currentTime, duration, volume, muted, rate, fullscreen, wide, loading, buffered,
+        togglePlay, seekTo, setVolume, setRate, toggleMute, toggleFullscreen, toggleWide,
         setDuration, setCurrentTime,
     };
 }

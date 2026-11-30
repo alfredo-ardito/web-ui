@@ -1,4 +1,4 @@
-import { PlayIcon, PauseIcon, NextIcon, FullscreenIcon, ExitFullscreenIcon, CaptionsIcon } from './icons';
+import { PlayIcon, PauseIcon, NextIcon, FullscreenIcon, ExitFullscreenIcon, CaptionsIcon, WideIcon, NarrowIcon } from './icons';
 import { ProgressBar } from './ProgressBar';
 import { TimeDisplay } from './TimeDisplay';
 import { VolumeControl } from './VolumeControl';
@@ -11,8 +11,8 @@ import { t } from './i18n';
  * Assembled from sub-components. Features are toggled via props.
  */
 export function Controls({
-    playing, currentTime, duration, volume, muted, rate, fullscreen, buffered, seeking,
-    onTogglePlay, onSeek, onVolumeChange, onRateChange, onToggleMute, onToggleFullscreen,
+    playing, currentTime, duration, volume, muted, rate, fullscreen, wide, buffered, seeking,
+    onTogglePlay, onSeek, onVolumeChange, onRateChange, onToggleMute, onToggleFullscreen, onToggleWide,
     onCaptionsClick, onNext, nextLabel, nextBusy, autoplayNext, onToggleAutoplayNext,
     onCompatMode, isVideo, features,
 }) {
@@ -71,6 +71,12 @@ export function Controls({
                     {features.advancedtracks && (
                         <button type="button" class="wt-player-btn" onClick={onCaptionsClick} aria-label={t('player.subtitlesAndAudio')}>
                             <CaptionsIcon />
+                        </button>
+                    )}
+
+                    {features.fullscreen && isVideo && onToggleWide && (
+                        <button type="button" class="wt-player-btn wt-player-btn--wide" onClick={onToggleWide} aria-pressed={wide ? 'true' : 'false'} aria-label={wide ? t('player.normalWidth') : t('player.stretch')} title={wide ? t('player.normalWidth') : t('player.stretch')}>
+                            {wide ? <NarrowIcon /> : <WideIcon />}
                         </button>
                     )}
 

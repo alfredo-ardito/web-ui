@@ -12,16 +12,16 @@ test('what was saved comes back', () => {
     assert.deepEqual(loadPrefs(s), DEFAULTS);
     assert.equal(savePrefs({ volume: 0.4 }, s), true);
     assert.equal(savePrefs({ rate: 1.5 }, s), true);
-    assert.deepEqual(loadPrefs(s), { volume: 0.4, muted: false, rate: 1.5, autoplayNext: true }, 'a patch keeps the other fields');
+    assert.deepEqual(loadPrefs(s), { volume: 0.4, muted: false, rate: 1.5, autoplayNext: true, wide: false }, 'a patch keeps the other fields');
 });
 
 test('a stored value that is not ours reads as the default, field by field', () => {
     assert.deepEqual(loadPrefs(mem({ 'wt-player-prefs': 'not json' })), DEFAULTS);
     assert.deepEqual(loadPrefs(mem({ 'wt-player-prefs': '[1,2]' })), DEFAULTS);
     const s = mem({ 'wt-player-prefs': JSON.stringify({ volume: 7, muted: 'yes', rate: 16 }) });
-    assert.deepEqual(loadPrefs(s), { volume: 1, muted: false, rate: 1, autoplayNext: true }, 'clamped / ignored, never trusted');
+    assert.deepEqual(loadPrefs(s), { volume: 1, muted: false, rate: 1, autoplayNext: true, wide: false }, 'clamped / ignored, never trusted');
     const ok = mem({ 'wt-player-prefs': JSON.stringify({ volume: 0.25, muted: true, rate: 3 }) });
-    assert.deepEqual(loadPrefs(ok), { volume: 0.25, muted: true, rate: 1, autoplayNext: true }, 'one bad field does not drop the good ones');
+    assert.deepEqual(loadPrefs(ok), { volume: 0.25, muted: true, rate: 1, autoplayNext: true, wide: false }, 'one bad field does not drop the good ones');
 });
 
 test('no storage, or a storage that throws, never breaks the player', () => {
@@ -59,4 +59,12 @@ test('the subtitle delay is remembered per file, zero is forgotten, and the map 
     assert.equal(kept.includes('f59'), true);
     assert.equal(loadSubtitleDelay('x', null), 0);
     assert.equal(loadSubtitleDelay('res:a.mkv', mem({ 'wt-sub-delay': '"junk"' })), 0);
+});
+
+test('the stretched-picture choice is remembered, and only a boolean is believed', () => {
+    const s = mem();
+    savePrefs({ wide: true }, s);
+    assert.equal(loadPrefs(s).wide, true);
+    assert.equal(loadPrefs(mem({ 'wt-player-prefs': JSON.stringify({ wide: 'yes' }) })).wide, false);
+    assert.equal(loadPrefs(null).wide, false);
 });

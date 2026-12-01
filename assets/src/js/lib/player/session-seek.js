@@ -105,8 +105,8 @@ export function createSessionSeeker({ hls, videoEl, sessionSeekUrl, sourceUrl, o
             if (!isNative && !videoEl.paused && typeof videoEl.pause === 'function') videoEl.pause();
 
             const savedAudioTrack = hls ? hls.audioTrack : -1;
-            // hls.js flips element-backed <track>s (user uploads,
-            // OpenSubtitles, external) to 'disabled' and clears their cue
+            // hls.js flips element-backed <track>s (OpenSubtitles,
+            // external) to 'disabled' and clears their cue
             // lists while reprocessing the media element on loadSource() —
             // snapshot mode and cues so the active selection survives.
             const trackEls = [...videoEl.querySelectorAll('track')];

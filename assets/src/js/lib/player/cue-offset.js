@@ -1,7 +1,7 @@
 /**
  * Session-timeline compensation for element-backed text tracks.
  *
- * Side-loaded subtitles (<track>: user uploads, OpenSubtitles, external)
+ * Side-loaded subtitles (<track>: OpenSubtitles, external)
  * carry cue times in absolute movie time. A transcoder session that starts
  * mid-movie (resume, seek) exposes a media timeline that begins at zero, so
  * without compensation those cues can never become active. The authored

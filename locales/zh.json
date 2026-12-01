@@ -150,7 +150,7 @@
     "profile.settings.resolutions": "首选分辨率",
     "profile.settings.dragHint": "拖动以调整优先顺序",
     "profile.settings.discoverOnly": "仅用于 Discover",
-    "profile.settings.discoverOnlyDesc": "启用后，你配置的插件和索引器仅用于在 Discover 页面浏览内容并将其加入媒体库。Stremio 应用只显示媒体库中的播放来源，也就是你已添加的种子。",
+    "profile.settings.discoverOnlyDesc": "启用后，你配置的插件仅用于在 Discover 页面浏览内容并将其加入媒体库。Stremio 应用只显示媒体库中的播放来源，也就是你已添加的种子。",
     "profile.settings.discoverOnlyHint": "适合在网页版 Discover 中浏览和收藏内容，再通过电视上的 Stremio 播放，避免其他插件结果挤满列表。",
     "profile.settings.preferredLanguage": "首选语言",
     "profile.settings.preferredLanguageDesc": "隐藏标题中未标注此语言的 Stremio 插件播放来源。媒体库中的项目始终显示。 当 Discover 中的语言筛选（例如 YTS 旁边）没有值时，也会据此预先选中。",

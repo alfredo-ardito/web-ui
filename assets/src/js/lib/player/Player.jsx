@@ -224,7 +224,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             .catch(() => {}); // ignore — offset stays 0
     }, []);
 
-    // Element-backed subtitle tracks (user uploads, OpenSubtitles, external)
+    // Element-backed subtitle tracks (OpenSubtitles, external)
     // carry cues in absolute movie time, while a transcoder session that
     // starts mid-movie (resume, seek) exposes a timeline that begins at
     // zero. Shift the cues by the session offset — and re-shift tracks that
@@ -1418,7 +1418,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         paintSubDelay();
         // Opening the picker is the one moment the viewer is guaranteed to
         // be looking at it, and plenty can have moved while it was closed:
-        // an audio switch re-picking the subtitle, an upload, a translation
+        // an audio switch re-picking the subtitle, a translation
         // the viewer started. Recompute the counts, the dot and both
         // "Now:" lines against what is actually playing.
         const modal = document.getElementById('subtitles');

@@ -2,7 +2,7 @@
  * The picker is the single source of truth for what is on screen, and this
  * module is the one place that writes that answer into the two things that
  * can draw subtitles: hls.js (embedded tracks, from the manifest) and the
- * media element's own <track>s (side-loaded — uploads, OpenSubtitles,
+ * media element's own <track>s (side-loaded — OpenSubtitles,
  * sidecars, AI translations).
  *
  * Why a module of its own, and why "disabled" everywhere:
@@ -43,7 +43,7 @@
  * manifest track to a TextTrack on lang plus a case-insensitive
  * `label === name` (subtitleTrackMatchesTextTrack), and a side-loaded
  * data-label — a release name, "Portuguese · AI" — never equals a manifest
- * track's name ("Full (rus)"). An upload named exactly like an embedded
+ * track's name ("Full (rus)"). A side-loaded track named exactly like an embedded
  * track, in the same language, would match: hls.js would switch its own
  * track back on, we would switch it off, and the next change event would
  * do it again for as long as the page lives.

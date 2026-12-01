@@ -562,7 +562,7 @@ export function useSubtitleTranslation({ videoRef, videoEl, trackContainer, trac
             lang,
             // Which human track the machine works from: a translation of
             // an OpenSubtitles imdb match is a weaker claim than one of
-            // the viewer's own upload.
+            // a track that came with the file.
             source: el.getAttribute('data-source-badge') || '',
         });
         // The pause/visibility listeners below see transitions, not state,

@@ -244,7 +244,7 @@ export function remapTrackGroup(elements, hlsTracks) {
  * Initialize default audio/subtitle tracks from DOM data-default attributes.
  *
  * The subtitle half goes through applySubtitleSelection, which is what makes
- * a side-loaded default (an upload, an OpenSubtitles track, a translation
+ * a side-loaded default (an OpenSubtitles track, a translation
  * restored from an earlier session) turn hls.js's own subtitles OFF here.
  * Reading `data-mp-id` and stopping when there was none used to leave
  * `subtitleDisplay` at hls.js's default of `true` with no track selected —

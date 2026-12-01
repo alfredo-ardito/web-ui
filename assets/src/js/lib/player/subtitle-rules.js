@@ -5,7 +5,7 @@
 // change.
 //
 // The ladder itself is NOT reimplemented here: the server renders its
-// ladderRank as data-rank on every item (0 user upload, 1 embedded,
+// ladderRank as data-rank on every item (0 user upload, no longer produced; 1 embedded,
 // 2 sidecar, 3 OpenSubtitles by hash, 4 OpenSubtitles by imdb id, 5 AI
 // translation, 9 unknown) and this module only compares those numbers.
 // One ladder, one place to change it.

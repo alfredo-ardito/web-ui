@@ -1,6 +1,6 @@
 // Pure helpers behind the Umami events that measure the subtitle
 // ladder (spec: docs/superpowers/specs/2026-09-12-auto-subtitles-design.md).
-// Levels: 0 user upload, 1 embedded, 2 sidecar in torrent / embed
+// Levels: 0 user upload (no longer produced), 1 embedded, 2 sidecar in torrent / embed
 // external, 3 OpenSubtitles matched by file hash, 4 OpenSubtitles by
 // IMDb id, 5 AI translation of another track. Lower is better; whisper
 // transcription (phase 3) will take 6.
@@ -85,7 +85,7 @@ export function selectEventData(el) {
 // `defaultLang` is the base language of the track that plays: '' with
 // subtitles off, 'und' for a track whose language the source never
 // declared (an untagged embedded stream the server labels English --
-// data-lang-guessed -- or an upload with none). `level` cannot answer "which
+// data-lang-guessed -- or a side-loaded track with none). `level` cannot answer "which
 // rule chose it": it is the best level on the list, not the level of what
 // plays. With the English track beside a translation offer (2026-09-28) the
 // rule's reach is `needed && defaultLang === 'en'` on sessions with a

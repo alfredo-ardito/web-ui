@@ -354,19 +354,24 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
     // --- Search ---
     const exitSearch = useCallback(() => {
         abortCatalog();
+        // The catalog the search was started from, else the first one: the
+        // same choice EXIT_SEARCH makes in the reducer.
+        const cur = state.selectedCatalog;
+        const stillThere = cur && state.selectedType && getCatalogsForType(state.catalogs, state.selectedType)
+            .some(c => c.baseUrl === cur.baseUrl && c.id === cur.id);
+        const type = stillThere ? state.selectedType : (getTypes(state.catalogs)[0] || null);
+        const catalog = stillThere ? cur : (type ? getCatalogsForType(state.catalogs, type)[0] : null);
+        const start = stillThere
+            ? { genre: state.selectedGenre, extras: state.selectedExtras }
+            : startFor(catalog);
         if (!url.isPopstate.current) {
-            const types = getTypes(state.catalogs);
-            const type = types[0] || null;
-            const catalog = type ? getCatalogsForType(state.catalogs, type)[0] : null;
             url.push({
-                type, 'catalog-base': client.addonKey(catalog?.baseUrl), 'catalog-id': catalog?.id, ...filterParams(catalog, startFor(catalog)),
+                type, 'catalog-base': client.addonKey(catalog?.baseUrl), 'catalog-id': catalog?.id, ...filterParams(catalog, start),
                 search: null, 'search-type': null, id: null, season: null, episode: null,
             });
         }
-        const first = getCatalogsForType(state.catalogs, getTypes(state.catalogs)[0])[0] || null;
-        const start = startFor(first);
         dispatch({ type: 'EXIT_SEARCH', genre: start.genre, extras: start.extras });
-    }, [state.catalogs]);
+    }, [state.catalogs, state.selectedCatalog, state.selectedType, state.selectedGenre, state.selectedExtras]);
 
     const performSearch = useCallback(async (query) => {
         query = query.trim();
@@ -867,9 +872,9 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         }
 
         // The type and catalog checks compare the URL against `base`, the
-        // state as the dispatches below leave it: EXIT_SEARCH and
-        // SELECT_TYPE land on the type's first catalog, so comparing
-        // against `cur` (taken before them) would keep that one.
+        // state as the dispatches below leave it (EXIT_SEARCH resets the
+        // search and may change the selection), so comparing against `cur`
+        // (taken before them) could keep a stale one.
         let base = cur;
 
         // If no search param but currently in search mode — exit search

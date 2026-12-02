@@ -483,3 +483,32 @@ test('a back step across types opens the catalog it names, though the page shows
     await until(() => urlParam('type') === 'series' && shows(root, 'SNew 0'), 'series New again');
     assert.equal(urlParam('catalog-id'), 'year');
 });
+
+test('leaving a search returns to the catalog it was started from, not the first one', async () => {
+    const root = open(new URLSearchParams({ type: 'movie' }), [{ id: '', url: TWIN }], [TWIN]);
+    await until(() => shows(root, 'MTop 0'), 'movie Popular');
+    choose(root.querySelector('select'), `${TWIN}::year`);
+    await until(() => shows(root, 'MNew 0'), 'movie New');
+    typeSearch(root, 'matrix');
+    await until(() => urlParam('search') === 'matrix' && noResults(root), 'search');
+    typeSearch(root, '');
+    await until(() => urlParam('search') == null && shows(root, 'MNew 0'), 'New again');
+    assert.equal(urlParam('catalog-id'), 'year');
+    assert.equal(root.querySelector('select').value, `${TWIN}::year`);
+});
+
+test('the X button of the search returns to the addon catalog it was started from', async () => {
+    const root = open(new URLSearchParams({ type: 'movie' }));
+    await until(() => shows(root, 'One'), 'Cinemeta first');
+    choose(root.querySelector('select'), `${ADDON}::popular`);
+    await until(() => shows(root, 'Two') && param() === KEY, 'addon catalog');
+    typeSearch(root, 'matrix');
+    await until(() => urlParam('search') === 'matrix', 'search');
+    await new Promise((r) => setTimeout(r, 100));
+    searchInput(root).parentElement.querySelector('button').click();
+    await until(() => urlParam('search') == null, 'search gone');
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(param(), KEY, 'URL names the addon');
+    assert.equal(root.querySelector('select').value, `${ADDON}::popular`);
+    assert.ok(shows(root, 'Two'), 'its items show');
+});

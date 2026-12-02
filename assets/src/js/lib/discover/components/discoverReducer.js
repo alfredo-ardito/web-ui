@@ -224,13 +224,23 @@ export function discoverReducer(state, action) {
         case 'SELECT_SEARCH_TYPE':
             return { ...state, searchType: action.searchType };
         case 'EXIT_SEARCH': {
+            // Back to the catalog the search was started from: search leaves
+            // the selection alone, so it is still there. Only when that
+            // catalog is gone (addon removed meanwhile) or nothing was
+            // selected does it fall to the first type and catalog.
             const types = getTypes(state.catalogs);
-            const selectedType = types[0] || null;
-            const selectedCatalog = selectedType ? getCatalogsForType(state.catalogs, selectedType)[0] : null;
+            const cur = state.selectedCatalog;
+            const stillThere = cur && state.selectedType && getCatalogsForType(state.catalogs, state.selectedType)
+                .some(c => c.baseUrl === cur.baseUrl && c.id === cur.id);
+            const selectedType = stillThere ? state.selectedType : (types[0] || null);
+            const selectedCatalog = stillThere ? cur : (selectedType ? getCatalogsForType(state.catalogs, selectedType)[0] : null);
+            // Filters the caller names win; otherwise the ones it was left on.
+            const genre = 'genre' in action ? action.genre : (stillThere ? state.selectedGenre : null);
+            const extras = 'extras' in action ? action.extras : (stillThere ? state.selectedExtras : {});
             return {
                 ...state,
                 isSearchMode: false, searchQuery: '', searchResults: [], searchType: 'all', searchLoading: false,
-                selectedType, selectedCatalog, selectedGenre: genreFor(selectedCatalog, action.genre), selectedExtras: cleanExtras(selectedCatalog, action.extras), items: [], skip: 0, hasMore: true, page: 0,
+                selectedType, selectedCatalog, selectedGenre: genreFor(selectedCatalog, genre), selectedExtras: cleanExtras(selectedCatalog, extras), items: [], skip: 0, hasMore: true, page: 0,
             };
         }
         case 'SHOW_MODAL':

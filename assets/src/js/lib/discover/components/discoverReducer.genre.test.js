@@ -43,14 +43,30 @@ test('SELECT_GENRE resets the listing; the value already shown is no change', ()
     assert.equal(discoverReducer(y, { type: 'SELECT_GENRE', genre: null }).selectedGenre, '2026', 'a year catalog has no "all"');
 });
 
-test('another catalog, type or the way out of search picks that catalog\'s default', () => {
+test('another catalog or type picks that catalog\'s default', () => {
     const s = discoverReducer(ready(top, null), { type: 'SELECT_GENRE', genre: 'Action' });
     assert.equal(discoverReducer(s, { type: 'SELECT_CATALOG', catalog: year }).selectedGenre, '2026');
     assert.equal(discoverReducer(s, { type: 'SELECT_CATALOG', catalog: plain }).selectedGenre, null);
     const y = ready(year, '2025');
     assert.equal(discoverReducer(y, { type: 'SELECT_CATALOG', catalog: top }).selectedGenre, null);
     assert.equal(discoverReducer(s, { type: 'SELECT_TYPE', selectedType: 'series' }).selectedGenre, '2026');
-    const searching = { ...s, isSearchMode: true };
-    assert.equal(discoverReducer(searching, { type: 'EXIT_SEARCH' }).selectedGenre, null);
-    assert.equal(discoverReducer({ ...y, isSearchMode: true }, { type: 'EXIT_SEARCH' }).selectedCatalog, top);
+});
+
+test('the way out of search returns to the catalog and filter it was started from', () => {
+    const s = discoverReducer(ready(top, null), { type: 'SELECT_GENRE', genre: 'Action' });
+    const out = discoverReducer({ ...s, isSearchMode: true, searchQuery: 'x' }, { type: 'EXIT_SEARCH' });
+    assert.equal(out.isSearchMode, false);
+    assert.equal(out.selectedCatalog, top);
+    assert.equal(out.selectedGenre, 'Action');
+    const y = discoverReducer({ ...ready(year, '2025'), isSearchMode: true }, { type: 'EXIT_SEARCH' });
+    assert.equal(y.selectedCatalog, year);
+    assert.equal(y.selectedGenre, '2025');
+    const p = discoverReducer({ ...ready(plain, null), isSearchMode: true }, { type: 'EXIT_SEARCH' });
+    assert.equal(p.selectedCatalog, plain, 'not the first catalog');
+});
+
+test('the way out of search falls back to the first catalog when the selected one is gone', () => {
+    const gone = { ...ready(plain, null), isSearchMode: true, catalogs: catalogs.filter((c) => c !== plain) };
+    const out = discoverReducer(gone, { type: 'EXIT_SEARCH' });
+    assert.equal(out.selectedCatalog, top);
 });

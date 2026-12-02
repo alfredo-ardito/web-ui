@@ -205,8 +205,8 @@ Directors, creators (series) and the top-billed cast under the description — i
 ### Exiting Search
 
 - Press Escape, click the X button, or clear the input to exit search mode
-- Returns to catalog browsing with the first type/catalog selected
-- Browser Back from search instead lands on the entry before it, with its type, catalog and genre/year. `EXIT_SEARCH` resets to the first type and catalog, so the popstate handler compares the URL against the state as `EXIT_SEARCH` and `SELECT_TYPE` leave it, not against the snapshot taken before them
+- Returns to catalog browsing on the type, catalog and genre/year filter the search was started from (search leaves the selection alone, and `EXIT_SEARCH` keeps it). Only when that catalog no longer exists, or a page opened straight on `?search=` has no earlier selection, does it land on the first type and catalog
+- Browser Back from search instead lands on the entry before it, with its type, catalog and genre/year. the popstate handler compares the URL against the state as `EXIT_SEARCH` and `SELECT_TYPE` leave it, not against the snapshot taken before them
 
 ## Streams & Episodes
 

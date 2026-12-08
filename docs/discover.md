@@ -62,7 +62,7 @@ The UI is built with **Preact** (lightweight React alternative) using hooks (`us
 - **DiscoverApp** — root component using `useReducer(discoverReducer, initialState)`. Manages init, catalog loading, search, modal state, and addon wizard flow.
 - **StreamModal** — dialog modal driven by `modal` state from reducer. Views: `loading`, `streams` (with reactive filter chips), `episodes` (season tabs + episode list), `progress` (torrent processing).
 - **AddonWizard** — two-step guided wizard for discovering and installing Stremio addons. Step 1: source selection (Official Stremio, Community). Step 2: addon browsing with search, filters, and batch install.
-- **discoverReducer** — single reducer handling all state transitions. Actions: `INIT_SUCCESS`, `INIT_ERROR`, `SET_PHASE`, `ADDONS_UPDATED`, `SELECT_TYPE`, `SELECT_CATALOG`, `SELECT_GENRE`, `CATALOG_LOADING`, `CATALOG_LOADED`, `CATALOG_ERROR`, `SEARCH_START`, `SEARCH_RESULTS`, `SELECT_SEARCH_TYPE`, `EXIT_SEARCH`, `SHOW_MODAL`, `CLOSE_MODAL`, `WATCHLIST_IDS_LOADED`, `WATCHLIST_ITEMS_LOADED`, `WATCHLIST_FILTER_TOGGLE`, `WATCHLIST_ADD`, `WATCHLIST_REMOVE`, `SELECT_WATCHLIST_TYPE`, `LOCALIZED_MERGED`.
+- **discoverReducer** — single reducer handling all state transitions. Actions: `INIT_SUCCESS`, `INIT_ERROR`, `SET_PHASE`, `ADDONS_UPDATED`, `SELECT_TYPE`, `SELECT_CATALOG`, `SELECT_GENRE`, `CATALOG_LOADING`, `CATALOG_LOADED`, `CATALOG_ERROR`, `SEARCH_START`, `SEARCH_RESULTS`, `SELECT_SEARCH_TYPE`, `EXIT_SEARCH`, `SHOW_MODAL`, `CLOSE_MODAL`, `WATCHLIST_IDS_LOADED`, `WATCHLIST_ITEMS_LOADED`, `WATCHLIST_FILTER_TOGGLE`, `WATCHLIST_ADD`, `WATCHLIST_REMOVE`, `SELECT_WATCHLIST_TYPE`, `VIEWED_FILTER_SET`, `VIEWED_ITEMS_LOADED`, `LOCALIZED_MERGED`.
 - **StremioClient** (`lib/discover/client.js`) — fetches manifests, catalogs, search results, meta, and streams from Stremio addon URLs. Uses LRU cache (max 100 entries) and AbortController with 10s timeout on all fetch calls. `fetchAllManifests()` returns full per-addon health (status / source / error) — see [Addon Health](#addon-health).
 - **AddonHealthChip** — page-level surface for addon outages: hidden when everything is `ok`, otherwise renders a warning chip with retry + a per-addon drawer. See [Addon Health](#addon-health).
 - **useDiscoverUrl** — custom hook managing browser history (`pushState`/`replaceState`) and `popstate` events for back/forward navigation.
@@ -426,6 +426,17 @@ The active mode is reflected in the URL so back/forward navigation works:
 The Preact app pushes a history entry on each switcher click and listens to `popstate` so the user can navigate between catalog → watchlist → modal → catalog with the browser controls. Direct links to `/discover?watchlist=1` open the Watchlist view immediately and lazy-load items on first paint.
 
 The browser's bookmark badge state persists server-side and is rehydrated on every page load via `GET /discover/watchlist/ids` — independently of the URL `watchlist` flag.
+
+### Viewed tab
+
+A third button, **Viewed**, sits after Catalog and Watchlist in the same switcher (`[Catalog | Watchlist | Viewed]`). It lists the movies the user has watched: finished past 90% or marked as watched by hand. Posters open the same stream modal, so a film can be watched again. Added 2026-12-08.
+
+- **Data.** No new table. `models.ListWatchedMovieItems` reads `movie_status` (`watched = true`) joined with `movie_metadata`, newest first by `watched_at` (the row's `updated_at` when that is empty). Same item shape as the watchlist (`models.WatchlistItem`), so the same card code draws it. A movie with no `movie_metadata` row is skipped, as in the watchlist: a card needs a title. Movies only; `series_status` is not listed.
+- **API.** `GET /discover/viewed` → `200 { items }` (`handlers/discover_watchlist`, `viewed` / `doListViewed`; auth required, read only; `[]` when empty). The watched flag itself is still written through `user_video_status`.
+- **State.** `viewedFilterEnabled`, `viewedItems`, `viewedItemsLoaded` in the reducer. The three modes are exclusive: `WATCHLIST_FILTER_SET`/`TOGGLE` and `SEARCH_START` turn Viewed off, `VIEWED_FILTER_SET` turns the watchlist off. Entering Viewed clears `viewedItemsLoaded`, so a film finished a minute ago is on the list at every visit. `loadViewedItems` also fetches the user statuses (`/library/status`) for the listed ids, as the catalog and search grids do: the cards read the watched flag and the rating from them, and without that every card in the tab showed the plain eye.
+- **URL.** `?viewed=1` (catalog, `type` and `genre` params are cleared on entry, like the watchlist). Read at init and on popstate; `setMode('catalog' | 'watchlist' | 'viewed')` is the single entry point.
+- **UI.** No type tabs, no calendar (movies only), no catalog or genre selectors. Empty state: `discover.viewed.emptyTitle` / `emptyHint`. Purple chip (`viewedChipClass`).
+- **Tests.** `discoverReducer.viewed.test.js`, and `DiscoverApp.viewed.test.js` (end to end: the list, the watched flag on each card, the tab and its URL).
 
 ### Data model
 

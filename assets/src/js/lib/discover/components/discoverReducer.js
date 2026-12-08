@@ -149,6 +149,12 @@ export const initialState = {
     watchlistItemsLoaded: false,
     watchlistFilterEnabled: false,
     watchlistLimit: -1,
+    // Viewed tab: movies watched to the end or marked as watched. A third
+    // mode next to catalog and watchlist; never on together with the
+    // watchlist filter. Reloaded on every entry so a film just finished shows.
+    viewedItems: [],
+    viewedItemsLoaded: false,
+    viewedFilterEnabled: false,
     // 'all' | 'movie' | 'series' — mirrors searchType so we can reuse the
     // SearchTabs component (counts + chip styling) for the watchlist view.
     watchlistType: 'all',
@@ -218,7 +224,7 @@ export function discoverReducer(state, action) {
         case 'SEARCH_START':
             // Search always exits the watchlist filter — search runs against
             // Cinemeta + the user's catalogs, not the local saved list.
-            return { ...state, isSearchMode: true, searchQuery: action.query, searchResults: [], searchLoading: true, searchType: 'all', watchlistFilterEnabled: false };
+            return { ...state, isSearchMode: true, searchQuery: action.query, searchResults: [], searchLoading: true, searchType: 'all', watchlistFilterEnabled: false, viewedFilterEnabled: false };
         case 'SEARCH_RESULTS':
             return { ...state, searchLoading: false, searchResults: action.results };
         case 'SELECT_SEARCH_TYPE':
@@ -278,9 +284,19 @@ export function discoverReducer(state, action) {
             // Reset the type filter when leaving the view so a fresh open
             // starts from "All" — mirrors how SearchTabs behaves on a new
             // search.
-            return { ...state, watchlistFilterEnabled: !state.watchlistFilterEnabled, watchlistType: 'all' };
+            return { ...state, watchlistFilterEnabled: !state.watchlistFilterEnabled, viewedFilterEnabled: false, watchlistType: 'all' };
         case 'WATCHLIST_FILTER_SET':
-            return { ...state, watchlistFilterEnabled: !!action.enabled, watchlistType: 'all' };
+            return { ...state, watchlistFilterEnabled: !!action.enabled, viewedFilterEnabled: false, watchlistType: 'all' };
+        case 'VIEWED_FILTER_SET':
+            return {
+                ...state,
+                viewedFilterEnabled: !!action.enabled,
+                watchlistFilterEnabled: false,
+                watchlistType: 'all',
+                viewedItemsLoaded: action.enabled ? false : state.viewedItemsLoaded,
+            };
+        case 'VIEWED_ITEMS_LOADED':
+            return { ...state, viewedItems: action.items || [], viewedItemsLoaded: true };
         case 'SELECT_WATCHLIST_TYPE':
             return { ...state, watchlistType: action.watchlistType };
         case 'WATCHLIST_ADD': {

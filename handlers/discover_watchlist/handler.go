@@ -8,6 +8,7 @@
 //	GET    /discover/watchlist/ids         → 200 { video_ids } (lightweight badge prefetch)
 //	POST   /discover/watchlist             → 200 { added } / 402 { code: "limit_exceeded" }
 //	DELETE /discover/watchlist/:type/:vid  → 200 { removed }
+//	GET    /discover/viewed                → 200 { items } (watched movies, newest first)
 //
 // Status codes
 //
@@ -72,6 +73,12 @@ func RegisterHandler(r *gin.Engine, pg *cs.PG, en *enrich.Enricher) {
 	gr.GET("/ids", h.listIDs)
 	gr.POST("", h.add)
 	gr.DELETE("/:type/:video_id", h.remove)
+
+	// The "Viewed" list: movies watched to the end or marked as watched. Read
+	// only; the watched flag itself is set through user_video_status.
+	vr := r.Group("/discover/viewed")
+	vr.Use(auth.HasAuth)
+	vr.GET("", h.viewed)
 }
 
 // --- DTOs ---
@@ -86,6 +93,10 @@ type listResponse struct {
 	Items    []models.WatchlistItem `json:"items"`
 	VideoIDs []string               `json:"video_ids"`
 	Limit    int                    `json:"limit"` // -1 = unlimited (paid)
+}
+
+type viewedResponse struct {
+	Items []models.WatchlistItem `json:"items"`
 }
 
 type idsResponse struct {
@@ -137,6 +148,23 @@ func (h *Handler) list(c *gin.Context) {
 		VideoIDs: ids,
 		Limit:    limitFor(c),
 	})
+}
+
+// viewed lists the user's watched movies for the Discover "Viewed" grid.
+func (h *Handler) viewed(c *gin.Context) {
+	user := auth.GetUserFromContext(c)
+	db := h.pg.Get()
+	if db == nil {
+		writeInternal(c, errors.New("no db"))
+		return
+	}
+	items, err := h.doListViewed(c.Request.Context(), db, user.ID)
+	if err != nil {
+		log.WithError(err).WithField("feature", "viewed").Error("list failed")
+		writeInternal(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, viewedResponse{Items: items})
 }
 
 func (h *Handler) listIDs(c *gin.Context) {
@@ -286,6 +314,19 @@ func (h *Handler) doList(ctx context.Context, db *pg.DB, userID uuid.UUID) ([]mo
 		ids[i] = it.VideoID
 	}
 	return items, ids, nil
+}
+
+// doListViewed returns the watched movies, newest first. Never nil, so the
+// client gets [] rather than null for an empty list.
+func (h *Handler) doListViewed(ctx context.Context, db *pg.DB, userID uuid.UUID) ([]models.WatchlistItem, error) {
+	items, err := models.ListWatchedMovieItems(ctx, db, userID)
+	if err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []models.WatchlistItem{}
+	}
+	return items, nil
 }
 
 func (h *Handler) doListIDs(ctx context.Context, db *pg.DB, userID uuid.UUID) ([]string, error) {

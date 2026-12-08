@@ -105,3 +105,20 @@ export async function removeFromWatchlist(videoId, type) {
         return { ok: false, code: 'network', message: '' };
     }
 }
+
+// fetchViewed returns the movies the user has watched (finished or marked),
+// newest first, in the same Cinemeta shape as the watchlist so the grid draws
+// both. A failure gives an empty list: the tab then shows its empty state.
+export async function fetchViewed() {
+    try {
+        const res = await fetch(langPath('/discover/viewed'), {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+        });
+        if (!res.ok) return { items: [], ok: false };
+        const data = await res.json();
+        return { items: (data.items || []).map(adaptItem), ok: true };
+    } catch (e) {
+        return { items: [], ok: false };
+    }
+}

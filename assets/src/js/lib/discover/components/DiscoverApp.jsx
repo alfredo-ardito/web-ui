@@ -15,8 +15,8 @@ import { saveHomeReturn, takeHomeScroll } from '../../homeReturn';
 import { rememberFilters, startingFilters } from '../catalogFilters';
 import { getStreamPrefs } from '../streamPrefs';
 import { useDiscoverUrl } from './useDiscoverUrl';
-import { restoreModalFromUrl, loadManifests, fetchUserStatuses, toggleWatched, rateVideo, unrateVideo, catalogChipClass, watchlistChipClass, viewModeChipClass, reviewsTab } from './discoverUtils';
-import { fetchWatchlistIds, fetchWatchlist, addToWatchlist, removeFromWatchlist } from '../watchlistClient';
+import { restoreModalFromUrl, loadManifests, fetchUserStatuses, toggleWatched, rateVideo, unrateVideo, catalogChipClass, watchlistChipClass, viewedChipClass, viewModeChipClass, reviewsTab } from './discoverUtils';
+import { fetchWatchlistIds, fetchWatchlist, fetchViewed, addToWatchlist, removeFromWatchlist } from '../watchlistClient';
 import { fetchLocalized, getCachedLocalized, withLocalized, localizedTitle } from '../localizeClient';
 import { RatingDialog } from './RatingDialog';
 import { SearchBar } from './SearchBar';
@@ -257,6 +257,8 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                     if (wlType && wlType !== 'all') {
                         dispatch({ type: 'SELECT_WATCHLIST_TYPE', watchlistType: wlType });
                     }
+                } else if (urlParams.get('viewed') === '1') {
+                    dispatch({ type: 'VIEWED_FILTER_SET', enabled: true });
                 }
             } catch (e) {
                 if (!cancelled) {
@@ -286,12 +288,13 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
     useEffect(() => {
         const src = state.isSearchMode
             ? state.searchResults
+            : state.viewedFilterEnabled ? state.viewedItems
             : state.watchlistFilterEnabled ? state.watchlistItems : state.items;
         if (!src.length) return;
         fetchLocalized(src.map(i => ({ id: i.id, type: i.type || state.selectedType }))).then(found => {
             if (Object.keys(found).length) dispatch({ type: 'LOCALIZED_MERGED', localized: found });
         });
-    }, [state.items, state.searchResults, state.watchlistItems, state.isSearchMode, state.watchlistFilterEnabled, state.selectedType]);
+    }, [state.items, state.searchResults, state.watchlistItems, state.viewedItems, state.isSearchMode, state.watchlistFilterEnabled, state.viewedFilterEnabled, state.selectedType]);
 
     // --- Type/Catalog selection ---
     // Each push writes the URL the state→URL sync is about to write (the
@@ -809,6 +812,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         const searchType = urlParams.get('search-type');
         const watchlist = urlParams.get('watchlist') === '1';
         const watchlistType = urlParams.get('watchlist-type');
+        const viewed = urlParams.get('viewed') === '1';
 
         const cur = stateRef.current;
 
@@ -832,12 +836,14 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
 
         // Handle watchlist mode toggle. We do this before search so back
         // navigation from a search-while-watchlist-open lands correctly.
-        if (watchlist !== cur.watchlistFilterEnabled) {
-            url.withPopstate(() => setMode(watchlist ? 'watchlist' : 'catalog', { skipUrl: true }));
+        const wantMode = viewed ? 'viewed' : watchlist ? 'watchlist' : 'catalog';
+        const curMode = cur.viewedFilterEnabled ? 'viewed' : cur.watchlistFilterEnabled ? 'watchlist' : 'catalog';
+        if (wantMode !== curMode) {
+            url.withPopstate(() => setMode(wantMode, { skipUrl: true }));
         }
-        if (watchlist) {
+        if (watchlist || viewed) {
             const targetWlType = watchlistType || 'all';
-            if (targetWlType !== (cur.watchlistType || 'all')) {
+            if (watchlist && targetWlType !== (cur.watchlistType || 'all')) {
                 dispatch({ type: 'SELECT_WATCHLIST_TYPE', watchlistType: targetWlType });
             }
             // No catalog/search restoration applies to the watchlist view —
@@ -992,13 +998,14 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
     useEffect(() => {
         if (state.phase !== 'ready' || restoreInProgressRef.current) return;
         const listed = state.isSearchMode ? !state.searchLoading && state.searchResults.length > 0
+            : state.viewedFilterEnabled ? state.viewedItemsLoaded
             : state.watchlistFilterEnabled ? state.watchlistItemsLoaded
             : !state.catalogLoading && state.items.length > 0;
         if (!listed) return;
         const top = takeHomeScroll();
         if (top != null) window.scrollTo({ top, behavior: 'instant' });
     }, [state.phase, state.isSearchMode, state.searchLoading, state.searchResults.length, state.watchlistFilterEnabled,
-        state.watchlistItemsLoaded, state.catalogLoading, state.items.length]);
+        state.viewedFilterEnabled, state.viewedItemsLoaded, state.watchlistItemsLoaded, state.catalogLoading, state.items.length]);
 
     // Sync state to URL
     useEffect(() => {
@@ -1010,6 +1017,8 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         if (state.isSearchMode) {
             if (state.searchQuery) params.search = state.searchQuery;
             if (state.searchType && state.searchType !== 'all') params['search-type'] = state.searchType;
+        } else if (state.viewedFilterEnabled) {
+            params.viewed = '1';
         } else if (state.watchlistFilterEnabled) {
             params.watchlist = '1';
             if (state.watchlistType && state.watchlistType !== 'all') params['watchlist-type'] = state.watchlistType;
@@ -1031,7 +1040,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         ['id', 'season', 'episode', 'tab'].forEach(k => { const v = cur.get(k); if (v != null) params[k] = v; });
 
         url.replaceAll(params);
-    }, [state.phase, state.selectedType, state.selectedCatalog, state.selectedGenre, state.selectedExtras, state.isSearchMode, state.searchQuery, state.searchType, state.watchlistFilterEnabled, state.watchlistType, state.page]);
+    }, [state.phase, state.selectedType, state.selectedCatalog, state.selectedGenre, state.selectedExtras, state.isSearchMode, state.searchQuery, state.searchType, state.watchlistFilterEnabled, state.viewedFilterEnabled, state.watchlistType, state.page]);
 
     const retry = useCallback(() => {
         dispatch({ type: 'SET_PHASE', phase: 'loading' });
@@ -1308,7 +1317,26 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         loadWatchlistItems();
     }, [state.watchlistFilterEnabled, state.watchlistItemsLoaded, loadWatchlistItems]);
 
-    // setMode flips between the catalog grid and the watchlist grid. It is
+    const loadViewedItems = useCallback(async () => {
+        const data = await fetchViewed();
+        dispatch({ type: 'VIEWED_ITEMS_LOADED', items: data.items });
+        // The cards flag a watched film and show its rating from userStatuses,
+        // which the catalog and search grids fill when they load. Fill them
+        // for this grid too, or every film here shows the plain eye.
+        fetchUserStatuses(data.items.map(i => i.id)).then(statuses => {
+            if (Object.keys(statuses).length) dispatch({ type: 'USER_STATUSES_MERGED', statuses });
+        });
+    }, []);
+
+    // The Viewed view is active (direct URL, popstate, or the tab) and its
+    // items are not loaded: fetch them. Entering the tab clears the loaded
+    // flag, so a film finished a minute ago shows on every visit.
+    useEffect(() => {
+        if (!state.viewedFilterEnabled || state.viewedItemsLoaded) return;
+        loadViewedItems();
+    }, [state.viewedFilterEnabled, state.viewedItemsLoaded, loadViewedItems]);
+
+    // setMode flips between the catalog grid, the watchlist grid and the viewed grid. It is
     // the single entry point used by the Catalog | Watchlist switcher and
     // by popstate (so back/forward navigation restores the correct view).
     // Lazy-loads watchlist items the first time the user opens the view;
@@ -1317,23 +1345,28 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
     // skipUrl is set by the popstate handler so we don't push a redundant
     // history entry while we're consuming the URL state.
     const setMode = useCallback((mode, { skipUrl = false } = {}) => {
-        const wantWatchlist = mode === 'watchlist';
-        if (wantWatchlist === state.watchlistFilterEnabled) return;
+        const curMode = state.viewedFilterEnabled ? 'viewed' : state.watchlistFilterEnabled ? 'watchlist' : 'catalog';
+        if (mode === curMode) return;
         window.umami?.track?.('watchlist-mode-changed', { mode });
         if (!skipUrl) {
             // Switching modes is a navigation event — push history so back
             // returns to the previous view. Clear catalog and modal params
-            // when entering watchlist (they don't apply); on the way out
-            // they get restored from prefs by the catalog effect.
-            url.push(wantWatchlist
-                ? { watchlist: '1', 'catalog-base': null, 'catalog-id': null, type: null, genre: null, page: null, id: null, season: null, episode: null }
-                : { watchlist: null, id: null, season: null, episode: null });
+            // when entering watchlist or viewed (they don't apply); on the
+            // way out they get restored from prefs by the catalog effect.
+            const away = { 'catalog-base': null, 'catalog-id': null, type: null, genre: null, page: null, id: null, season: null, episode: null };
+            url.push(mode === 'watchlist' ? { watchlist: '1', viewed: null, ...away }
+                : mode === 'viewed' ? { viewed: '1', watchlist: null, ...away }
+                : { watchlist: null, viewed: null, id: null, season: null, episode: null });
         }
-        dispatch({ type: 'WATCHLIST_FILTER_SET', enabled: wantWatchlist });
-        if (wantWatchlist && !state.watchlistItemsLoaded) {
+        if (mode === 'viewed') {
+            dispatch({ type: 'VIEWED_FILTER_SET', enabled: true });
+            return;
+        }
+        dispatch({ type: 'WATCHLIST_FILTER_SET', enabled: mode === 'watchlist' });
+        if (mode === 'watchlist' && !state.watchlistItemsLoaded) {
             loadWatchlistItems();
         }
-    }, [state.watchlistFilterEnabled, state.watchlistItemsLoaded, loadWatchlistItems]);
+    }, [state.watchlistFilterEnabled, state.viewedFilterEnabled, state.watchlistItemsLoaded, loadWatchlistItems]);
 
     // handleToggleWatchlist takes a Cinemeta-shape item ({id, type, name,
     // poster, ...}) and normalises it before calling the server.
@@ -1437,6 +1470,8 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
             items = state.searchType === 'all'
                 ? state.searchResults
                 : getSearchResultsForType(state.searchResults, state.searchType);
+        } else if (state.viewedFilterEnabled) {
+            items = state.viewedItems;
         } else if (state.watchlistFilterEnabled) {
             items = state.watchlistType === 'all'
                 ? state.watchlistItems
@@ -1447,7 +1482,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         return overlayLocalized(items, state.localized);
     }, [state.isSearchMode, state.items, state.searchResults, state.searchType,
         state.watchlistFilterEnabled, state.watchlistItems, state.watchlistType,
-        state.localized]);
+        state.viewedFilterEnabled, state.viewedItems, state.localized]);
 
     const showBadges = useMemo(() => {
         if (state.isSearchMode) return state.searchType === 'all';
@@ -1558,9 +1593,10 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
     const showCalendarToggle = !state.isSearchMode;
     const calendarAvailable = useMemo(() => {
         if (state.isSearchMode) return false;
+        if (state.viewedFilterEnabled) return false;
         if (state.watchlistFilterEnabled) return state.watchlistType === 'series';
         return state.selectedType === 'series';
-    }, [state.isSearchMode, state.watchlistFilterEnabled, state.watchlistType, state.selectedType]);
+    }, [state.isSearchMode, state.viewedFilterEnabled, state.watchlistFilterEnabled, state.watchlistType, state.selectedType]);
 
     const isCalendarMode = calendarAvailable && state.viewMode === 'calendar';
 
@@ -1609,7 +1645,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                             ml-auto on its row. */}
                         <div class="flex items-center gap-2 flex-wrap">
                             <div class="min-w-0">
-                                {state.watchlistFilterEnabled ? (
+                                {state.viewedFilterEnabled ? null : state.watchlistFilterEnabled ? (
                                     <SearchTabs
                                         searchResults={state.watchlistItems}
                                         searchTypes={watchlistTypes}
@@ -1625,7 +1661,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                                 <button
                                     type="button"
                                     onClick={() => setMode('catalog')}
-                                    class={catalogChipClass(!state.watchlistFilterEnabled)}
+                                    class={catalogChipClass(!state.watchlistFilterEnabled && !state.viewedFilterEnabled)}
                                     title={t('discover.modeCatalog')}
                                     aria-label={t('discover.modeCatalog')}
                                 >
@@ -1648,6 +1684,20 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                                     {state.watchlistIds.size > 0 && (
                                         <span class="text-xs opacity-70 ml-1 tabular-nums">{state.watchlistIds.size}</span>
                                     )}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setMode('viewed')}
+                                    class={viewedChipClass(state.viewedFilterEnabled)}
+                                    title={t('discover.viewed.label')}
+                                    aria-label={t('discover.viewed.label')}
+                                    aria-pressed={state.viewedFilterEnabled}
+                                >
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12 18 18.75 12 18.75 2.25 12 2.25 12Z" />
+                                        <circle cx="12" cy="12" r="3" />
+                                    </svg>
+                                    <span class="hidden sm:inline">{t('discover.viewed.label')}</span>
                                 </button>
                             </div>
                             {showCalendarToggle && (
@@ -1686,7 +1736,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                         </div>
                         {/* The genre select comes after the catalog one, and
                             shows on a catalog with no others to choose from. */}
-                        {!state.watchlistFilterEnabled && (catalogsForType.length > 1 || state.selectedCatalog?.filter || state.selectedCatalog?.extraFilters?.length) && (
+                        {!state.watchlistFilterEnabled && !state.viewedFilterEnabled && (catalogsForType.length > 1 || state.selectedCatalog?.filter || state.selectedCatalog?.extraFilters?.length) && (
                             <div class="mt-2 flex flex-col sm:flex-row gap-2">
                                 <CatalogSelector catalogs={catalogsForType} selectedCatalog={state.selectedCatalog} onSelect={selectCatalog} />
                                 <GenreSelector filter={state.selectedCatalog?.filter} value={state.selectedGenre} onSelect={selectGenre} />
@@ -1703,11 +1753,11 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                 <NoResults query={state.searchQuery} />
             )}
 
-            {!state.catalogLoading && !state.searchLoading && !state.isSearchMode && !state.watchlistFilterEnabled && state.items.length === 0 && state.phase === 'ready' && state.selectedCatalog?.disabled && (
+            {!state.catalogLoading && !state.searchLoading && !state.isSearchMode && !state.watchlistFilterEnabled && !state.viewedFilterEnabled && state.items.length === 0 && state.phase === 'ready' && state.selectedCatalog?.disabled && (
                 <CatalogUnavailable catalog={state.selectedCatalog} onRetry={retryAddons} />
             )}
 
-            {!state.catalogLoading && !state.searchLoading && !state.isSearchMode && !state.watchlistFilterEnabled && state.items.length === 0 && state.phase === 'ready' && !state.hasMore && !state.selectedCatalog?.disabled && (
+            {!state.catalogLoading && !state.searchLoading && !state.isSearchMode && !state.watchlistFilterEnabled && !state.viewedFilterEnabled && state.items.length === 0 && state.phase === 'ready' && !state.hasMore && !state.selectedCatalog?.disabled && (
                 <p class="text-w-muted text-center col-span-full py-8">No items found.</p>
             )}
 
@@ -1720,6 +1770,13 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                     </div>
                     <h3 class="text-base font-semibold text-w-text mb-2">{t('discover.watchlist.emptyTitle')}</h3>
                     <p class="text-sm text-w-muted">{t('discover.watchlist.emptyHint')}</p>
+                </div>
+            )}
+
+            {!state.isSearchMode && state.viewedFilterEnabled && state.viewedItemsLoaded && state.viewedItems.length === 0 && (
+                <div class="text-center py-12 max-w-md mx-auto">
+                    <h3 class="text-base font-semibold text-w-text mb-2">{t('discover.viewed.emptyTitle')}</h3>
+                    <p class="text-sm text-w-muted">{t('discover.viewed.emptyHint')}</p>
                 </div>
             )}
 
@@ -1745,7 +1802,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                 />
             )}
 
-            {!state.isSearchMode && !state.watchlistFilterEnabled && !state.catalogLoading && state.hasMore && state.items.length > 0 && (
+            {!state.isSearchMode && !state.watchlistFilterEnabled && !state.viewedFilterEnabled && !state.catalogLoading && state.hasMore && state.items.length > 0 && (
                 <LoadMore onLoadMore={loadMore} />
             )}
 

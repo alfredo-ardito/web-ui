@@ -36,6 +36,14 @@ export function watchlistChipClass(active, size = 'sm') {
         : `btn ${sizeClass} join-item btn-ghost border border-w-line text-w-sub hover:border-w-pink/40 hover:text-w-pinkL`;
 }
 
+// Purple-themed chip for the Viewed tab of the same switcher.
+export function viewedChipClass(active, size = 'sm') {
+    const sizeClass = size === 'xs' ? 'btn-xs' : 'btn-sm';
+    return active
+        ? `btn ${sizeClass} join-item bg-w-purple/15 border border-w-purple/40 text-w-purpleL hover:bg-w-purple/20 hover:border-w-purple/50`
+        : `btn ${sizeClass} join-item btn-ghost border border-w-line text-w-sub hover:border-w-purple/40 hover:text-w-purpleL`;
+}
+
 // Cyan-themed chip for the Catalog side of the mode switcher. Mirrors
 // chipClass() but always emits join-item so it sits inside the same join
 // group as watchlistChipClass.

@@ -134,6 +134,35 @@ func ClearMovieRating(ctx context.Context, db *pg.DB, userID uuid.UUID, videoID 
 	return nil
 }
 
+// ListWatchedMovieItems returns the movies the user has watched (finished at
+// 90% or marked by hand), newest first, with metadata joined so the Discover
+// "Viewed" grid renders without a second round-trip. The item shape is the
+// watchlist's, so the same card code draws both. Movies whose metadata is not
+// in our cache yet are skipped: a card needs at least a title. created_at
+// carries the time it was watched (watched_at, else the row's last update).
+func ListWatchedMovieItems(ctx context.Context, db *pg.DB, userID uuid.UUID) ([]WatchlistItem, error) {
+	var out []WatchlistItem
+	_, err := db.QueryContext(ctx, &out, `
+		SELECT
+			ms.video_id,
+			'movie'::text AS type,
+			mmd.title,
+			mmd.year,
+			mmd.poster_url,
+			mmd.rating,
+			'viewed'::text AS source,
+			extract(epoch FROM COALESCE(ms.watched_at, ms.updated_at))::bigint AS created_at
+		FROM movie_status ms
+		JOIN movie_metadata mmd ON mmd.video_id = ms.video_id
+		WHERE ms.user_id = ? AND ms.watched
+		ORDER BY COALESCE(ms.watched_at, ms.updated_at) DESC
+	`, userID)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to list watched movie items")
+	}
+	return out, nil
+}
+
 // ListAllMovieStatuses returns every movie_status row for a user, oldest first.
 // Used by the GDPR data-export.
 func ListAllMovieStatuses(ctx context.Context, db *pg.DB, userID uuid.UUID) ([]*MovieStatus, error) {

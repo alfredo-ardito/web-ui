@@ -8,7 +8,6 @@ import { cssRules, findRule } from '../test/css.mjs';
 
 const dom = new JSDOM(`<!doctype html><body>
     <div id="torrent-status" data-resource-id="r1"></div>
-    <div id="torrent-status-sticky" hidden class="-translate-y-full"></div>
     <div id="content"><div id="log"><div class="wt-player-stage"><div class="wt-player-mount"><div class="wt-player wt-player--video"></div></div></div></div></div>
 </body>`, { url: 'https://webtor.io/' });
 const w = dom.window;
@@ -40,7 +39,7 @@ const stage = () => w.document.querySelector('.wt-player-stage');
 const focusIO = () => observers.find((o) => o.targets.has(stage()));
 const seen = (ratio) => focusIO().cb([{ target: stage(), isIntersecting: ratio > 0, intersectionRatio: ratio }]);
 
-// stickyStatus.js reaches for these as globals, landscapeFocus.js on the window.
+// reveal.js reaches for these as globals, landscapeFocus.js on the window.
 global.IntersectionObserver = w.IntersectionObserver;
 const frames = [];
 w.requestAnimationFrame = global.requestAnimationFrame = (f) => frames.push(f);
@@ -61,7 +60,7 @@ const touch = (type, fingers) => {
 };
 
 const { initLandscapeFocus } = await import('./landscapeFocus.js');
-const { initStickyStatus, reveal, notePress, FOCUS_MEDIA, NAVBAR_H } = await import('./stickyStatus.js');
+const { reveal, notePress, FOCUS_MEDIA, NAVBAR_H } = await import('./reveal.js');
 FOCUS = FOCUS_MEDIA;
 const html = w.document.documentElement;
 const on = () => html.classList.contains('wt-focus');
@@ -253,24 +252,6 @@ test('in by a scroll of the viewer\'s own: the script scrolls nothing, the snap 
     flush();
     assert.ok(on());
     assert.deepEqual(scrolls, []);
-});
-
-test('the status bar stays down while focus is on, and comes back after', () => {
-    fresh();
-    const bar = w.document.getElementById('torrent-status-sticky');
-    const stopBar = initStickyStatus(w.document, { slideMs: 0 });
-    const barIO = observers.at(-1);
-    barIO.cb([{ isIntersecting: false, boundingClientRect: { bottom: -10 }, rootBounds: { top: NAVBAR_H } }]);
-    w.document.dispatchEvent(new w.CustomEvent('torrent-status', { detail: { resourceId: 'r1', moving: true } }));
-    flush();
-    assert.equal(bar.classList.contains('-translate-y-full'), false, 'up: off screen and moving');
-    seen(1);
-    assert.equal(on(), true);
-    assert.equal(bar.classList.contains('-translate-y-full'), true, 'slid away with focus');
-    seen(0.5);
-    flush();
-    assert.equal(bar.classList.contains('-translate-y-full'), false, 'back on screen');
-    stopBar();
 });
 
 test('torn down in focus: the class goes with the view, the navbar is not left out of reach', () => {

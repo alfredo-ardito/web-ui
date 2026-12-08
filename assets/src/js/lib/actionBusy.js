@@ -24,7 +24,7 @@
 // backstop passes (app/action.js), the request itself failed or was refused
 // (lib/async.js), or the safety timeout below expires.
 
-import { notePress } from './stickyStatus';
+import { notePress } from './reveal';
 
 // A job may legitimately run for minutes (p99 of a stream job is ~8 min), so
 // this is a backstop against a lost SSE, not a deadline.
@@ -70,7 +70,7 @@ export function markBusy(form, { now = Date.now, timeoutMs = BUSY_MAX_MS } = {})
             if (other !== form && other.getAttribute('data-async-target') === target) clearBusy(other);
         }
     }
-    // What the job produces is brought into view (stickyStatus.js reveal)
+    // What the job produces is brought into view (reveal.js reveal)
     // unless the viewer scrolls away after this. Not for a restart the player
     // makes on its own (resubmit): nobody pressed, and a viewer reading the
     // list under a playing file must not be pulled back up to it.

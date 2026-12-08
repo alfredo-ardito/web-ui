@@ -84,7 +84,7 @@ Two measurements were added to follow it:
   numerator. Deduplicate the clicks on (session, url, kind, 10-minute bucket) and divide
   by `sum by (kind, cached) (increase(webui_download_ready_total[1d]))`.
 
-## Where the result appears — `lib/stickyStatus.js` reveal
+## Where the result appears — `lib/reveal.js`
 
 Measured on prod 2026-10-14 (headless Chrome, 390x844 to 1920x1080): the buttons sit
 at y=640-680 on the unscrolled page and everything the job produced -- the Turnstile
@@ -186,40 +186,37 @@ suffix "(37%)". Now:
   it, and the log took it for a repeat of that step and dropped it. Only the embed keeps
   the plain log: off on prod from 2026-11-01, and its own stylesheet.
 
-## Sticky torrent status — `lib/stickyStatus.js`
+## Torrent status in the navbar — `lib/navStatus.js`
 
-A fixed bar under the navbar (`resource/status_sticky` in `views/resource/get.html`,
-rendered at the top of `main`, outside the cards — inside one it sat under
-`overflow-hidden`). It carries the very same transfer status block as the card
-(docs/transfer_status.html; no compact variant, no torrent name): `resource/status.js`
-clones the card's `.tx` into `[data-status-mirror-for]` once (`mirrorBlock`, ids
-suffixed `-sticky`), writes every SSE message into both, and broadcasts a
-`torrent-status` event `{resourceId, state, moving}`.
+Until 2026-12-08 a fixed bar under the navbar mirrored the status block while the card's
+copy was scrolled away. The owner found it too much, and it is gone (its IntersectionObserver,
+slide animation and `scroll-padding-top` bookkeeping with it; `lib/stickyStatus.js` became
+`lib/reveal.js`, and `stickyBottom`/`fixedBottom` now just return the navbar's height).
 
-Shown only when **both** hold: the real `#torrent-status` has gone under the navbar
-(IntersectionObserver with `rootMargin: -72px`), and something moves: `moving` is the
-view's `sticky` — the chain is up (bytes from the swarm, bytes to the viewer, the plan's
-cap binding, or the viewer waiting for data; the chain gives way to the badge only 10 s
-after the last movement). The badge — nothing moves — has no sticky bar. The mirror keeps
-its last picture through a 1-second `unknown`/`idle` gap, and stays up with it (up to
-8 s; one hold, the status view's: the event's `moving` is the held view's, and
-`stickyStatus.js` has none of its own since 2026-10-03 — two timers on one rule could
-drift apart). The hold outlives the status token's renewal.
+The status sits in the navbar instead (`#nav-status` in `partials/nav.html`):
 
-- "Gone upwards" is `bottom <= rootBounds.top`, **not** `top < 0`: the observer fires at
-  the crossing, when the top is still ~+28 px, and never again — `top < 0` worked on a
-  flick and did nothing on a slow scroll.
-- The observed element is re-acquired on the global `async` event (the status view
-  reloads itself when its token expires).
-- It slides out (`SLIDE_MS`) before `hidden` lands; state is tracked in a variable, not
-  read back from `bar.hidden`.
-- Keyboard focus and anchors stop below it while it is up: its height joins the navbar's
-  in `html` `scroll-padding-top` (measured on every message), and goes when it does.
-- No role and not live: the block is updated every second (what matters is said once by
-  the card's `[data-tx-announce]`, docs/transfer_status.html).
+- A **chip**, hidden until something moves: speed, seeders and cache (`chipFromView`);
+  below `sm` only an icon and a dot, below `md` no seeders/cache. The dot is cyan while data
+  flows, amber when the swarm holds it back (`warn`: segment tone `swarm`/`pause`), pink when
+  the plan's cap does (`plan`).
+- A press opens a **panel** (Esc or a press outside closes it) holding the very same transfer
+  status block as the card: `resource/status.js` clones the card's `.tx` into
+  `[data-nav-status-host]` (`mirrorBlock`, ids suffixed `-sticky`), writes every SSE message
+  into both, and dispatches `torrent-status` `{resourceId, state, moving, chip}`.
+  `lib/navStatus.js` (started by `resource/get.js`) shows the chip while `moving` is true
+  and hides it, with its panel, when the view is torn down.
+- `moving` is the view's `sticky`: the chain is up (bytes from the swarm, bytes to the
+  viewer, the plan's cap binding, or the viewer waiting for data; the chain gives way to the
+  badge only 10 s after the last movement). The chip keeps its last picture through a
+  1-second `unknown`/`idle` gap, up to 8 s: one hold, the status view's.
+- The swarm→cache link says **"buffer full"** (`resource.status.chain.cacheFull`) while the
+  seeder's pacing rests the download because enough is cached ahead of the viewer; it used to
+  say "paused", which read as a fault while the film played. The viewer's own pause keeps
+  `resource.status.chain.paused`.
+- No role and not live: the block changes every second (what matters is said once by the
+  card's `[data-tx-announce]`, docs/transfer_status.html).
 - The player has `isolation: isolate` (`player.css`) so its internal z-indexes (up to 41)
-  do not compete with `z-navbar` (30) and `z-sticky` (20).
-- Browser automation cannot verify it: a hidden tab runs neither IO nor rAF.
+  do not compete with `z-navbar` (30).
 
 ## Warm-up size
 
@@ -229,8 +226,7 @@ See `docs/warmup.md` → "Why the stream warm-up is 10MB".
 
 The file links in `partials/list.html` target `#content` (`views/resource/get.html`,
 template `resource/content`: the file card `#file` + the browser `#list`). They used to
-target `main`, which re-rendered the header, restarted the status SSE and threw the
-sticky status away on every click, then scrolled to the top of the page.
+target `main`, which re-rendered the header, restarted the status SSE on every click, then scrolled to the top of the page.
 
 - `#content` carries `data-async-update-title` (the title names the file on
   non-enriched resources) and `data-async-update-nav` (language links must point at the
@@ -238,7 +234,7 @@ sticky status away on every click, then scrolled to the top of the page.
 - `get_ads` is a script block, not a slot; it sits above `#content` so a file click does
   not run it again.
 - The view's JS (`resource/get.js`) is not re-run by this swap. It listens for the global
-  `async` event and scrolls `#file` into view (`scroll-mt-36`: navbar + sticky bar) when
+  `async` event and scrolls `#file` into view (`scroll-mt-36`, under the navbar) when
   the card is out of sight — it is above the list the viewer clicked in.
 - The snippet travels as `X-Layout`, so it uses `has` guards
   (`services/web/has_guard_test.go`). A page without `#content` falls back to `main`.

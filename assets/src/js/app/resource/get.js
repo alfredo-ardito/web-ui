@@ -1,7 +1,8 @@
 import av from '../../lib/av';
 import { waitForElement } from '../../lib/waitForElement';
 import { findTextCut, trimTextCut } from '../../lib/textClamp';
-import { initStickyStatus, stickyBottom } from '../../lib/stickyStatus';
+import { stickyBottom } from '../../lib/reveal';
+import { initNavStatus } from '../../lib/navStatus';
 import { initLandscapeFocus } from '../../lib/landscapeFocus';
 import { initStreamToggle } from '../../lib/streamToggle';
 import '../../lib/share/share';
@@ -83,19 +84,16 @@ av( async function() {
     // Watch / Listen pressed while its player plays pauses it (once per
     // page: lib/streamToggle.js guards a second wiring).
     initStreamToggle(document);
-    // Before the early return below: the status mirror is for every visit to
+    // The status chip in the navbar (lib/navStatus.js). Before the early return below: the status mirror is for every visit to
     // this page, not only the ones that arrive with #action=stream.
-    const stopSticky = initStickyStatus(document);
-    this._stickyStatusStop = stopSticky;
+    const stopNavStatus = initNavStatus(document);
+    this._navStatusStop = stopNavStatus;
     // A phone on its side: the film takes the window (lib/landscapeFocus.js).
     this._landscapeFocusStop = initLandscapeFocus(document);
     // Picking a file swaps #content only (views/resource/get.html), so this
     // view is not re-run and nothing scrolls. The card that just changed is
     // ABOVE the list the viewer clicked in -- bring it into view, under the
-    // navbar and the sticky status. The sticky status mirrors the whole
-    // status block, plan box included, so it is measured (stickyBottom), not
-    // assumed: a fixed scroll margin sized for the old one-line badge left
-    // the file's name and buttons under it. Only when the card is actually
+    // navbar (stickyBottom). Only when the card is actually
     // out of sight: a short list needs no movement.
     const onContentSwap = (e) => {
         if (!e.detail || !e.detail.target || e.detail.target.id !== 'content') return;
@@ -205,9 +203,9 @@ av( async function() {
         this._contentSwapStop();
         this._contentSwapStop = null;
     }
-    if (this._stickyStatusStop) {
-        this._stickyStatusStop();
-        this._stickyStatusStop = null;
+    if (this._navStatusStop) {
+        this._navStatusStop();
+        this._navStatusStop = null;
     }
     if (this._landscapeFocusStop) {
         this._landscapeFocusStop();

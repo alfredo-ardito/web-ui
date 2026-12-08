@@ -30,11 +30,11 @@ const readable = (what, fg, bg) => {
 // The grounds: the film card and the sticky bar (the block's --tx-bg), the
 // player's cap card, the details popover.
 const CARD = hex(rule('.tx')['--tx-bg']);
-const STICKY = hex(rule('#torrent-status-sticky .tx')['--tx-bg']);
+const STICKY = hex(rule('#nav-status .tx')['--tx-bg']);
 const DETAILS = hex(rule('.tx-details').background);
 
 test('the hint and the details read at 4.5:1 wherever they are drawn', () => {
-    for (const [where, ground] of [['the card', CARD], ['the sticky bar', STICKY]]) {
+    for (const [where, ground] of [['the card', CARD], ['the navbar panel', STICKY]]) {
         readable(`the hint on ${where}`, hex(rule('.tx-hint').color), ground);
     }
     for (const sel of ['.tx-dt', '.tx-rlabel', '.tx-rsub', '.tx-rv']) {
@@ -62,7 +62,7 @@ test('a badge\'s swarm, "(14 seeders)", reads at 4.5:1 in its tone on every grou
     const dim = opacity('.tx-bx');
     for (const name of ['muted', 'cyan']) {
         const { fg, bg } = tone(name);
-        for (const [where, ground] of [['the card', CARD], ['the sticky bar', STICKY]]) {
+        for (const [where, ground] of [['the card', CARD], ['the navbar panel', STICKY]]) {
             const g = over(ground, bg.rgb, bg.a);
             readable(`${name} on ${where}`, over(g, fg, dim), g);
         }
@@ -73,7 +73,7 @@ test('a dimmed node ("?") dims its icon and outline, never its words', () => {
     // The node's opacity is the group's: words and pill both over the card.
     const a = opacity('.tx-node[data-dim]') * opacity('.tx-node[data-dim] .tx-pill');
     const pill = hex(rule('.tx-pill').background);
-    for (const [where, ground] of [['the card', CARD], ['the sticky bar', STICKY]]) {
+    for (const [where, ground] of [['the card', CARD], ['the navbar panel', STICKY]]) {
         const bg = over(ground, pill, a);
         readable(`"?" on ${where}`, over(ground, hex(rule('.tx-node').color), a), bg);
         readable(`the name on ${where}`, over(ground, hex(rule('.tx-nm').color), a), bg);
@@ -141,19 +141,5 @@ test('without JS "Checking activity…" stands still: its dots are the reduced-m
         const d = rule(sel, ['prefers-reduced-motion']);
         assert.ok(css.includes(`${sel}{display:${d.display}}`), `${sel} as under reduced motion (display: ${d.display}) in the block's noscript: ${css}`);
     }
-    assert.equal(doc.querySelectorAll('.tx noscript').length, 0, 'outside .tx: the sticky bar clones .tx');
-});
-
-test('the sticky bar is not a status region: no empty role around buttons, nothing live', () => {
-    // role="status" switched off by aria-live="off" was a role with no
-    // purpose over interactive content; what matters is said once, by the
-    // card block's own region outside the .tx the bar clones.
-    const doc = new JSDOM(PAGE).window.document;
-    const bar = doc.getElementById('torrent-status-sticky');
-    assert.ok(bar, 'the sticky bar in the page');
-    assert.equal(bar.getAttribute('role'), null);
-    assert.equal(bar.getAttribute('aria-live'), null);
-    const said = doc.querySelectorAll('[data-tx-announce]');
-    assert.equal(said.length, 1, 'one region says it');
-    assert.equal(said[0].closest('.tx, #torrent-status-sticky'), null);
+    assert.equal(doc.querySelectorAll('.tx noscript').length, 0, 'outside .tx: the navbar panel clones .tx');
 });

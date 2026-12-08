@@ -1,6 +1,6 @@
 import av from '../lib/av';
 import { clearBusy } from '../lib/actionBusy';
-import { reveal as bringIntoView, stillAtPress } from '../lib/stickyStatus';
+import { reveal as bringIntoView, stillAtPress } from '../lib/reveal';
 
 // The button that started the job comes back with the player's template
 // (lib/progressLog.js), while the player still buffers out of sight: a press
@@ -14,7 +14,7 @@ av(async function() {
     if (self._actionTeardown) self._actionTeardown();
     const progress = self.querySelector('[data-async-progress-log]');
     // No job log: the request was refused (action/post's card). Into view,
-    // like everything else a press produces (lib/stickyStatus.js reveal).
+    // like everything else a press produces (lib/reveal.js reveal).
     if (!progress) { bringIntoView(self.firstElementChild); return; }
     const el = document.createElement('div');
     let gone = false;

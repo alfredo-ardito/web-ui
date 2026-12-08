@@ -69,8 +69,8 @@ html {
    seeders), warn.
 
    The block is its own size container: the chain needs ~670px laid out in a
-   row in its longest language, so below that -- a phone, the card's column on a tablet, the sticky
-   bar on a phone -- the compact chain below takes over, whatever the
+   row in its longest language, so below that -- a phone, the card's column on a tablet, the navbar
+   panel on a phone -- the compact chain below takes over, whatever the
    viewport. */
 .tx {
   /* What the speed label masks the line with: the card's colour behind the
@@ -83,8 +83,18 @@ html {
   gap: 10px;
   min-width: 0;
 }
-#torrent-status-sticky .tx {
+#nav-status .tx {
   --tx-bg: #0b0f1b;
+}
+/* The navbar's status chip (lib/navStatus.js): the dot says the cause. */
+#nav-status[data-tone="warn"] .nav-status-dot {
+  background-color: #fbbf24;
+}
+#nav-status[data-tone="warn"] .nav-status-chip {
+  border-color: rgba(251, 191, 36, 0.6);
+}
+#nav-status[data-tone="plan"] .nav-status-dot {
+  background-color: #f472b6;
 }
 /* The chain's row, shared with the badge: one grid cell for both. */
 .tx-head {

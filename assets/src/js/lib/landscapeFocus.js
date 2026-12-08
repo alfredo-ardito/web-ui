@@ -15,7 +15,7 @@
 // nothing else the scroll does, so the film does not move under the finger
 // -- and focus coming or going changes no layout. What this module adds is
 // "focus": while the stage covers the window, html.wt-focus slides the
-// navbar away and keeps the status bar down (stickyStatus.js), and the
+// navbar away and keeps the status bar down (reveal.js), and the
 // stage's black runs to the window's edges. Scrolling on is what leaves
 // it -- the film scrolls up with the page and the navbar comes back.
 //
@@ -27,7 +27,7 @@
 //     back -> focus off and the player under what is fixed at the top, as
 //     reveal() would put it;
 //   - the player shown while the phone is already on its side: reveal()
-//     puts the stage at the top (stickyStatus.js);
+//     puts the stage at the top (reveal.js);
 //   - a scroll of the viewer's own that ends near the stage at the top ends
 //     there: CSS scroll snap (player.css), not this module;
 //   - a swap that carried the playing film over (the next episode, quietly:
@@ -38,7 +38,7 @@
 // Counted in Umami: `player-focus` {via, h} on the way in, and
 // `player-focus-exit` {via, exit, sec} on the way out -- how many get here,
 // how (rotate, reveal, scroll), and for how long.
-import { FOCUS_MEDIA, stickyBottom } from './stickyStatus';
+import { FOCUS_MEDIA, stickyBottom } from './reveal';
 
 const ON = 0.9;
 const OFF = 0.7;

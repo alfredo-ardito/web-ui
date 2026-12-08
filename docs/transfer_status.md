@@ -31,7 +31,7 @@ nothing cached could keep the viewer waiting, so it is `stalled` —
 Phone caption "cache"; `Node.Kind` `cache`. When nothing moves the page shows the badge it had before the chain
 (git 5d55b26e: "Caching paused 43% (14 seeders)", "No seeders · 43%", "In
 cache"…; two as the approved design draws them: "checking" cyan), with the piece bar and the state's hint under
-it. The sticky bar and the details popover exist only with the chain; the
+it. The navbar chip and the details popover exist only with the chain; the
 plan box only with the chain at the cap. A press on the chain is Umami's
 `status-details` (2026-10-03; no props): whether anyone opens the details,
 where the ≈ MB/s and the plan's line are. The chain toggles the popover, so
@@ -678,7 +678,7 @@ under the piece bar.
   (`BOX_QUIET_HINTS`: they flipped with each burst of the player's buffer
   and moved the page by a line). It goes only with no seeders (`noseed`),
   where the offer would be false, and at the
-  viewer's ×: gone from the card and the sticky bar, none for 24 h in this
+  viewer's ×: gone from the card and the navbar panel, none for 24 h in this
   browser on any torrent — also after the status gave up ("unavailable",
   `status.js dead`: the × is the one listener it keeps) —
   (`localStorage["status-plan-box-dismissed"]`, a

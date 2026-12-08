@@ -7,7 +7,8 @@ import { createPlayerActivity } from '../../lib/playerActivity';
 import { applyBadge } from '../../lib/statusBadge';
 import { debugQuery } from '../../lib/statusDebug';
 import { watchStatusStream } from '../../lib/statusStream';
-import { NAVBAR_H, fixedBottom } from '../../lib/stickyStatus';
+import { NAVBAR_H, fixedBottom } from '../../lib/reveal';
+import { chipFromView } from '../../lib/navStatus';
 
 // The transfer status view (#torrent-status, views/resource/get.html): one
 // status stream per page, drawn into the card's block and into its copy in
@@ -67,7 +68,11 @@ av(async function() {
     container._statusGone = false;
 
     const blocks = [{ refs: bindBlock(card), location: 'card' }];
-    const mirrorHost = document.querySelector(`[data-status-mirror-for="${resourceId}"]`);
+    // The copy of the block lives in the navbar's panel (partials/nav.html);
+    // the host is claimed for this resource here, where the stream is.
+    const mirrorHost = document.querySelector(`[data-status-mirror-for="${resourceId}"]`)
+        || document.querySelector('#nav-status [data-nav-status-host]');
+    if (mirrorHost) mirrorHost.setAttribute('data-status-mirror-for', resourceId);
     if (mirrorHost) blocks.push({ refs: bindBlock(mirrorBlock(card, mirrorHost)), location: 'sticky' });
     const detailsStops = blocks.map((b) => initDetails(b.refs, window, { topInset: NAVBAR_H }));
 
@@ -165,7 +170,12 @@ av(async function() {
         // (the badge has no sticky bar) -- in the view the bar keeps through
         // a gap in the data: the bar stays up with its picture, one hold.
         document.dispatchEvent(new CustomEvent('torrent-status', {
-            detail: { resourceId, state: last.state, moving: !!shown(held ? steady : last).sticky },
+            detail: {
+                resourceId,
+                state: last.state,
+                moving: !!shown(held ? steady : last).sticky,
+                chip: chipFromView(shown(held ? steady : last)),
+            },
         }));
         // The view the player keeps changes with the player's own time too
         // (a paused buffer that stopped growing): drawn again every second

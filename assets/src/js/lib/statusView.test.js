@@ -17,6 +17,7 @@ const S = Object.fromEntries(STATES.map((s) => [s.design, s.status]));
 const RID = '08ada5a7a6183aae1e09d831df6748d566095a10';
 
 const dom = new JSDOM(`<!doctype html><html lang="ru"><body>${PAGE}
+<div id="nav-status" hidden><div id="nav-status-panel" hidden><div data-nav-status-host></div></div></div>
 <div id="content"><div id="file" data-status-file="/Sintel/Sintel.mkv"><video></video></div></div>
 <div id="grace-cta" data-upsell-surface="grace" class="hidden"></div>
 </body></html>`, { url: `https://webtor.io/ru/${RID}?file=%2FSintel%2FSintel.mkv&debug_status=caching&viewer=zero` });
@@ -138,9 +139,10 @@ test('a message is drawn into both blocks, and the sticky bar is told whether an
         assert.equal(segs[1].querySelector('.tx-spd').textContent, '12 Мбит/с');
         assert.equal(block.querySelector('[data-tx-bar]').getAttribute('data-mode'), 'pieces');
     }
-    assert.deepEqual(events.at(-1), { resourceId: RID, state: 'caching', moving: true });
+    // The navbar chip's words come with it (lib/navStatus.js chipFromView).
+    assert.deepEqual(events.at(-1), { resourceId: RID, state: 'caching', moving: true, chip: { speed: '12\u00a0Мбит/с', seeders: '14 сидов', cache: '43%', tone: 'flow' } });
     source.message(S.cached);
-    assert.deepEqual(events.at(-1), { resourceId: RID, state: 'cached', moving: false });
+    assert.deepEqual({ ...events.at(-1), chip: undefined }, { resourceId: RID, state: 'cached', moving: false, chip: undefined });
 });
 
 test('long swarm gaps keep all three actors in the card and sticky chain while downloading or playing', (t) => {
@@ -280,7 +282,7 @@ test('nothing moves: the badge, and the sticky bar stands down', () => {
         assert.equal(block.getAttribute('data-mode'), 'badge');
         assert.equal(block.querySelector('[data-tx-badge]').getAttribute('data-icon'), 'pause');
     }
-    assert.deepEqual(events.at(-1), { resourceId: RID, state: 'caching', moving: false });
+    assert.deepEqual({ ...events.at(-1), chip: undefined }, { resourceId: RID, state: 'caching', moving: false, chip: undefined });
     source.message(S.stalled);
     assert.equal(card().getAttribute('data-mode'), 'chain', 'the viewer waits: the chain');
     assert.equal(events.at(-1).moving, true);

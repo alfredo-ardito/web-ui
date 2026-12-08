@@ -1,11 +1,10 @@
-// lib/stickyStatus.js reveal: what a job start produces is brought into view
+// lib/reveal.js reveal: what a job start produces is brought into view
 // -- as little as possible, and never against the viewer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM(`<!doctype html><body>
-    <div id="torrent-status-sticky" hidden></div>
     <div id="log"></div>
     <dialog open><div id="in-dialog"></div></dialog>
 </body>`, { url: 'https://webtor.io/' });
@@ -13,7 +12,7 @@ const w = dom.window;
 global.window = w;
 global.document = w.document;
 
-const { reveal, notePress, NAVBAR_H } = await import('./stickyStatus.js');
+const { reveal, notePress, NAVBAR_H } = await import('./reveal.js');
 
 // jsdom has no layout: the box, the window and the scroll are given.
 w.innerHeight = 844;
@@ -50,17 +49,6 @@ test('taller than the space: its top, not its bottom, under the navbar', () => {
     box(log, 692, 900); // taller than 844 - navbar
     reveal(log);
     assert.equal(scrolls[0].top, 692 - (NAVBAR_H + 12));
-});
-
-test('the status bar that will be up counts as covered space', () => {
-    fresh();
-    const bar = w.document.getElementById('torrent-status-sticky');
-    bar.setAttribute('data-moving', '');
-    Object.defineProperty(bar, 'offsetHeight', { value: 58, configurable: true });
-    box(log, 692, 900);
-    reveal(log);
-    assert.equal(scrolls[0].top, 692 - (NAVBAR_H + 58 + 12));
-    bar.removeAttribute('data-moving');
 });
 
 test('inside a dialog: its own box scrolls, the page does not', () => {

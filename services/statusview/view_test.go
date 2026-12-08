@@ -349,7 +349,7 @@ func TestBuild_OnlyParticipants(t *testing.T) {
 		{"from the cache: no swarm", Torrent{State: "cached", Seeders: 14, SwarmKnown: true}, flowing(24), KeyCachedFlow,
 			"Кэш (cached) [flow+ 24 Мбит/с] Вы"},
 		{"a paused swarm, the viewer reads an incomplete cache: the route stays", Torrent{State: "caching", Progress: 43, Paused: true, Seeders: 14, SwarmKnown: true}, flowing(4), KeyActive,
-			"Рой 14 сидов [pause пауза] Кэш 43% [flow+ 4 Мбит/с] Вы"},
+			"Рой 14 сидов [pause буфер полон] Кэш 43% [flow+ 4 Мбит/с] Вы"},
 		{"the viewer waits on a still swarm: the swarm is on the chain", caching(43, 14, 0), stalled, KeyStalled,
 			"Рой 14 сидов [flow — Мбит/с] Кэш 43% [swarm 0 Мбит/с · ждём данные] Вы"},
 		{"a stall on cached content: nothing to blame on a swarm", Torrent{State: "cached"}, stalled, KeyCachedFlow,
@@ -469,7 +469,7 @@ func TestBuild_HeldSwarmIsDrawnAsItLastMoved(t *testing.T) {
 		if v.Key != c.key || v.Mode != ModeChain || !v.Sticky || chain(v) != c.chain || nb(v.Hint) != c.hint {
 			t.Errorf("%s:\n got %s %s %s %q\nwant %s chain %s %q", c.name, v.Key, v.Mode, chain(v), nb(v.Hint), c.key, c.chain, c.hint)
 		}
-		if s := chain(v); strings.Contains(s, "—") || strings.Contains(s, "пауза") || strings.Contains(s, "pause") {
+		if s := chain(v); strings.Contains(s, "—") || strings.Contains(s, "пауза") || strings.Contains(s, "буфер полон") || strings.Contains(s, "pause") {
 			t.Errorf("%s: a still look on the held chain: %s", c.name, s)
 		}
 	}

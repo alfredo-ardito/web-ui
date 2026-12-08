@@ -173,7 +173,7 @@ and while another offer is on screen or on its way (the grace popup: one offer a
 `present()`'s rules for the block's own box and line (the player's verdict, the file against the
 cap, an answered grace popup) stay the block's. It publishes the label on `window` with an event
 (`lib/playerLabel.js`: two bundles, two module copies — CLAUDE.md, shared JS state), only when it
-changes, from the view the sticky bar keeps through a one-second gap in the data, and takes it back on
+changes, from the view the status keeps through a one-second gap in the data, and takes it back on
 teardown. That view is the server's verdict (with the viewer at their last reading while the player
 streams, `playing`), never the block's drawing of the page's phase (`forPhase`): a session seek's
 POST pauses the element and reads as preparation there, and the resting view drawn for it has neither

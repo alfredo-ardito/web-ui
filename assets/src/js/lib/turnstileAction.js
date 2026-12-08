@@ -38,7 +38,7 @@
 // with INTERACTIVE_TIMEOUT_MS to finish. A bot that cannot pass a widget
 // is refused all the same, only later.
 import { isBusy, markBusy } from './actionBusy';
-import { reveal } from './stickyStatus';
+import { reveal } from './reveal';
 
 // The same routes as actionBusy.js's ACTION_RE and as handlers/action's
 // TestJobStartRoutesRequireTurnstile: a route missing here is refused to

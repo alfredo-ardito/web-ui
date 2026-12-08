@@ -18,34 +18,6 @@
 </div>
 {{ "resource/status.js" | asset }}
 {{ end }}
-{{/* The status where the eye cannot lose it (owner, 2026-09-19). Measured:
-     the median wait from pressing Watch to the first frame is 58 s, and the
-     only sign of progress -- this badge and its piece bar -- lives in the
-     header and scrolls away while people wait. Out of sight, 59% of them
-     pressed Watch again.
-
-     A fixed bar rather than `sticky`: it belongs to the page, not to the card
-     it mirrors, and it must not reflow anything when it appears. It carries
-     the very same block (owner, 2026-09-24: no compact variant, no torrent
-     name): resource/status.js clones the card's .tx into
-     [data-status-mirror-for] once and updates both from the same stream.
-     Hidden until the card's block scrolls out of view, and only while bytes
-     move somewhere on the chain or the plan binds (view.sticky) -- see
-     stickyStatus.js. */}}
-{{ define "resource/status_sticky" }}
-<div id="torrent-status-sticky" hidden
-     {{/* Same glass as the navbar above it (nav.html + .navbar-redesign:
-          rgba(10,14,26,.9) with backdrop-blur-xl): the two bars touch, and a
-          denser one below read as a second, opaque strip (owner). */}}
-     class="fixed inset-x-0 top-[72px] z-sticky px-3 sm:px-6 pt-3 pb-3.5 bg-w-bg/90 backdrop-blur-xl border-b border-w-line
-            transition-transform duration-200 -translate-y-full motion-reduce:transition-none">
-    {{/* No role, not live: the block is updated by every SSE message (the
-         speeds change each second), and a live region would read that out
-         for as long as the bar is up. What matters is said once, by the
-         card's block ([data-tx-announce], outside the .tx this clones). */}}
-    <div class="max-w-[900px] mx-auto" data-status-mirror-for="{{ .Data.Resource.ID }}"></div>
-</div>
-{{ end }}
 {{/* The "Content" section: the picked file's card and the file browser.
      One async target, so a file link swaps both and leaves the rest of the
      page alone. Called with the view context. */}}
@@ -189,11 +161,6 @@
 </a>
 {{ end }}
 {{ define "main" }}
-{{/* Outside the cards on purpose: a page-level fixed bar nested inside the
-     header card sat under its `overflow-hidden` (and one `transform` away
-     from being positioned against the card instead of the viewport), which
-     is why nothing appeared. */}}
-{{ with .Data }}{{ if .TorrentStatus }}{{ template "resource/status_sticky" $ }}{{ end }}{{ end }}
 <section class="min-h-screen pt-24 sm:pt-[120px] pb-20 px-3 sm:px-6">
   <div class="max-w-[900px] mx-auto">
     {{ with .Data }}

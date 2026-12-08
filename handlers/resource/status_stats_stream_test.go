@@ -157,7 +157,7 @@ func TestStatusStream_BadgeTenSecondsAfterTheLastPiece(t *testing.T) {
 		speed, _ := get(m, "view", "segs", 0, "speed").(string)
 		if mode == statusview.ModeChain {
 			chained = true
-			if strings.Contains(speed, "—") || strings.Contains(speed, "пауза") || strings.Contains(speed, "paused") || get(m, "view", "segs", 0, "on") != true {
+			if strings.Contains(speed, "—") || strings.Contains(speed, "пауза") || strings.Contains(speed, "буфер полон") || strings.Contains(speed, "paused") || get(m, "view", "segs", 0, "on") != true {
 				t.Errorf("+%v: the chain's swarm is not drawn as it last moved: %v", at.Round(time.Millisecond), get(m, "view", "segs", 0))
 			}
 			continue

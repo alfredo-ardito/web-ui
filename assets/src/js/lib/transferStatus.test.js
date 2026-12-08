@@ -18,7 +18,7 @@ global.document = dom.window.document;
 const {
     present, applyView, bindBlock, paintBar, mirrorBlock, initDetails, safeHref, playing, holesMask,
 } = await import('./transferStatus.js');
-const { NAVBAR_H } = await import('./stickyStatus.js');
+const { NAVBAR_H } = await import('./reveal.js');
 
 function snapshot(block) {
     const out = { key: block.getAttribute('data-key'), mode: block.getAttribute('data-mode'), sticky: block.hasAttribute('data-sticky') };

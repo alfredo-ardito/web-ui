@@ -713,7 +713,11 @@ func (b *builder) swarmSeg() Seg {
 			s.Note = b.t("resource.status.chain.noSeeders")
 		}
 	case b.key == KeyPaused || t.Paused:
-		s.Tone, s.Speed = "pause", b.t("resource.status.chain.paused")
+		// The swarm link rests because enough is cached ahead of the viewer
+		// (the seeder's pacing), not because anything is wrong or stopped:
+		// said so, where "paused" read as a fault while the film played.
+		// (The viewer's own pause keeps PausedLabel.)
+		s.Tone, s.Speed = "pause", b.t("resource.status.chain.cacheFull")
 	default:
 		flow("flow")
 	}

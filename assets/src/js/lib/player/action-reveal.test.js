@@ -136,9 +136,9 @@ test('a job that renders nothing to wait for (a download card) is released by it
 
 // What the job produces renders under the buttons, below the fold on most
 // screens (2026-10-14): app/action.js brings it into view
-// (lib/stickyStatus.js reveal) -- each step, card and verdict, the shown
+// (lib/reveal.js reveal) -- each step, card and verdict, the shown
 // player, a refusal; never the per-second status ticks.
-const { notePress } = await import('../stickyStatus.js');
+const { notePress } = await import('../reveal.js');
 const scrolls = [];
 w.innerHeight = 844;
 w.matchMedia = () => ({ matches: false });

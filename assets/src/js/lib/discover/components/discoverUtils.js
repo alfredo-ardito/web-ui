@@ -167,9 +167,9 @@ export async function fetchUserStatuses(ids) {
     }
 }
 
-// The Viewed tab's own search box appears once the list is long enough to
-// need one.
-export const VIEWED_SEARCH_MIN = 8;
+// The Viewed tab's own search box appears once the list has this many films (any
+// at all; the owner wanted to see it, 2026-12-09).
+export const VIEWED_SEARCH_MIN = 1;
 
 // filterByTitle keeps the items whose title (as shown, or the original)
 // contains every word of the query, ignoring case and accents. An empty query

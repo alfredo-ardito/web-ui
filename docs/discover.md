@@ -655,3 +655,33 @@ Uses the [Stremio addon protocol](https://github.com/Stremio/stremio-addon-sdk/b
 ## Cached streams first
 
 Streams Webtor already holds get an "Instant" chip and are listed first — see `docs/cache_index.md` (`POST /discover/availability`).
+
+## Trailer button
+
+The film's modal header (`StreamModal.jsx` `TrailerButton`, next to the credits) shows a **Trailer**
+button for an IMDB title whose catalog meta lists one. `lib/discover/trailerClient.js` reads it from
+Cinemeta (`/meta/<type>/<id>.json`: `trailers[].source`, or the older `trailerStreams[].ytId`; the
+first well-formed 11-character YouTube id), cached per title; a title without one, or a failed
+lookup, shows no button and is asked again next time.
+
+Nothing contacts YouTube until the button is pressed: it then opens a `<dialog>` (modal, top
+layer) with an `<iframe>` on `https://www.youtube-nocookie.com/embed/<id>` (autoplay, no related
+videos), removed when the dialog closes so the sound stops with it. The server sets no
+`frame-src`/CSP (only `frame-ancestors`, `services/web/frame.go`, for who may frame *us*), so the
+embed needs no allow-list change. String `discover.trailer` in all 12 languages; the close button
+uses `resource.close`.
+
+**On the catalog cards** (`ItemGrid.jsx` `TrailerBadge`): a small play button, bottom left of the
+poster (always visible, like the heart), **only for a title that has a trailer**. Cinemeta's
+catalogs list it on the item itself (`trailers` / `trailerStreams`, `trailerClient.js`
+`trailerId`): the badge is there at once and nothing is asked. For any other item (a watchlist or
+Viewed card, another addon's catalog) the card asks Cinemeta once it scrolls into view
+(IntersectionObserver, 200 px margin; `lookupTrailer`, at most 4 requests at a time, cached) and
+shows the button if one is found; a title without one never shows it. The catalog's items carry no
+content type, so `ItemGrid` gets `defaultType` (the selected type) and `typeOf()` falls back to it
+-- also for the poster fallback (`posterFallbackSrc`), which used to ask the movie poster for a
+series.
+
+**Dimming:** both buttons open `TrailerDialog.jsx`, a `<dialog class="modal trailer-dim">`
+(`style.css`: the box and its `::backdrop` at 88 % black). It is in the top layer, so it covers the
+navbar and the film's modal too.

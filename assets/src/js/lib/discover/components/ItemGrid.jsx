@@ -1,7 +1,9 @@
-import { useCallback, useState, useMemo } from 'preact/hooks';
+import { useCallback, useState, useMemo, useRef, useEffect } from 'preact/hooks';
 import { StarIcon } from './StarIcon';
 import { t } from '../i18n';
 import { genreLabels } from '../genres';
+import { trailerId, peekTrailer, lookupTrailer } from '../trailerClient';
+import { TrailerDialog } from './TrailerDialog';
 
 // 5-star half-step rating from 0-10 scale, matching library/stars.html exactly.
 // DaisyUI fills stars via :has(~[aria-current=true]) — all siblings before the
@@ -49,7 +51,7 @@ function StarRating({ rating }) {
     );
 }
 
-export function ItemGrid({ items, showBadges, userStatuses, watchlistIds, onClick, onToggleWatched, onRate, onToggleWatchlist }) {
+export function ItemGrid({ items, defaultType, showBadges, userStatuses, watchlistIds, onClick, onToggleWatched, onRate, onToggleWatchlist }) {
     if (!items.length) return null;
     return (
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
@@ -60,6 +62,7 @@ export function ItemGrid({ items, showBadges, userStatuses, watchlistIds, onClic
                     <ItemCard
                         key={item.id}
                         item={item}
+                        defaultType={defaultType}
                         showBadge={showBadges}
                         watched={status ? status.watched : false}
                         rating={status ? status.rating : 0}
@@ -186,13 +189,64 @@ export function RatingBadge({ rating, onClick }) {
     );
 }
 
+// The title's content type: its own, else the catalog's (items of a catalog
+// carry none).
+const typeOf = (item, defaultType) => (item.type || defaultType) === 'series' ? 'series' : 'movie';
+
 // posterFallbackSrc is the server's poster URL for an IMDB-keyed title, or ''.
-export function posterFallbackSrc(item) {
+export function posterFallbackSrc(item, defaultType) {
     if (!item || !item.id || !String(item.id).startsWith('tt')) return '';
-    return `/lib/${item.type === 'series' ? 'series' : 'movie'}/poster/${item.id}/500.jpg`;
+    return `/lib/${typeOf(item, defaultType)}/poster/${item.id}/500.jpg`;
 }
 
-function ItemCard({ item, showBadge, watched, rating, inWatchlist, onClick, onToggleWatched, onRate, onToggleWatchlist }) {
+// The card's trailer button (bottom left of the poster, a ghost badge like
+// the others), shown only for a title that has a trailer. Cinemeta's catalogs
+// list it on the item itself (`trailers`): nothing to ask. For any other item
+// (a watchlist card, another addon's catalog) the card asks Cinemeta once it
+// scrolls into view -- not for the whole page at once -- and shows the button
+// if one is found; a title without one never shows it.
+export function TrailerBadge({ item, type }) {
+    const own = trailerId(item);
+    const [ytId, setYtId] = useState(own || peekTrailer(type, item.id));
+    const [open, setOpen] = useState(false);
+    const probe = useRef(null);
+    useEffect(() => {
+        if (ytId) return undefined;
+        let live = true;
+        const go = () => lookupTrailer(type, item.id).then((v) => { if (live && v) setYtId(v); });
+        if (typeof IntersectionObserver !== 'function' || !probe.current) { go(); return () => { live = false; }; }
+        const io = new IntersectionObserver((entries) => {
+            if (entries.some((en) => en.isIntersecting)) { io.disconnect(); go(); }
+        }, { rootMargin: '200px' });
+        io.observe(probe.current);
+        return () => { live = false; io.disconnect(); };
+    }, [ytId, type, item.id]);
+    const onClick = useCallback((e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        setOpen(true);
+    }, []);
+    return (
+        <>
+            {!ytId && <span ref={probe} class="absolute bottom-2 left-2 w-px h-px pointer-events-none" aria-hidden="true" />}
+            {ytId && (
+                <button
+                    type="button"
+                    onClick={onClick}
+                    data-trailer-badge
+                    class="w-card-badge-ghost bottom-2 left-2 !opacity-100 hover:text-w-cyan"
+                    title={t('discover.trailer')}
+                    aria-label={t('discover.trailer')}
+                >
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                </button>
+            )}
+            {open && ytId && <TrailerDialog ytId={ytId} title={item.name} onClose={() => setOpen(false)} />}
+        </>
+    );
+}
+
+function ItemCard({ item, defaultType, showBadge, watched, rating, inWatchlist, onClick, onToggleWatched, onRate, onToggleWatchlist }) {
     const handleClick = useCallback(() => onClick(item), [item, onClick]);
     const [imgError, setImgError] = useState(false);
     // A stored poster link can die (IMDB's image host answers 404 for some
@@ -200,7 +254,7 @@ function ItemCard({ item, showBadge, watched, rating, inWatchlist, onClick, onTo
     // same title (/lib/<type>/poster/<imdb>/500.jpg resolves and caches one);
     // a second failure leaves the gradient.
     const [fallback, setFallback] = useState(false);
-    const fallbackSrc = posterFallbackSrc(item);
+    const fallbackSrc = posterFallbackSrc(item, defaultType);
     const onImgError = useCallback(() => {
         if (!fallback && fallbackSrc && item.poster !== fallbackSrc) setFallback(true);
         else setImgError(true);
@@ -245,6 +299,7 @@ function ItemCard({ item, showBadge, watched, rating, inWatchlist, onClick, onTo
                     )}
                     {isImdb && (
                         <>
+                            <TrailerBadge item={item} type={typeOf(item, defaultType)} />
                             <WatchedBadge watched={watched} onClick={handleWatchedClick} />
                             <RatingBadge rating={rating} onClick={handleRateClick} />
                             {onToggleWatchlist && (

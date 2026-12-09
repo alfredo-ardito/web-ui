@@ -572,6 +572,7 @@
     "discover.viewed.emptyHint": "Фильмы, которые вы досмотрели или отметили как просмотренные, появятся здесь — их можно посмотреть снова.",
     "discover.viewed.searchPlaceholder": "Поиск среди просмотренных",
     "discover.viewed.noMatch": "Нет подходящих просмотренных фильмов",
+    "discover.trailer": "Трейлер",
     "discover.watchlist.added": "Добавлено в Watchlist",
     "discover.watchlist.removed": "Убрано из Watchlist",
     "discover.watchlist.addFailed": "Не удалось добавить в Watchlist",

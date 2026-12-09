@@ -572,6 +572,7 @@
     "discover.viewed.emptyHint": "Filmy, które obejrzysz do końca lub oznaczysz jako obejrzane, pojawią się tutaj – możesz je obejrzeć ponownie.",
     "discover.viewed.searchPlaceholder": "Szukaj wśród obejrzanych",
     "discover.viewed.noMatch": "Brak pasujących obejrzanych filmów",
+    "discover.trailer": "Zwiastun",
     "discover.watchlist.added": "Dodano do Watchlist",
     "discover.watchlist.removed": "Usunięto z Watchlist",
     "discover.watchlist.addFailed": "Nie udało się dodać do Watchlist",

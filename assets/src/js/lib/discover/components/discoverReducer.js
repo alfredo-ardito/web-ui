@@ -93,6 +93,8 @@ export function overlayLocalized(items, localized) {
         return {
             ...item,
             name: loc.title || item.name,
+            // What the catalog called it: the Viewed tab's filter matches both.
+            originalName: item.name,
             description: loc.plot || item.description,
         };
     });

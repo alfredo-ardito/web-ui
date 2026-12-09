@@ -543,6 +543,8 @@
     "discover.viewed.label": "已观看",
     "discover.viewed.emptyTitle": "还没有已观看的内容",
     "discover.viewed.emptyHint": "你看完或标记为已观看的电影会显示在这里,方便重看。",
+    "discover.viewed.searchPlaceholder": "在已观看的电影中搜索",
+    "discover.viewed.noMatch": "没有匹配的已观看电影",
     "discover.watchlist.added": "已加入 Watchlist",
     "discover.watchlist.removed": "已从 Watchlist 移除",
     "discover.watchlist.addFailed": "无法加入 Watchlist",

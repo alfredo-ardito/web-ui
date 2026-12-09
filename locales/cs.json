@@ -570,6 +570,8 @@
     "discover.viewed.label": "Zhlédnuté",
     "discover.viewed.emptyTitle": "Zatím nic zhlédnuto",
     "discover.viewed.emptyHint": "Filmy, které dokoukáte nebo označíte jako zhlédnuté, se zobrazí tady, abyste je mohli vidět znovu.",
+    "discover.viewed.searchPlaceholder": "Hledat ve zhlédnutých filmech",
+    "discover.viewed.noMatch": "Žádný zhlédnutý film neodpovídá",
     "discover.watchlist.added": "Přidáno do Watchlistu",
     "discover.watchlist.removed": "Odebráno z Watchlistu",
     "discover.watchlist.addFailed": "Nepodařilo se přidat do Watchlistu",

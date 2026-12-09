@@ -552,6 +552,8 @@
     "discover.viewed.label": "İzlenenler",
     "discover.viewed.emptyTitle": "Henüz izlenen yok",
     "discover.viewed.emptyHint": "Sonuna kadar izlediğiniz veya izlendi olarak işaretlediğiniz filmler burada görünür; yeniden izleyebilirsiniz.",
+    "discover.viewed.searchPlaceholder": "İzlenen filmlerde ara",
+    "discover.viewed.noMatch": "Eşleşen izlenmiş film yok",
     "discover.watchlist.added": "Watchlist'e eklendi",
     "discover.watchlist.removed": "Watchlist'ten çıkarıldı",
     "discover.watchlist.addFailed": "Watchlist'e eklenemedi",

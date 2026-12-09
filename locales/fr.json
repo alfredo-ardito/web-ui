@@ -552,6 +552,8 @@
     "discover.viewed.label": "Vus",
     "discover.viewed.emptyTitle": "Rien de vu pour l'instant",
     "discover.viewed.emptyHint": "Les films que vous terminez ou marquez comme vus apparaissent ici pour les revoir.",
+    "discover.viewed.searchPlaceholder": "Chercher parmi les films vus",
+    "discover.viewed.noMatch": "Aucun film vu ne correspond",
     "discover.watchlist.added": "Ajouté à la Watchlist",
     "discover.watchlist.removed": "Retiré de la Watchlist",
     "discover.watchlist.addFailed": "Impossible d'ajouter à la Watchlist",

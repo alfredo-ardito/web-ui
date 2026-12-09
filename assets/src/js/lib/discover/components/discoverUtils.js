@@ -166,3 +166,20 @@ export async function fetchUserStatuses(ids) {
         return {};
     }
 }
+
+// The Viewed tab's own search box appears once the list is long enough to
+// need one.
+export const VIEWED_SEARCH_MIN = 8;
+
+// filterByTitle keeps the items whose title (as shown, or the original)
+// contains every word of the query, ignoring case and accents. An empty query
+// keeps everything.
+export function filterByTitle(items, query) {
+    const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const words = norm(query).split(/\s+/).filter(Boolean);
+    if (!words.length) return items;
+    return items.filter((it) => {
+        const hay = `${norm(it.name)} ${norm(it.originalName)}`;
+        return words.every((w) => hay.includes(w));
+    });
+}

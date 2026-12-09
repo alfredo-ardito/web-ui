@@ -148,9 +148,13 @@ test('a long Viewed list gets a search box that filters by title, ignoring case 
     await until(() => cards(root).length === 9, 'all again');
 });
 
-test('a short Viewed list has no search box', async () => {
-    routes['/discover/viewed'] = { items: [{ video_id: 'tt1', type: 'movie', title: 'Clayface', year: 2026, poster_url: '/p.jpg', rating: null, source: 'viewed', created_at: 1 }] };
-    const root = open('viewed=1');
-    await until(() => cards(root).length === 1, 'the card');
+test('an empty Viewed list has no search box, a one-film list does', async () => {
+    routes['/discover/viewed'] = { items: [] };
+    let root = open('viewed=1');
+    await until(() => /discover\.viewed\.emptyTitle/.test(root.textContent), 'the empty state');
     assert.equal(root.querySelector('[data-viewed-search]'), null);
+    routes['/discover/viewed'] = { items: [{ video_id: 'tt1', type: 'movie', title: 'Clayface', year: 2026, poster_url: '/p.jpg', rating: null, source: 'viewed', created_at: 1 }] };
+    root = open('viewed=1');
+    await until(() => cards(root).length === 1, 'the card');
+    assert.ok(root.querySelector('[data-viewed-search]'));
 });

@@ -438,7 +438,7 @@ A third button, **Viewed**, sits after Catalog and Watchlist in the same switche
 - **UI.** No type tabs, no calendar (movies only), no catalog or genre selectors. Empty state: `discover.viewed.emptyTitle` / `emptyHint`. Purple chip (`viewedChipClass`).
 - **Tests.** `discoverReducer.viewed.test.js`, and `DiscoverApp.viewed.test.js` (end to end: the list, the watched flag on each card, the tab and its URL).
 
-- **Search box** (`data-viewed-search`): shown once the list has `VIEWED_SEARCH_MIN` (8) films; filters
+- **Search box** (`data-viewed-search`): shown whenever the list has `VIEWED_SEARCH_MIN` (1) film or more (it was 8 until 2026-12-09, when the owner asked to see it); filters
   the grid in the browser by title (shown or original name; every word, case and accents ignored,
   `filterByTitle` in `discoverUtils.js`); forgotten when the tab is left. Strings
   `discover.viewed.searchPlaceholder` / `discover.viewed.noMatch`.

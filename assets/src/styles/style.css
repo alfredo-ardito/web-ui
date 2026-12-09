@@ -2104,3 +2104,12 @@ html.wt-focus body {
 .back-to-top:hover { background: #e84393; }
 /* Not over a film: its control bar sits in that corner. */
 html:has(.wt-player--video) .back-to-top { display: none; }
+
+/* The trailer's window: the page behind it goes nearly black (the dialog is
+   in the top layer, so this covers the navbar and the film's modal too). */
+.trailer-dim.modal {
+  background-color: rgba(0, 0, 0, 0.88);
+}
+.trailer-dim::backdrop {
+  background-color: rgba(0, 0, 0, 0.88);
+}

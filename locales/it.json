@@ -554,6 +554,7 @@
     "discover.viewed.emptyHint": "I film che finisci di guardare, o segni come visti, compaiono qui per poterli rivedere.",
     "discover.viewed.searchPlaceholder": "Cerca tra i film visti",
     "discover.viewed.noMatch": "Nessun film visto corrisponde",
+    "discover.trailer": "Trailer",
     "discover.watchlist.added": "Aggiunto alla Watchlist",
     "discover.watchlist.removed": "Rimosso dalla Watchlist",
     "discover.watchlist.addFailed": "Impossibile aggiungere alla Watchlist",

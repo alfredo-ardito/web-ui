@@ -8,6 +8,8 @@ import { chipClass } from './discoverUtils';
 import { ExpandableText } from './ExpandableText';
 import { ReviewsList, useReviews } from './Reviews';
 import { fetchCredits, peekCredits } from '../creditsClient';
+import { fetchTrailer, peekTrailer } from '../trailerClient';
+import { TrailerDialog } from './TrailerDialog';
 import { releaseText, releaseVideo } from '../release-video';
 import { switchStates, switchCounts, hiddenBy, emptyStateKey, browserDecodesHevc, browserDecodesPq } from '../playback';
 import { rememberRelease } from '../release-check';
@@ -99,7 +101,12 @@ function ModalBody({ modal, onClose, onEpisodeSelect, onStreamClick, onSeasonCha
         // streams carry it in backToEpisodes: its genres stand in when the
         // card had none (a deep link, a watchlist card).
         genres: genreLabels(modal.genres?.length ? modal.genres : (modal.meta?.genres || modal.backToEpisodes?.meta?.genres), t).slice(0, 4),
-        afterDescription: isImdb && videoType ? <Credits id={videoId} type={videoType} /> : null,
+        afterDescription: isImdb && videoType ? (
+            <>
+                <TrailerButton id={videoId} type={videoType} title={modal.title} />
+                <Credits id={videoId} type={videoType} />
+            </>
+        ) : null,
     };
 
     if (modal.view === 'loading') {
@@ -231,6 +238,36 @@ const CREDIT_LINES = [
 // all from TMDB under the description. Draws nothing until the answer
 // arrives, and nothing for an empty one. The answer is kept with its id, so
 // a switch of title never shows the previous title's names.
+// A "Trailer" button, only for a title with one. The YouTube embed (the
+// privacy-enhanced domain) is built when the viewer presses it and removed
+// when the dialog closes, so nothing contacts YouTube before that and the
+// sound stops with it.
+export function TrailerButton({ id, type, title }) {
+    const [loaded, setLoaded] = useState(null);
+    const [open, setOpen] = useState(false);
+    useEffect(() => {
+        let live = true;
+        fetchTrailer(type, id).then(v => { if (live) setLoaded({ id, v }); });
+        return () => { live = false; };
+    }, [id, type]);
+    const ytId = loaded?.id === id ? loaded.v : peekTrailer(type, id);
+    if (!ytId) return null;
+    return (
+        <>
+            <button
+                type="button"
+                class="btn btn-ghost btn-xs gap-1.5 mt-2 self-start border border-w-line text-w-sub hover:border-w-cyan hover:text-base-content normal-case"
+                data-trailer-button
+                onClick={() => setOpen(true)}
+            >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                {t('discover.trailer')}
+            </button>
+            {open && <TrailerDialog ytId={ytId} title={title} onClose={() => setOpen(false)} />}
+        </>
+    );
+}
+
 function Credits({ id, type }) {
     const [loaded, setLoaded] = useState(null);
     useEffect(() => {

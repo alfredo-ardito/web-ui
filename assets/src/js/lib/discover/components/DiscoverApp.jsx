@@ -1817,6 +1817,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
             ) : (
                 <ItemGrid
                     items={displayItems}
+                    defaultType={state.selectedType}
                     showBadges={showBadges}
                     userStatuses={state.userStatuses}
                     watchlistIds={state.watchlistIds}

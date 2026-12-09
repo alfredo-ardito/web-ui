@@ -186,10 +186,25 @@ export function RatingBadge({ rating, onClick }) {
     );
 }
 
+// posterFallbackSrc is the server's poster URL for an IMDB-keyed title, or ''.
+export function posterFallbackSrc(item) {
+    if (!item || !item.id || !String(item.id).startsWith('tt')) return '';
+    return `/lib/${item.type === 'series' ? 'series' : 'movie'}/poster/${item.id}/500.jpg`;
+}
+
 function ItemCard({ item, showBadge, watched, rating, inWatchlist, onClick, onToggleWatched, onRate, onToggleWatchlist }) {
     const handleClick = useCallback(() => onClick(item), [item, onClick]);
     const [imgError, setImgError] = useState(false);
-    const onImgError = useCallback(() => setImgError(true), []);
+    // A stored poster link can die (IMDB's image host answers 404 for some
+    // titles): once, the card asks the server's own poster service for the
+    // same title (/lib/<type>/poster/<imdb>/500.jpg resolves and caches one);
+    // a second failure leaves the gradient.
+    const [fallback, setFallback] = useState(false);
+    const fallbackSrc = posterFallbackSrc(item);
+    const onImgError = useCallback(() => {
+        if (!fallback && fallbackSrc && item.poster !== fallbackSrc) setFallback(true);
+        else setImgError(true);
+    }, [fallback, fallbackSrc, item.poster]);
 
     const handleWatchedClick = useCallback((e) => {
         e.stopPropagation();
@@ -220,7 +235,7 @@ function ItemCard({ item, showBadge, watched, rating, inWatchlist, onClick, onTo
                     {item.poster && !imgError ? (
                         <img
                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            src={item.poster}
+                            src={fallback ? fallbackSrc : item.poster}
                             alt={item.name || ''}
                             loading="lazy"
                             onError={onImgError}

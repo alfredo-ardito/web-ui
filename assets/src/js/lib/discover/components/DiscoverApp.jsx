@@ -15,7 +15,7 @@ import { saveHomeReturn, takeHomeScroll } from '../../homeReturn';
 import { rememberFilters, startingFilters } from '../catalogFilters';
 import { getStreamPrefs } from '../streamPrefs';
 import { useDiscoverUrl } from './useDiscoverUrl';
-import { restoreModalFromUrl, loadManifests, fetchUserStatuses, toggleWatched, rateVideo, unrateVideo, catalogChipClass, watchlistChipClass, viewedChipClass, viewModeChipClass, reviewsTab } from './discoverUtils';
+import { restoreModalFromUrl, loadManifests, fetchUserStatuses, toggleWatched, rateVideo, unrateVideo, catalogChipClass, watchlistChipClass, viewedChipClass, VIEWED_SEARCH_MIN, filterByTitle, viewModeChipClass, reviewsTab } from './discoverUtils';
 import { fetchWatchlistIds, fetchWatchlist, fetchViewed, addToWatchlist, removeFromWatchlist } from '../watchlistClient';
 import { fetchLocalized, getCachedLocalized, withLocalized, localizedTitle } from '../localizeClient';
 import { RatingDialog } from './RatingDialog';
@@ -101,6 +101,8 @@ function modalIdentity(m) {
 export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
     const [state, dispatch] = useReducer(discoverReducer, initialState);
     const [showWizard, setShowWizard] = useState(false);
+    // The Viewed tab's own filter box; forgotten when the tab is left.
+    const [viewedQuery, setViewedQuery] = useState('');
     const [addonsInstalled, setAddonsInstalled] = useState(false);
     const [ratingTarget, setRatingTarget] = useState(null);
     const clientRef = useRef(null);
@@ -1464,6 +1466,10 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
     const searchTypes = useMemo(() => getSearchTypes(state.searchResults), [state.searchResults]);
     const watchlistTypes = useMemo(() => getSearchTypes(state.watchlistItems), [state.watchlistItems]);
 
+    useEffect(() => {
+        if (!state.viewedFilterEnabled) setViewedQuery('');
+    }, [state.viewedFilterEnabled]);
+
     const displayItems = useMemo(() => {
         let items;
         if (state.isSearchMode) {
@@ -1479,8 +1485,9 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         } else {
             items = state.items;
         }
-        return overlayLocalized(items, state.localized);
-    }, [state.isSearchMode, state.items, state.searchResults, state.searchType,
+        const shown = overlayLocalized(items, state.localized);
+        return state.viewedFilterEnabled && !state.isSearchMode ? filterByTitle(shown, viewedQuery) : shown;
+    }, [viewedQuery, state.isSearchMode, state.items, state.searchResults, state.searchType,
         state.watchlistFilterEnabled, state.watchlistItems, state.watchlistType,
         state.viewedFilterEnabled, state.viewedItems, state.localized]);
 
@@ -1771,6 +1778,24 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                     <h3 class="text-base font-semibold text-w-text mb-2">{t('discover.watchlist.emptyTitle')}</h3>
                     <p class="text-sm text-w-muted">{t('discover.watchlist.emptyHint')}</p>
                 </div>
+            )}
+
+            {!state.isSearchMode && state.viewedFilterEnabled && state.viewedItems.length >= VIEWED_SEARCH_MIN && (
+                <div class="mb-4">
+                    <input
+                        type="search"
+                        value={viewedQuery}
+                        onInput={(e) => setViewedQuery(e.target.value)}
+                        placeholder={t('discover.viewed.searchPlaceholder')}
+                        aria-label={t('discover.viewed.searchPlaceholder')}
+                        data-viewed-search
+                        class="input input-sm w-full sm:w-72 bg-base-300 border border-w-line focus:outline-none focus:border-w-cyan text-sm"
+                    />
+                </div>
+            )}
+
+            {!state.isSearchMode && state.viewedFilterEnabled && viewedQuery && displayItems.length === 0 && (
+                <p class="text-center text-sm text-w-muted py-8">{t('discover.viewed.noMatch')}</p>
             )}
 
             {!state.isSearchMode && state.viewedFilterEnabled && state.viewedItemsLoaded && state.viewedItems.length === 0 && (

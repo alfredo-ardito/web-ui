@@ -552,6 +552,8 @@
     "discover.viewed.label": "Gesehen",
     "discover.viewed.emptyTitle": "Noch nichts gesehen",
     "discover.viewed.emptyHint": "Filme, die du zu Ende schaust oder als gesehen markierst, erscheinen hier – zum erneuten Ansehen.",
+    "discover.viewed.searchPlaceholder": "Gesehene Filme durchsuchen",
+    "discover.viewed.noMatch": "Kein gesehener Film passt",
     "discover.watchlist.added": "Zur Watchlist hinzugefügt",
     "discover.watchlist.removed": "Aus Watchlist entfernt",
     "discover.watchlist.addFailed": "Hinzufügen zur Watchlist fehlgeschlagen",

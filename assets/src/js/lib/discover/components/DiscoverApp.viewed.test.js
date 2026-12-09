@@ -115,3 +115,42 @@ test('the tab loads the list again at each entry and writes ?viewed=1', async ()
     assert.equal(fetched.filter((u) => u === '/discover/viewed').length, 1);
     await until(() => cards(root).every((c) => c.classList.contains('is-watched')), 'the watched flag');
 });
+
+test('a dead poster link falls back to the server\'s poster once, then to the gradient', async () => {
+    routes['/discover/viewed'] = { items: [
+        { video_id: 'tt28498219', type: 'movie', title: 'Matchbox', year: 2026, poster_url: 'https://dead.example/p.jpg', rating: null, source: 'viewed', created_at: 1 },
+    ] };
+    const root = open('viewed=1');
+    await until(() => cards(root).length === 1, 'the card');
+    const img = () => root.querySelector('.w-card-frame img');
+    assert.equal(img().getAttribute('src'), 'https://dead.example/p.jpg');
+    img().dispatchEvent(new w.Event('error'));
+    await until(() => img() && img().getAttribute('src') === '/lib/movie/poster/tt28498219/500.jpg', 'the server\'s poster');
+    img().dispatchEvent(new w.Event('error'));
+    await until(() => !img(), 'the gradient after a second failure');
+});
+
+test('a long Viewed list gets a search box that filters by title, ignoring case and accents', async () => {
+    const names = ['Clayface', 'The Gallerist', 'Matchbox', 'Élite', 'Heat', 'Alien', 'Se7en', 'Up', 'Cars'];
+    routes['/discover/viewed'] = { items: names.map((n, i) => ({ video_id: `tt${100 + i}`, type: 'movie', title: n, year: 2026, poster_url: '/p.jpg', rating: null, source: 'viewed', created_at: 100 - i })) };
+    const root = open('viewed=1');
+    await until(() => cards(root).length === 9, 'nine cards');
+    const box = () => root.querySelector('[data-viewed-search]');
+    assert.ok(box(), 'the search box');
+    const type = (v) => { box().value = v; box().dispatchEvent(new w.Event('input', { bubbles: true })); };
+    type('elite');
+    await until(() => cards(root).length === 1, 'one match');
+    assert.match(root.textContent, /Élite/);
+    type('zzz');
+    await until(() => cards(root).length === 0, 'no match');
+    assert.match(root.textContent, /discover\.viewed\.noMatch/);
+    type('');
+    await until(() => cards(root).length === 9, 'all again');
+});
+
+test('a short Viewed list has no search box', async () => {
+    routes['/discover/viewed'] = { items: [{ video_id: 'tt1', type: 'movie', title: 'Clayface', year: 2026, poster_url: '/p.jpg', rating: null, source: 'viewed', created_at: 1 }] };
+    const root = open('viewed=1');
+    await until(() => cards(root).length === 1, 'the card');
+    assert.equal(root.querySelector('[data-viewed-search]'), null);
+});

@@ -68,6 +68,19 @@ test('the swarm holding the transfer back makes the chip amber, the plan pink', 
     assert.equal(chipFromView(null), null);
 });
 
+test('between two segments the chip says what rests, not the viewer\'s dash', () => {
+    const v = { nodes: [], segs: [{ show: true, tone: 'pause', speed: 'buffer full' }, { show: true, tone: 'flow', speed: '—' }] };
+    assert.equal(chipFromView(v).speed, 'buffer full');
+    v.segs[1] = { show: true, tone: 'flow', on: true, speed: '12 Mbps' };
+    assert.equal(chipFromView(v).speed, '12 Mbps');
+});
+
+test('a bare dash is not shown as a speed', () => {
+    const v = { nodes: [{ show: true, value: '0 seeders' }], segs: [{ show: true, tone: 'off', speed: '— Mbps' }] };
+    assert.equal(chipFromView(v).speed, '');
+    assert.equal(chipFromView(v).seeders, '0 seeders');
+});
+
 test('teardown hides the chip and stops listening', () => {
     const stop = initNavStatus(document);
     status(moving);
@@ -80,4 +93,22 @@ test('teardown hides the chip and stops listening', () => {
 test('a page without the chip is left alone', () => {
     const d = new JSDOM('<body></body>').window.document;
     assert.equal(initNavStatus(d), null);
+});
+
+test('the navbar drawn again by a page swap: the next message fills the new chip', () => {
+    const stop = initNavStatus(document);
+    status(moving);
+    const fresh = el.cloneNode(true);
+    fresh.hidden = true;
+    fresh.querySelector('[data-nav-status-speed]').textContent = '';
+    el.replaceWith(fresh);
+    status({ ...moving, chip: { ...moving.chip, speed: '9 Mbps' } });
+    const now = document.getElementById('nav-status');
+    assert.notEqual(now, el);
+    assert.equal(now.hidden, false);
+    assert.equal(now.querySelector('[data-nav-status-speed]').textContent, '9 Mbps');
+    now.querySelector('[data-nav-status-toggle]').click();
+    assert.equal(now.querySelector('#nav-status-panel').hidden, false, 'the new chip opens too');
+    stop();
+    now.replaceWith(el);
 });

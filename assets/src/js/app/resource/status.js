@@ -73,8 +73,26 @@ av(async function() {
     const mirrorHost = document.querySelector(`[data-status-mirror-for="${resourceId}"]`)
         || document.querySelector('#nav-status [data-nav-status-host]');
     if (mirrorHost) mirrorHost.setAttribute('data-status-mirror-for', resourceId);
-    if (mirrorHost) blocks.push({ refs: bindBlock(mirrorBlock(card, mirrorHost)), location: 'sticky' });
-    const detailsStops = blocks.map((b) => initDetails(b.refs, window, { topInset: NAVBAR_H }));
+    const detailsStops = [];
+    const mount = (host) => {
+        const b = { refs: bindBlock(mirrorBlock(card, host)), location: 'sticky', host };
+        detailsStops.push(initDetails(b.refs, window, { topInset: NAVBAR_H }));
+        return b;
+    };
+    if (mirrorHost) blocks.push(mount(mirrorHost));
+    detailsStops.unshift(initDetails(blocks[0].refs, window, { topInset: NAVBAR_H }));
+    // The navbar is drawn again from every swap of the page (data-async-
+    // update-nav: a file picked, a film opened from Continue Watching), and
+    // the panel with it: the copy went with the old one. Taken again into
+    // the new host, before the next message is drawn.
+    const remount = () => {
+        const i = blocks.findIndex((b) => b.host);
+        if (i < 0 || blocks[i].host.isConnected) return;
+        const host = document.querySelector('#nav-status [data-nav-status-host]');
+        if (!host) return;
+        host.setAttribute('data-status-mirror-for', resourceId);
+        blocks[i] = mount(host);
+    };
 
     // The last status message, the last one that was not a gap and when the
     // gap began -- kept on the container: a renewal's block is the page's
@@ -126,6 +144,7 @@ av(async function() {
     };
     const render = () => {
         if (!last || !last.view) return;
+        remount();
         // What the page's player adds to the view (lib/transferStatus.js
         // present): what it is doing, the stream job's word on its file
         // against the cap, whether it is still inside its free grace window

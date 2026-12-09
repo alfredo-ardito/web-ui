@@ -130,6 +130,20 @@ test('the sticky bar gets the same block, once, with ids of its own', () => {
     assert.equal(document.getElementById('tx-bdesc-sticky').closest('[data-tx]'), sticky());
 });
 
+test('the navbar drawn again by a page swap: the copy is taken into the new panel', () => {
+    const old = document.querySelector('#nav-status [data-nav-status-host]');
+    const nav = document.getElementById('nav-status');
+    const fresh = nav.cloneNode(true);
+    fresh.querySelector('[data-nav-status-host]').replaceChildren();
+    fresh.querySelector('[data-nav-status-host]').removeAttribute('data-status-mirror-for');
+    nav.replaceWith(fresh);
+    source.message(S.active);
+    const host = document.querySelector('#nav-status [data-nav-status-host]');
+    assert.notEqual(host, old);
+    assert.ok(host.querySelector('[data-tx]'), 'the block is in the new panel');
+    assert.equal(host.querySelector('[data-tx]').getAttribute('data-key'), 'active');
+});
+
 test('a message is drawn into both blocks, and the sticky bar is told whether anything moves', () => {
     source.message(S.active);
     for (const block of [card(), sticky()]) {

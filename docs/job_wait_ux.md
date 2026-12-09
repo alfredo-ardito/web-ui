@@ -209,6 +209,13 @@ The status sits in the navbar instead (`#nav-status` in `partials/nav.html`):
   viewer, the plan's cap binding, or the viewer waiting for data; the chain gives way to the
   badge only 10 s after the last movement). The chip keeps its last picture through a
   1-second `unknown`/`idle` gap, up to 8 s: one hold, the status view's.
+- The navbar is drawn again from **every** page swap (`data-async-update-nav`: a film opened
+  from Continue Watching, a file picked), orphaning the chip and the panel's copy. So
+  `navStatus.js` looks the chip up on every event (no kept element; delegated click/Esc), and
+  `status.js` `remount()` copies the block into the new host before drawing. Found 2026-12-09:
+  a film opened from Continue Watching showed no chip until a reload.
+- The chip's speed is the last link that moves, else the one that rests ("buffer full"), else
+  the last: the viewer's bare dash between two HLS segments no longer hides "buffer full".
 - The swarm→cache link says **"buffer full"** (`resource.status.chain.cacheFull`) while the
   seeder's pacing rests the download because enough is cached ahead of the viewer; it used to
   say "paused", which read as a fault while the film played. The viewer's own pause keeps

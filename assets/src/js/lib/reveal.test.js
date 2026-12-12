@@ -6,6 +6,7 @@ import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM(`<!doctype html><body>
     <div id="log"></div>
+    <div id="wide-log"><div class="wt-player-stage"><div class="wt-player wt-player--video"></div></div></div>
     <dialog open><div id="in-dialog"></div></dialog>
 </body>`, { url: 'https://webtor.io/' });
 const w = dom.window;
@@ -103,4 +104,37 @@ test('a touch scroll is the viewer going somewhere; Space on a button and keys i
     link.remove();
     btn.remove();
     input.remove();
+});
+
+// The stretched player (html.wt-wide) opens centred between the navbar and
+// the window's bottom, even when it is already wholly in view.
+test('stretched player: centred under the navbar, whatever it showed before', () => {
+    fresh();
+    const wideLog = w.document.getElementById('wide-log');
+    const stage = wideLog.querySelector('.wt-player-stage');
+    w.document.documentElement.classList.add('wt-wide');
+    try {
+        box(stage, 120, 600); // wholly in view, but high: room is 844 - 72 = 772
+        assert.equal(reveal(wideLog), true);
+        // centred: top should be 72 + (772 - 600) / 2 = 158; now 120 -> scroll up by 38
+        assert.deepEqual(scrolls, [{ top: -38, behavior: 'smooth' }]);
+        fresh();
+        box(stage, 158, 600);
+        assert.equal(reveal(wideLog), false, 'already centred: nothing moves');
+        fresh();
+        box(stage, 700, 900); // taller than the room: its top under the navbar
+        reveal(wideLog);
+        assert.equal(scrolls[0].top, 700 - NAVBAR_H);
+    } finally {
+        w.document.documentElement.classList.remove('wt-wide');
+    }
+});
+
+test('not stretched: a player already in view is left alone', () => {
+    fresh();
+    const wideLog = w.document.getElementById('wide-log');
+    box(wideLog.querySelector('.wt-player-stage'), 120, 600);
+    box(wideLog, 120, 600);
+    assert.equal(reveal(wideLog), false);
+    assert.deepEqual(scrolls, []);
 });

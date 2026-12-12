@@ -96,6 +96,10 @@ the fold on 768-844 px tall screens. Nothing moved the page toward it.
   after it. It is closed explicitly: it was `<div … />`, which HTML does not
   self-close -- #file was left open, #list was parsed into it, and the rating
   modals into #content, so picking a file wiped them.
+- **Stretched player (`html.wt-wide`):** `reveal` centres the player's stage vertically between the
+  navbar and the window's bottom (taller than the room: its top under the navbar), even when it is
+  already wholly in view; not in an embed or fullscreen, and still not once the viewer scrolled
+  themselves since the press (`wideStage` in `lib/reveal.js`, 2026-12-12).
 - `reveal(el)` scrolls as little as possible: nothing when `el` is wholly between what
   is fixed at the top (`stickyBottom`) and the window's bottom; otherwise its bottom to
   the fold, but its top never under the bars (a player taller than the space shows from

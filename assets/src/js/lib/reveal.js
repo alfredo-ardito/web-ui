@@ -92,10 +92,18 @@ export function reveal(el, root = document) {
     const w = el.ownerDocument.defaultView;
     if (!stillAtPress(w)) return false;
     const stage = focusStage(el, w);
-    const box = (stage || el).getBoundingClientRect();
+    // The stretched player (html.wt-wide): its stage is centred between the
+    // navbar and the window's bottom, even when it is already in view -- the
+    // film is what the viewer came for, and it fills the window.
+    const wide = stage ? null : wideStage(el, w);
+    const box = (stage || wide || el).getBoundingClientRect();
     if (!box.height) return false;
     let dy = 0;
-    if (stage) {
+    if (wide) {
+        const top = stickyBottom(root);
+        const room = w.innerHeight - top;
+        dy = box.top - (top + Math.max(0, (room - box.height) / 2));
+    } else if (stage) {
         dy = box.top;
         stage.dataset.focusVia = 'reveal';
     } else {
@@ -108,6 +116,17 @@ export function reveal(el, root = document) {
     const reduce = typeof w.matchMedia === 'function' && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
     w.scrollTo({ top: w.scrollY + dy, behavior: reduce ? 'instant' : 'smooth' });
     return true;
+}
+
+// wideStage: the video player's stage in (or at) el while the picture is
+// stretched to the window (html.wt-wide, player.css) -- else null. Not in an
+// embed and not in fullscreen.
+function wideStage(el, w) {
+    const doc = el.ownerDocument;
+    if (!doc.documentElement.classList.contains('wt-wide') || doc.body.hasAttribute('data-iframe-height')) return null;
+    if (doc.fullscreenElement) return null;
+    const stage = el.closest('.wt-player-stage') || el.querySelector('.wt-player-stage');
+    return stage && stage.querySelector('.wt-player--video') ? stage : null;
 }
 
 // focusStage: the video player's stage in (or at) el, when the window is a

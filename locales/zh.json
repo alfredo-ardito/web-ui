@@ -788,5 +788,7 @@
     "profile.subtitlePosition.desc": "字幕在画面中的显示位置。保存在此浏览器中；也可在播放器的 ⋮ 菜单中更改。",
     "profile.subtitlePosition.sample": "示例字幕",
     "profile.subtitlePosition.reset": "默认位置",
+    "profile.gridColumns.title": "每行卡片数",
+    "profile.gridColumns.desc": "在宽屏上，Discover 列表每行显示多少部电影（4、5 或 6）。保存在此浏览器中；手机和小窗口保持自己的布局。",
     "common.showPassword": "显示密码"
 }

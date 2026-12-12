@@ -879,5 +879,7 @@
     "profile.subtitlePosition.desc": "Where subtitles appear on the picture. Kept in this browser; you can also change it in the player's ⋮ menu.",
     "profile.subtitlePosition.sample": "Sample subtitle",
     "profile.subtitlePosition.reset": "Default position",
+    "profile.gridColumns.title": "Cards per row",
+    "profile.gridColumns.desc": "How many films a row of the Discover lists holds on a wide screen (4, 5 or 6). Kept in this browser; phones and small windows keep their own layout.",
     "common.showPassword": "Show password"
 }

@@ -798,5 +798,7 @@
     "profile.subtitlePosition.desc": "Où les sous-titres apparaissent sur l’image. Enregistrée dans ce navigateur ; modifiable aussi dans le menu ⋮ du lecteur.",
     "profile.subtitlePosition.sample": "Sous-titre d’exemple",
     "profile.subtitlePosition.reset": "Position par défaut",
+    "profile.gridColumns.title": "Cartes par ligne",
+    "profile.gridColumns.desc": "Combien de films contient une ligne des listes Discover sur un écran large (4, 5 ou 6). Conservé dans ce navigateur ; les téléphones et les petites fenêtres gardent leur propre disposition.",
     "common.showPassword": "Afficher le mot de passe"
 }

@@ -798,5 +798,7 @@
     "profile.subtitlePosition.desc": "Onde as legendas aparecem na imagem. Guardada neste navegador; também pode ser alterada no menu ⋮ do player.",
     "profile.subtitlePosition.sample": "Legenda de exemplo",
     "profile.subtitlePosition.reset": "Posição padrão",
+    "profile.gridColumns.title": "Cartões por linha",
+    "profile.gridColumns.desc": "Quantos filmes cabem numa linha das listas do Discover num ecrã largo (4, 5 ou 6). Guardado neste navegador; telemóveis e janelas pequenas mantêm o seu próprio layout.",
     "common.showPassword": "Mostrar senha"
 }

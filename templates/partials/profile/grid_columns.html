@@ -1,0 +1,20 @@
+{{/* Cards per row in the Discover grids: a browser-side preference
+     (localStorage, the discover prefs; assets/src/js/app/profile/grid_columns.js),
+     so no form and no server round-trip. Applies from the `lg` breakpoint up. */}}
+{{ define "profile/grid_columns" }}
+    <div class="w-panel" id="grid-columns">
+        <h2 class="text-[1.15rem] font-bold tracking-tight mb-4 flex items-center gap-2">
+            <svg class="w-4 h-4 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+            </svg>
+            {{ t $.Lang "profile.gridColumns.title" }}
+        </h2>
+        <p class="text-xs text-w-muted leading-relaxed mb-4">{{ t $.Lang "profile.gridColumns.desc" }}</p>
+        <div class="join" role="radiogroup" aria-label="{{ t $.Lang "profile.gridColumns.title" }}">
+            <input class="join-item btn btn-sm" type="radio" name="grid-cols" value="4" aria-label="4" checked>
+            <input class="join-item btn btn-sm" type="radio" name="grid-cols" value="5" aria-label="5">
+            <input class="join-item btn btn-sm" type="radio" name="grid-cols" value="6" aria-label="6">
+        </div>
+    </div>
+    {{ "profile/grid_columns.js" | asset }}
+{{ end }}

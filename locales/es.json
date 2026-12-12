@@ -798,5 +798,7 @@
     "profile.subtitlePosition.desc": "Dónde aparecen los subtítulos en la imagen. Se guarda en este navegador; también puedes cambiarla en el menú ⋮ del reproductor.",
     "profile.subtitlePosition.sample": "Subtítulo de ejemplo",
     "profile.subtitlePosition.reset": "Posición predeterminada",
+    "profile.gridColumns.title": "Tarjetas por fila",
+    "profile.gridColumns.desc": "Cuántas películas caben en una fila de las listas de Discover en una pantalla ancha (4, 5 o 6). Se guarda en este navegador; los móviles y ventanas pequeñas mantienen su propia disposición.",
     "common.showPassword": "Mostrar contraseña"
 }

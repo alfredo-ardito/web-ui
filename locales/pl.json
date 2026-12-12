@@ -818,5 +818,7 @@
     "profile.subtitlePosition.desc": "Gdzie napisy pojawiają się na obrazie. Zapisywane w tej przeglądarce; zmienisz je też w menu ⋮ odtwarzacza.",
     "profile.subtitlePosition.sample": "Przykładowy napis",
     "profile.subtitlePosition.reset": "Położenie domyślne",
+    "profile.gridColumns.title": "Kart w wierszu",
+    "profile.gridColumns.desc": "Ile filmów mieści wiersz list Discover na szerokim ekranie (4, 5 lub 6). Zapisywane w tej przeglądarce; telefony i małe okna zachowują własny układ.",
     "common.showPassword": "Pokaż hasło"
 }

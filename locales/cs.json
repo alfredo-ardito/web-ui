@@ -818,5 +818,7 @@
     "profile.subtitlePosition.desc": "Kde se titulky zobrazují v obraze. Ukládá se v tomto prohlížeči; změnit ji lze i v nabídce ⋮ přehrávače.",
     "profile.subtitlePosition.sample": "Ukázkový titulek",
     "profile.subtitlePosition.reset": "Výchozí poloha",
+    "profile.gridColumns.title": "Karet v řádku",
+    "profile.gridColumns.desc": "Kolik filmů se vejde do řádku seznamů Discover na širokém displeji (4, 5 nebo 6). Uloženo v tomto prohlížeči; telefony a malá okna si ponechají vlastní rozložení.",
     "common.showPassword": "Zobrazit heslo"
 }

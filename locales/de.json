@@ -798,5 +798,7 @@
     "profile.subtitlePosition.desc": "Wo die Untertitel im Bild erscheinen. Wird in diesem Browser gespeichert; änderbar auch im ⋮-Menü des Players.",
     "profile.subtitlePosition.sample": "Beispiel-Untertitel",
     "profile.subtitlePosition.reset": "Standardposition",
+    "profile.gridColumns.title": "Karten pro Zeile",
+    "profile.gridColumns.desc": "Wie viele Filme eine Zeile der Discover-Listen auf einem breiten Bildschirm enthält (4, 5 oder 6). Wird in diesem Browser gespeichert; Handys und kleine Fenster behalten ihr eigenes Layout.",
     "common.showPassword": "Passwort anzeigen"
 }

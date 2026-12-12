@@ -798,5 +798,7 @@
     "profile.subtitlePosition.desc": "Altyazıların görüntüde nerede çıkacağı. Bu tarayıcıda saklanır; oynatıcının ⋮ menüsünden de değiştirilebilir.",
     "profile.subtitlePosition.sample": "Örnek altyazı",
     "profile.subtitlePosition.reset": "Varsayılan konum",
+    "profile.gridColumns.title": "Satır başına kart",
+    "profile.gridColumns.desc": "Geniş bir ekranda Discover listelerinin bir satırında kaç film olacağı (4, 5 veya 6). Bu tarayıcıda saklanır; telefonlar ve küçük pencereler kendi düzenini korur.",
     "common.showPassword": "Şifreyi göster"
 }

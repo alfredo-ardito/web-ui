@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { genreLabels } from '../genres';
 import { trailerId, peekTrailer, lookupTrailer } from '../trailerClient';
 import { TrailerDialog } from './TrailerDialog';
+import { readCols, gridClass, CHANGED as GRID_COLS_CHANGED } from '../gridCols';
 
 // 5-star half-step rating from 0-10 scale, matching library/stars.html exactly.
 // DaisyUI fills stars via :has(~[aria-current=true]) — all siblings before the
@@ -52,9 +53,20 @@ function StarRating({ rating }) {
 }
 
 export function ItemGrid({ items, defaultType, showBadges, userStatuses, watchlistIds, onClick, onToggleWatched, onRate, onToggleWatchlist }) {
+    // Cards per row on a wide screen: the profile's choice (lib/discover/gridCols.js).
+    const [cols, setCols] = useState(readCols);
+    useEffect(() => {
+        const sync = () => setCols(readCols());
+        window.addEventListener(GRID_COLS_CHANGED, sync);
+        window.addEventListener('storage', sync);
+        return () => {
+            window.removeEventListener(GRID_COLS_CHANGED, sync);
+            window.removeEventListener('storage', sync);
+        };
+    }, []);
     if (!items.length) return null;
     return (
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+        <div class={gridClass(cols)}>
             {items.map(item => {
                 const status = userStatuses && userStatuses[item.id];
                 const inWatchlist = !!(watchlistIds && watchlistIds.has && watchlistIds.has(item.id));

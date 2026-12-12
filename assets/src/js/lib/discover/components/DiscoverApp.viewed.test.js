@@ -158,3 +158,16 @@ test('an empty Viewed list has no search box, a one-film list does', async () =>
     await until(() => cards(root).length === 1, 'the card');
     assert.ok(root.querySelector('[data-viewed-search]'));
 });
+
+test('the grid follows the profile\'s cards per row, live', async () => {
+    routes['/discover/viewed'] = { items: [{ video_id: 'tt1', type: 'movie', title: 'Clayface', year: 2026, poster_url: '/p.jpg', rating: null, source: 'viewed', created_at: 1 }] };
+    const root = open('viewed=1');
+    await until(() => cards(root).length === 1, 'the card');
+    const grid = () => root.querySelector('.w-card-frame').parentElement.parentElement;
+    assert.doesNotMatch(grid().className, /lg:grid-cols/);
+    const { writeCols } = await import('../gridCols.js');
+    writeCols(6, w);
+    await until(() => /lg:grid-cols-6/.test(grid().className), 'six columns');
+    writeCols(4, w);
+    await until(() => !/lg:grid-cols/.test(grid().className), 'back to four');
+});

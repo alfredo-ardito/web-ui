@@ -818,5 +818,7 @@
     "profile.subtitlePosition.desc": "Где субтитры показываются на картинке. Хранится в этом браузере; можно менять и в меню ⋮ плеера.",
     "profile.subtitlePosition.sample": "Пример субтитров",
     "profile.subtitlePosition.reset": "Положение по умолчанию",
+    "profile.gridColumns.title": "Карточек в ряду",
+    "profile.gridColumns.desc": "Сколько фильмов в ряду списков Discover на широком экране (4, 5 или 6). Хранится в этом браузере; телефоны и узкие окна сохраняют свою раскладку.",
     "common.showPassword": "Показать пароль"
 }

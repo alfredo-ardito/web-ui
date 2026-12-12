@@ -427,6 +427,17 @@ The Preact app pushes a history entry on each switcher click and listens to `pop
 
 The browser's bookmark badge state persists server-side and is rehydrated on every page load via `GET /discover/watchlist/ids` — independently of the URL `watchlist` flag.
 
+### Cards per row (profile)
+
+The grids (Catalog, Watchlist, Viewed, search results) show 4 cards per row on a wide screen;
+the profile's **Cards per row** card (`partials/profile/grid_columns.html`, `app/profile/grid_columns.js`)
+switches it to 5 or 6. Per browser, like the subtitle position: `gridCols` in the `discover-prefs`
+localStorage object (`lib/discover/gridCols.js`; 4 stores nothing), announced by the
+`wt-grid-cols-changed` event so open grids follow at once. Phones and small windows keep 2-3
+columns; 5 and 6 apply from the `lg` breakpoint (a medium window stays at 4: narrower cards are
+unreadable). Strings `profile.gridColumns.title` / `.desc`. The calendar view and the home
+page's Continue Watching ribbon are not affected.
+
 ### Viewed tab
 
 A third button, **Viewed**, sits after Catalog and Watchlist in the same switcher (`[Catalog | Watchlist | Viewed]`). It lists the movies the user has watched: finished past 90% or marked as watched by hand. Posters open the same stream modal, so a film can be watched again. Added 2026-12-08.
